@@ -25,13 +25,8 @@ function symbolsDir(): string {
     : join(REPO_ROOT, 'collection/symbols');
 }
 
-export type SetMetadata = {
-  author: string;
-  shortName: string;
-  symbol?: string;
-  collectorNumberOffset?: number;
-  theme: string;
-};
+import type { SetMetadata } from './renderable.js';
+export type { SetMetadata } from './renderable.js';
 
 const UnknownSet = (): SetMetadata => ({
   shortName: 'SET',

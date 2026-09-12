@@ -24,7 +24,9 @@
     "generate-goldens": "pnpm build:packages && node scripts/generate-goldens.mjs",
     "test:golden": "pnpm build:packages && node scripts/test-goldens.mjs",
     "cache:clear": "node scripts/clear-cache.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:core": "node --import ./scripts/register-typescript.mjs --test 'apps/web/src/core/**/__tests__/*.test.ts'",
+    "test:browser-renderer": "node scripts/test-browser-renderer.mjs"
   },
   "repository": {
     "type": "git",

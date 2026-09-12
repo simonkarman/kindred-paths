@@ -32,6 +32,18 @@
     "./cardconjurer/pin": {
       "types": "./dist/cardconjurer/pin.d.ts",
       "default": "./dist/cardconjurer/pin.js"
+    },
+    "./cardconjurer/browser": {
+      "types": "./dist/cardconjurer/browser.d.ts",
+      "default": "./dist/cardconjurer/browser.js"
+    },
+    "./cardconjurer/renderable": {
+      "types": "./dist/cardconjurer/renderable.d.ts",
+      "default": "./dist/cardconjurer/renderable.js"
+    },
+    "./cardconjurer/set-metadata": {
+      "types": "./dist/cardconjurer/set-metadata.d.ts",
+      "default": "./dist/cardconjurer/set-metadata.js"
     }
   },
   "dependencies": {

@@ -1,5 +1,12 @@
 # Kindred Paths v2 — Architecture & Refactor Plan
 
+> Implementation contract (2026-09-12): UI domain operations also exist as plain backend-callable functions.
+> Persistent workspace chats and their scope/history live on the backend. Editor-local AI requests are
+> transient by default and may return typed field patches or several text options for one field;
+> whole-card replacement is optional, not required. This supersedes whole-card-only or undecided
+> chat-persistence passages below. Saving card files remains explicit.
+
+
 Status: **settled; spiking on the `v2` branch.** This document is the source of truth for the
 v2 refactor — decisions, target architecture, and phased roadmap. Phase 0 (mechanism) and
 Phase 0.5 (performance) are done and passed (see `spike/renderer/`). The renderer architecture
@@ -95,9 +102,9 @@ entirely in the **presentation and rendering layers**, plus features that are no
 | `shared` domain model (Card/CardFace/Layout) | Render *pipeline*: Docker+Playwright driving → pluggable server renderer (CC-in-Node or headless) + interactive browser accelerator | Table tab, Text tab, Statistics tab |
 | Search DSL (`filter-definitions`, `filter-query-handler`, `card-filterer`) | Card editor → compact, live, multi-instance, snapshot undo/redo, dockable AI panel | Strategy (client + server + MCP + shared aggregator/bucket/color-weights) |
 | `collection/` JSON format | Set page blueprint DSL → search-query cells | Inspire-me page (→ in-app assistant / harness) |
-| On-disk PNG cache (`.cache`, content-hash + thumbnails) | Render orchestration/cache → renderer-agnostic render API | Collection git UI (→ git CLI / harness) |
+| On-disk PNG cache (`.cache`, content-hash + thumbnails) | Render orchestration/cache → renderer-agnostic render API | Collection git sync UI (→ git CLI / harness); card-level Recent changes remains useful (§7) |
 | Card CRUD logic → moves into `apps/web/src/core/` | Image-gen UX → set-themed, model-switch, overlay-capable | Blueprint criteria DSL (`shared/src/set/criteria/**`, `blueprint-validator.ts`) |
-| CardConjurer (external clone, pinned) | Backend → Next.js route handlers + `src/core/` ops | Collector-number surfacing (editor + set overview) |
+| CardConjurer (external clone, pinned) | Backend → Next.js route handlers + `src/core/` ops | Collector-number assistance/overview; retain a plain number in editor metadata |
 | Mechanics, colors, sorter, art-prompt-creator, token-extracter, hash | Old MCP → SDK + `kp` CLI + thin MCP wrapper + OpenCode skill | v1 `mcp/` package (design-doc + research tools); **Docker**; the Playwright+Docker driving pipeline |
 | | Design docs → integrated set notes (md linked to set) | |
 
@@ -270,6 +277,14 @@ requires a golden-image regression harness with v1 as the oracle (see §11, Phas
 faithful port — not just "it renders."
 
 ### Interactive editing: the RenderSession pool
+
+**Implementation status (2026-09-12 source audit):** the production app currently uses
+only the Node renderer. The browser mechanism exists in `spike/renderer`, but the
+browser host, safe update driver, session pool and editor integration are not shipped.
+See `docs/v2-browser-renderer.md` for the concrete gaps and implementation plan. Its
+sub-100ms target is input-to-visible-preview for warm text updates; historical ~1ms
+spike measurements time drawing, not end-to-end UI latency. The demo itself adds a
+120ms input debounce, which must not be carried into that path.
 The interactive layer keeps CardConjurer **warm** so edits feel instant, and formalizes when a
 cheap patch suffices vs. when a full re-render is needed.
 
@@ -495,26 +510,43 @@ dev agent manipulate cards during development.
 
 ## 7. AI integration (in-app)
 
-A **dockable, context-aware assistant panel** (also the chat surface) whose context follows
-the active surface. Fits wide screens and multi-editor.
+The proposed isolated editor plan is recorded in `docs/v2-card-editor.md`: keyboard
+operation, compact property controls, persistent face context, direct AI changes and
+candidate selection, explicit saves, and the v1 parity/deferred-feature mapping.
 
-- **Context per surface:** editor → current card + face + validation errors; set → set +
-  selected cell query; overview → current query + result set.
-- **Editor (headline surface):** the AI returns a **whole card**; the editor **auto-applies**
-  it by replacing state (pushing a new snapshot) → instant client-side re-render. Undo is the
-  safety net. "Give me 3/5 ability options" returns **full-card candidates**, each shown as a
-  live preview; picking one becomes the next snapshot.
-- **Undo/redo:** a stack of **full card snapshots**; a pointer moves on undo/redo. Rapid
-  typing is coalesced so undo steps stay sensible. No patch objects.
-- **Self-correction:** after applying, `new Card(...)` validates; on failure the error is fed
-  back and a corrected whole card is requested (the loop the current
-  `ai-sample-generator.ts` already uses).
-- **Mass edits:** handled by the **chat**, not a patch engine — the AI uses core ops over whole
-  cards, shows the result, and asks to confirm.
-- **Semantic search:** translate natural language → a search-DSL query (reuses the existing
-  DSL). True embeddings are a later upgrade.
+A persistent workspace with independent, tabbed card editors and AI chats. The September
+2026 interaction refinements live in **[v2-workspace.md](v2-workspace.md)**, the detailed
+contract for selection, context, drafts, creation/deletion, and AI output. These are
+design decisions, not a claim that the editor/AI is implemented.
 
-Everything file/code/repo-shaped stays with the external harness (boundary principle, §2).
+- **Main cards per chat:** each conversation owns a stable selection. These are its focus
+  and the only existing cards it may edit or soft-delete. Inclusion does not mean every
+  selected card should change. New chats gather cards via checkboxes; started chats change
+  membership explicitly through **Change cards**. Browsing and editor tabs are independent.
+- **Broad read context:** the AI may explore any collection card and load relevant set
+  design notes on demand. Supply the current results-page query as situational context,
+  to be used only when the user refers to it. It never silently expands edit scope.
+- **Whole-card drafts:** AI returns full cards/candidates, validated before application.
+  Applying creates a snapshot in the shared editor draft; **Save is explicit**. Multi-card
+  changes get review, and proposals affecting unsaved or newer work pause for conflict
+  handling. Re-check scope/versions when applying and when saving.
+- **Create/delete:** a created draft joins its originating chat with a **Created here**
+  marker. Applied soft-deletes leave active selection but remain in chat history as
+  **Pending deletion**, then **Deleted by this chat** after Save. Persist deletion with
+  the existing `tags.deleted = true` convention; never delete the card file.
+- **Structured presentation:** typed card links, previews, and recorded change groups
+  accompany prose. The frontend renders actual action outcomes and distinguishes
+  proposed, applied-to-draft, and saved states. Full cards remain the mutation exchange;
+  UI comparisons derive from snapshots, not an AI patch language.
+- **Undo/redo:** keep full-card snapshots and coalesce rapid typing. A card-level Recent
+  changes view can compare with Git. **Undo this change** and **Revert to last commit**
+  have different semantics so one chat does not erase another chat's or prior manual work.
+- **Semantic search:** translate natural language to the existing search DSL. True
+  embeddings remain a later upgrade.
+
+General file/code/repository work stays with the external harness (boundary principle,
+§2). Card-level Git comparison belongs to the app's change-review surface, not the old
+Git sync UI.
 
 ---
 
@@ -736,13 +768,15 @@ becomes untestable without Next — enforce by lint rule or code review.
   Actions cache for both the CC clone and the render cache. See **§13** and
   `docs/v2-phase1d-static-export.md`.
 - **Phase 2 — Compact live editor.** Instant preview, no full-page-nav on save, multi-instance,
-  snapshot undo/redo, overlay hook.
+  shared tab treatment, explicit Save, snapshot undo/redo, overlay hook. Workspace
+  interaction contract: `docs/v2-workspace.md`.
 - **Phase 3 — SDK + `kp` CLI + MCP wrapper + OpenCode skill.** Solidify `apps/web/src/core/`
   ops behind route handlers, ship the hand-written `@kindred-paths/sdk` over them, then build
   `@kindred-paths/cli` (`kp` bin) and the thin `@kindred-paths/mcp` wrapper on the SDK. Ship
   the OpenCode skill; retire the old `mcp/` package.
-- **Phase 4 — In-editor AI assistant.** Dockable panel, whole-card auto-apply, option
-  suggestions, self-correction.
+- **Phase 4 — In-editor AI assistant.** Independent chat tabs with stable main-card scope,
+  broad collection reading, whole-card drafts, conflict review, structured card/change
+  output, option suggestions, and self-correction. See `docs/v2-workspace.md`.
 - **Phase 5 — Backend fold-in + trim legacy.** Move remaining v1 CRUD/AI into `apps/web`
   (`src/app/api/` + `src/core/`); delete Docker, the Playwright+Docker *driving* pipeline, and
   v1 `server/` (keep the reworked render API + cache dir); remove strategy everywhere; remove
@@ -895,4 +929,3 @@ copy into each collection repo. Pinned to `simonkarman/kindred-paths@v2`.
 | `packages/renderer/scripts/setup.mjs` | CardConjurer clone bootstrap |
 | `packages/renderer/src/cardconjurer/pin.js` | Pinned CC SHA |
 | `collection/.github/workflows/publish.yml` | Template Pages workflow for a collection repo |
-

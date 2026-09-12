@@ -64,6 +64,10 @@ const nextConfig: NextConfig = {
     // Disabling symlink resolution keeps the apparent path as the node_modules symlink
     // location, matching transpilePackages' regex correctly.
     config.resolve.symlinks = false;
+    // Treat workspace builds as source, not immutable installed dependencies. Otherwise
+    // Next's persistent cache can serve an old renderer after pnpm build + a dev restart.
+    config.snapshot.managedPaths = [];
+
     return config;
   },
 

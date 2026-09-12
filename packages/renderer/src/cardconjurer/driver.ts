@@ -111,7 +111,7 @@ export async function driveRender(renderable: Renderable, ctx: CCContext): Promi
   // name differs, which we don't model. So rulesTextHeaderTitle stays 'rules' unconditionally.
   let forceTitleColorToBlack = false;
   let isFullArt = false;
-  const rulesTextHeaderTitle = 'rules'; // == v1's 'Rules Text' text option → 'rules' key
+  // const rulesTextHeaderTitle = 'rules'; // == v1's 'Rules Text' text option → 'rules' key
   // transform-back (multi-color) prefixes the type line with '{right88}' to make room for
   // the color-identity pips (v1 card-conjurer.ts:313) — set inside the transform branch below.
   let typeLinePrefix = '';
@@ -479,207 +479,7 @@ export async function driveRender(renderable: Renderable, ctx: CCContext): Promi
     await loadFramePack(ctx, autoFrameValue, { fireLoadFrameVersion: true });
   }
 
-  // ---- 2. Text fields (mana, title, type, rules, PT) -----------------------------------
-  //
-  // v1 clicks the "text option" then fills #text-editor, relying on CC's textEdited() to
-  // route the value into card.text[currentField]. We write straight into card.text.*.text
-  // instead — same end state, no debounce, no keystroke simulation.
-  //
-  // Every text field respects the CC key names in card.text (established when the M15
-  // frame pack loads its packText config): mana, title, type, rules, pt, plus optional
-  // fields like flipsideType/flipsideText/adventureManaCost/etc that show up when
-  // specialised packs load. See card.text initialization in packages/renderer/external/cardconjurer/js/frames/packM15Regular-1.js.
-  //
-  // v1's textEdited() applies curlyQuotes() to whatever text is set, regardless of field
-  // (creator-23.js:1227) — since we bypass that UI function entirely, apply the same
-  // transform here so straight quotes/apostrophes in card text render as CC's typographic
-  // curly glyphs (see helpers.ts curlyQuotes doc comment for the discovery story).
-  const setText = (key: string, value: string | undefined): void => {
-    if (card.text && card.text[key]) card.text[key].text = curlyQuotes(value ?? '');
-  };
-
-  setText('mana', renderable.manaCost);
-
-  // Title: v1 prefixes with {fontcolor#000000} on white tokens (forceTitleColorToBlack).
-  const title = (forceTitleColorToBlack ? '{fontcolor#000000}' : '') + renderable.name;
-  setText('title', title);
-
-  // MDFC-only extra text fields (v1 card-conjurer.ts:470-478): the flipside face's type
-  // ('Land' or PT-prefixed subtype/type) and its rendered text (mana cost, or the land's
-  // "{t}: Add ..." line). Key names come from packModalRegular.js's loadTextOptions.
-  if (renderable.mdfc) {
-    setText('flipsideType', renderable.mdfc.otherCardType);
-    setText('flipSideReminder', renderable.mdfc.otherText);
-  }
-
-  // Adventure-only extra text fields (v1 card-conjurer.ts:481-499): the adventure spell's
-  // own mana cost/title/type/rules, drawn in the left-hand "book" panel. Key names come
-  // from packAdventure.js's loadTextOptions (mana2/title2/type2/rules2).
-  if (renderable.adventure) {
-    setText('mana2', renderable.adventure.manaCost);
-    setText('title2', renderable.adventure.title);
-    setText('type2', renderable.adventure.type);
-    setText('rules2', renderable.adventure.rules);
-  }
-
-  // Type line: v1 prepends typeLinePrefix (e.g. '{right88}' for transform-back CI pips) —
-  // set by the transform branch above.
-  setText('type', typeLinePrefix + renderable.typeLine);
-
-  // Edit Bounds: widen the type-line textbox to 1550 (v1 card-conjurer.ts:511-517).
-  // This creates room for wider set symbols so the type text doesn't collide with them.
-  // In card-normalized coords this is 1550/2010 ≈ 0.7711.
-  if (card.text.type) card.text.type.width = 1550 / CARD_WIDTH;
-
-  // ---- 3. Rules text + PT, or planeswalker loyalty + abilities -------------------------
-  //
-  // v1 branches here too (card-conjurer.ts:519-612): planeswalkers fill Loyalty + Ability
-  // 1-N text fields and the ability-box geometry inputs instead of Rules Text + P/T. Wave 5
-  // handles the transform-front Reverse PT (only relevant in the non-planeswalker branch).
-
-  if (planeswalkerData) {
-    // v1 card-conjurer.ts:519-567.
-    setText('loyalty', renderable.loyalty !== undefined ? String(renderable.loyalty) : '');
-
-    for (let abilityIndex = 0; abilityIndex < planeswalkerData.abilities.length; abilityIndex++) {
-      const { content } = planeswalkerData.abilities[abilityIndex];
-      const key = `ability${abilityIndex}`;
-      setText(key, content);
-      // v1 fills #text-editor-font-size after each ability (card-conjurer.ts:539), which
-      // sets card.text[current].fontSize — same effect as the fs/rules override elsewhere
-      // in this driver, just always-applied (not conditional on a non-zero check) since
-      // computePlaneswalkerData always returns a usable rulesFontSize (baseline -18).
-      if (card.text[key]) card.text[key].fontSize = planeswalkerData.rulesFontSize;
-    }
-
-    // Ability box geometry: v1 fills #planeswalker-height/cost/shift-N (N = 0..3) then
-    // relies on those inputs' oninput='planeswalkerEdited()' handler (installed by
-    // js/frames/versionPlaneswalker.js, loaded automatically by the pack's
-    // #loadFrameVersion handler above) to translate them into card.text.abilityN geometry
-    // AND the ability-cost (+/-/neutral icon) overlay, drawn onto a pair of dedicated
-    // canvases (planeswalkerPreFrameCanvas/PostFrameCanvas) that drawCard() composites in
-    // automatically when card.version includes 'planeswalker' (creator-23.js:3052-3057).
-    // We set the same inputs directly, then call planeswalkerEdited() once ourselves
-    // instead of relying on 12 individual oninput firings (3 inputs × 4 ability slots).
-    const shiftPerNumberOfAbilities: Array<Array<{ regular: number; tall: number }>> = [
-      [{ regular: 364, tall: 474 }],
-      [{ regular: 220, tall: 246 }, { regular: 574, tall: 702 }],
-      [{ regular: 132, tall: 132 }, { regular: 364, tall: 474 }, { regular: 616, tall: 816 }],
-      [{ regular: 94, tall: 132 }, { regular: 289, tall: 360 }, { regular: 487, tall: 588 }, { regular: 686, tall: 816 }],
-    ];
-    for (let abilityIndex = 0; abilityIndex < 4; abilityIndex++) {
-      let height = 0, cost = '', shift = 0;
-      if (abilityIndex < planeswalkerData.abilities.length) {
-        const ability = planeswalkerData.abilities[abilityIndex];
-        height = ability.height;
-        cost = ability.cost;
-        shift = -shiftPerNumberOfAbilities[planeswalkerData.abilities.length - 1][abilityIndex][planeswalkerData.size]
-          + (height / 2) + ability.startHeight - 5;
-      }
-      document.querySelector(`#planeswalker-height-${abilityIndex}`).value = height.toFixed();
-      document.querySelector(`#planeswalker-cost-${abilityIndex}`).value = cost;
-      document.querySelector(`#planeswalker-shift-${abilityIndex}`).value = shift.toFixed();
-    }
-    if (typeof sandbox.planeswalkerEdited === 'function') {
-      // planeswalkerEdited() reads several image assets synchronously (icon glyphs, the
-      // ability-box highlight mask) — all created via `new Image()` inside
-      // versionPlaneswalker.js's one-time init, decode-tracked, but not yet necessarily
-      // *decoded* by the time we get here. We explicitly await them first so their
-      // `.complete`/`.width`/`.height` checks are trustworthy on our one deterministic call
-      // below (with the auto-retrigger cascade disabled above, this is now the ONLY call
-      // that ever draws the ability-box canvases for this render).
-      //
-      // This `.decode()` await is load-bearing, not just belt-and-braces: `planeswalkerTextMask`
-      // is an SVG, and node-handle.ts's `DomImage` pre-rasterizes SVG `.src` assignments via
-      // `sharp` asynchronously (see its "SVG rasterization" doc comment) — `.decode()` is
-      // overridden there specifically so external awaiters like this one observe the REAL
-      // rasterize-then-assign completion, not a premature native "nothing pending" resolution.
-      // (Historical note: before that override existed, this await looked correct but wasn't —
-      // `planeswalkerTextMask` would report `.complete === true` with `.width === 0, .height
-      // === 0`, silently no-oping the mask's `destination-in` clip inside planeswalkerEdited()
-      // and leaving the first ability's -0.1-card-height overdraw margin — meant to be fully
-      // masked away, invisible — bleeding into the art above the type line instead.)
-      //
-      // planeswalkerTextMask needs special handling: for 'tall'/'Compleated' versions,
-      // planeswalkerEdited() itself would normally REASSIGN this image's `.src` (to
-      // planeswalkerTallMaskRules.png) partway through the call, kicking off a SECOND,
-      // separate decode we'd then have to wait for mid-call. We sidestep that entirely by
-      // pre-setting the correct mask ourselves and awaiting it — planeswalkerEdited()'s own
-      // internal check (`if (!planeswalkerTextMask.src.includes('tall'))`) then finds it
-      // already correct and skips the reassignment branch.
-      //
-      // IMPORTANT: we swap in a BRAND NEW `Image()` instance rather than mutating
-      // `sandbox.planeswalkerTextMask.src` in place. `@napi-rs/canvas`'s native Image
-      // binding has a reuse bug (see node-handle.ts's "SVG rasterization" doc comment for
-      // the first instance of this class of bug): reassigning `.src` a SECOND time on the
-      // same instance can leave `drawImage()` reading STALE pixel data from the FIRST
-      // assignment, even though `.width`/`.height` correctly report the new image's
-      // dimensions. Both the default one-time-init mask (`text.svg`, rasterized to
-      // 1500×2100) and the tall mask (`planeswalkerTallMaskRules.png`, natively 1500×2100)
-      // happen to share identical dimensions, so this reuse bug was completely invisible to
-      // `.complete`/`.width`/`.height` checks — confirmed by sampling the mask's actual
-      // decoded pixels (not just metadata) at a y-coordinate where the two masks disagree:
-      // after reassigning `.src` to the tall PNG, `drawImage()` was still painting the
-      // REGULAR svg mask's shape. Since `planeswalkerTextMask` is a `var` at
-      // versionPlaneswalker.js's top level (i.e. a property of the sandbox's global/window
-      // object), replacing `sandbox.planeswalkerTextMask` with a fresh instance is visible
-      // to every closure in that script (including `planeswalkerEdited()`) exactly the same
-      // way a plain reassignment would be, without the stale-reuse hazard.
-      if (sandbox.planeswalkerTextMask) {
-        const wantsTall = planeswalkerData.size === 'tall';
-        const maskMarker = wantsTall ? 'tall' : 'planeswalker/text.svg';
-        if (!sandbox.planeswalkerTextMask.src.includes(maskMarker)) {
-          const fresh = new sandbox.Image();
-          fresh.src = wantsTall
-            ? '/img/frames/planeswalker/tall/planeswalkerTallMaskRules.png'
-            : '/img/frames/planeswalker/text.svg';
-          sandbox.planeswalkerTextMask = fresh;
-        }
-      }
-      const pwImages = ['plusIcon', 'minusIcon', 'neutralIcon', 'lightToDark', 'darkToLight', 'planeswalkerTextMask']
-        .map((k) => sandbox[k])
-        .filter(Boolean);
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await Promise.all(pwImages.map((img: any) => img.decode().catch(() => {})));
-      sandbox.planeswalkerEdited();
-    }
-  } else {
-    const rulesText = renderable.rules;
-    if (rulesText && rulesText.length > 0) {
-      setText(rulesTextHeaderTitle, rulesText);
-
-      // Edit Bounds on rules: y=1782, height=798 (v1 card-conjurer.ts:585-586). MDFC uses
-      // height=705 — that lands in Wave 5. Tokens skip this entirely (isToken guard).
-      if (!renderable.isToken && card.text[rulesTextHeaderTitle]) {
-        card.text[rulesTextHeaderTitle].y = 1782 / CARD_HEIGHT;
-        const rulesHeight = renderable.mdfc ? 705 : 798;
-        card.text[rulesTextHeaderTitle].height = rulesHeight / CARD_HEIGHT;
-      }
-
-      // Optional font-size override via tags['fs/rules']. v1 fills #text-editor-font-size
-      // which sets card.text[current].fontSize (see creator-23.js:1231-1233).
-      const fsRulesTag = renderable.tags?.['fs/rules'];
-      const rulesFontSize = typeof fsRulesTag === 'number' ? fsRulesTag : 0;
-      if (rulesFontSize !== 0 && card.text[rulesTextHeaderTitle]) {
-        card.text[rulesTextHeaderTitle].fontSize = rulesFontSize;
-      }
-    }
-
-    if (renderable.pt !== undefined) {
-      // v1 prefixes artifact-vehicle PT with {fontcolor#fff} (white on dark). Tokens skip
-      // that prefix (v1 card-conjurer.ts:603).
-      const isArtifactVehicle = renderable.types.includes('artifact') && renderable.subtypes.includes('vehicle');
-      const prefix = !renderable.isToken && isArtifactVehicle ? '{fontcolor#fff}' : '';
-      setText('pt', prefix + renderable.pt.power + '/' + renderable.pt.toughness);
-    }
-    // Transform-front "Reverse PT": a small grey PT preview of the back face, drawn near
-    // the bottom of the card (v1 card-conjurer.ts:607-611). The pack's key for this field
-    // is 'reminder' (display name "Reverse PT" — see packM15TransformFront.js's
-    // loadTextOptions), not 'reversePt'.
-    if (renderable.transform && renderable.transform.side === 'front') {
-      setText('reminder', renderable.transform.flipText);
-    }
-  }
+  await applyText(renderable, ctx, { forceTitleColorToBlack, typeLinePrefix });
 
   // ---- 4. Collector info (bottom-info block) ------------------------------------------
   //
@@ -698,7 +498,7 @@ export async function driveRender(renderable: Renderable, ctx: CCContext): Promi
   // v1 doesn't notice because it has no golden tests. For v2 goldens to stay stable across
   // days, we accept a KP_RENDER_DATE override (ISO YYYY-MM-DD; also used to derive the
   // year). The harness sets this to the golden capture date so re-runs are deterministic.
-  const dateOverride = process.env.KP_RENDER_DATE;
+  const dateOverride = ctx.renderDate;
   const today = (dateOverride && /^\d{4}-\d{2}-\d{2}$/.test(dateOverride))
     ? dateOverride
     : new Date().toISOString().split('T')[0];
@@ -855,4 +655,225 @@ export async function driveRender(renderable: Renderable, ctx: CCContext): Promi
     try { sandbox.autoFrame(); } catch { /* frame errors don't block; drawText still runs */ }
   }
   await sandbox.drawText();
+}
+
+/** Shared text bindings for a fresh render and a warm editor update. */
+export async function applyText(
+  renderable: Renderable, ctx: CCContext,
+  flags = {
+    forceTitleColorToBlack: renderable.isToken && renderable.color.length === 1 && renderable.color[0] === 'white',
+    typeLinePrefix: renderable.transform?.side === 'back' && renderable.color.length >= 1 && renderable.color.length <= 3
+      ? '{right88}' : '',
+  },
+): Promise<void> {
+  const { sandbox, card, document } = ctx;
+  const { forceTitleColorToBlack, typeLinePrefix } = flags;
+  const planeswalkerData = computePlaneswalkerData(renderable);
+  if (planeswalkerData && planeswalkerData.abilities.length > 4) throw new Error('Preview supports at most four planeswalker abilities');
+  const rulesTextHeaderTitle = 'rules';
+  // ---- 2. Text fields (mana, title, type, rules, PT) -----------------------------------
+  //
+  // v1 clicks the "text option" then fills #text-editor, relying on CC's textEdited() to
+  // route the value into card.text[currentField]. We write straight into card.text.*.text
+  // instead — same end state, no debounce, no keystroke simulation.
+  //
+  // Every text field respects the CC key names in card.text (established when the M15
+  // frame pack loads its packText config): mana, title, type, rules, pt, plus optional
+  // fields like flipsideType/flipsideText/adventureManaCost/etc that show up when
+  // specialised packs load. See card.text initialization in packages/renderer/external/cardconjurer/js/frames/packM15Regular-1.js.
+  //
+  // v1's textEdited() applies curlyQuotes() to whatever text is set, regardless of field
+  // (creator-23.js:1227) — since we bypass that UI function entirely, apply the same
+  // transform here so straight quotes/apostrophes in card text render as CC's typographic
+  // curly glyphs (see helpers.ts curlyQuotes doc comment for the discovery story).
+  const setText = (key: string, value: string | undefined): void => {
+    if (card.text && card.text[key]) card.text[key].text = curlyQuotes(value ?? '');
+  };
+
+  setText('mana', renderable.manaCost);
+
+  // Title: v1 prefixes with {fontcolor#000000} on white tokens (forceTitleColorToBlack).
+  const title = (forceTitleColorToBlack ? '{fontcolor#000000}' : '') + renderable.name;
+  setText('title', title);
+
+  // MDFC-only extra text fields (v1 card-conjurer.ts:470-478): the flipside face's type
+  // ('Land' or PT-prefixed subtype/type) and its rendered text (mana cost, or the land's
+  // "{t}: Add ..." line). Key names come from packModalRegular.js's loadTextOptions.
+  if (renderable.mdfc) {
+    setText('flipsideType', renderable.mdfc.otherCardType);
+    setText('flipSideReminder', renderable.mdfc.otherText);
+  }
+
+  // Adventure-only extra text fields (v1 card-conjurer.ts:481-499): the adventure spell's
+  // own mana cost/title/type/rules, drawn in the left-hand "book" panel. Key names come
+  // from packAdventure.js's loadTextOptions (mana2/title2/type2/rules2).
+  if (renderable.adventure) {
+    setText('mana2', renderable.adventure.manaCost);
+    setText('title2', renderable.adventure.title);
+    setText('type2', renderable.adventure.type);
+    setText('rules2', renderable.adventure.rules);
+  }
+
+  // Type line: v1 prepends typeLinePrefix (e.g. '{right88}' for transform-back CI pips) —
+  // set by the transform branch above.
+  setText('type', typeLinePrefix + renderable.typeLine);
+
+  // Edit Bounds: widen the type-line textbox to 1550 (v1 card-conjurer.ts:511-517).
+  // This creates room for wider set symbols so the type text doesn't collide with them.
+  // In card-normalized coords this is 1550/2010 ≈ 0.7711.
+  if (card.text.type) card.text.type.width = 1550 / CARD_WIDTH;
+
+  // ---- 3. Rules text + PT, or planeswalker loyalty + abilities -------------------------
+  //
+  // v1 branches here too (card-conjurer.ts:519-612): planeswalkers fill Loyalty + Ability
+  // 1-N text fields and the ability-box geometry inputs instead of Rules Text + P/T. Wave 5
+  // handles the transform-front Reverse PT (only relevant in the non-planeswalker branch).
+
+  if (planeswalkerData) {
+    // v1 card-conjurer.ts:519-567.
+    setText('loyalty', renderable.loyalty !== undefined ? String(renderable.loyalty) : '');
+
+    for (let i = 0; i < 4; i++) setText(`ability${i}`, '');
+    for (let abilityIndex = 0; abilityIndex < planeswalkerData.abilities.length; abilityIndex++) {
+      const { content } = planeswalkerData.abilities[abilityIndex];
+      const key = `ability${abilityIndex}`;
+      setText(key, content);
+      // v1 fills #text-editor-font-size after each ability (card-conjurer.ts:539), which
+      // sets card.text[current].fontSize — same effect as the fs/rules override elsewhere
+      // in this driver, just always-applied (not conditional on a non-zero check) since
+      // computePlaneswalkerData always returns a usable rulesFontSize (baseline -18).
+      if (card.text[key]) card.text[key].fontSize = planeswalkerData.rulesFontSize;
+    }
+
+    // Ability box geometry: v1 fills #planeswalker-height/cost/shift-N (N = 0..3) then
+    // relies on those inputs' oninput='planeswalkerEdited()' handler (installed by
+    // js/frames/versionPlaneswalker.js, loaded automatically by the pack's
+    // #loadFrameVersion handler above) to translate them into card.text.abilityN geometry
+    // AND the ability-cost (+/-/neutral icon) overlay, drawn onto a pair of dedicated
+    // canvases (planeswalkerPreFrameCanvas/PostFrameCanvas) that drawCard() composites in
+    // automatically when card.version includes 'planeswalker' (creator-23.js:3052-3057).
+    // We set the same inputs directly, then call planeswalkerEdited() once ourselves
+    // instead of relying on 12 individual oninput firings (3 inputs × 4 ability slots).
+    const shiftPerNumberOfAbilities: Array<Array<{ regular: number; tall: number }>> = [
+      [{ regular: 364, tall: 474 }],
+      [{ regular: 220, tall: 246 }, { regular: 574, tall: 702 }],
+      [{ regular: 132, tall: 132 }, { regular: 364, tall: 474 }, { regular: 616, tall: 816 }],
+      [{ regular: 94, tall: 132 }, { regular: 289, tall: 360 }, { regular: 487, tall: 588 }, { regular: 686, tall: 816 }],
+    ];
+    for (let abilityIndex = 0; abilityIndex < 4; abilityIndex++) {
+      let height = 0, cost = '', shift = 0;
+      if (abilityIndex < planeswalkerData.abilities.length) {
+        const ability = planeswalkerData.abilities[abilityIndex];
+        height = ability.height;
+        cost = ability.cost;
+        shift = -shiftPerNumberOfAbilities[planeswalkerData.abilities.length - 1][abilityIndex][planeswalkerData.size]
+          + (height / 2) + ability.startHeight - 5;
+      }
+      document.querySelector(`#planeswalker-height-${abilityIndex}`).value = height.toFixed();
+      document.querySelector(`#planeswalker-cost-${abilityIndex}`).value = cost;
+      document.querySelector(`#planeswalker-shift-${abilityIndex}`).value = shift.toFixed();
+    }
+    if (typeof sandbox.planeswalkerEdited === 'function') {
+      // planeswalkerEdited() reads several image assets synchronously (icon glyphs, the
+      // ability-box highlight mask) — all created via `new Image()` inside
+      // versionPlaneswalker.js's one-time init, decode-tracked, but not yet necessarily
+      // *decoded* by the time we get here. We explicitly await them first so their
+      // `.complete`/`.width`/`.height` checks are trustworthy on our one deterministic call
+      // below (with the auto-retrigger cascade disabled above, this is now the ONLY call
+      // that ever draws the ability-box canvases for this render).
+      //
+      // This `.decode()` await is load-bearing, not just belt-and-braces: `planeswalkerTextMask`
+      // is an SVG, and node-handle.ts's `DomImage` pre-rasterizes SVG `.src` assignments via
+      // `sharp` asynchronously (see its "SVG rasterization" doc comment) — `.decode()` is
+      // overridden there specifically so external awaiters like this one observe the REAL
+      // rasterize-then-assign completion, not a premature native "nothing pending" resolution.
+      // (Historical note: before that override existed, this await looked correct but wasn't —
+      // `planeswalkerTextMask` would report `.complete === true` with `.width === 0, .height
+      // === 0`, silently no-oping the mask's `destination-in` clip inside planeswalkerEdited()
+      // and leaving the first ability's -0.1-card-height overdraw margin — meant to be fully
+      // masked away, invisible — bleeding into the art above the type line instead.)
+      //
+      // planeswalkerTextMask needs special handling: for 'tall'/'Compleated' versions,
+      // planeswalkerEdited() itself would normally REASSIGN this image's `.src` (to
+      // planeswalkerTallMaskRules.png) partway through the call, kicking off a SECOND,
+      // separate decode we'd then have to wait for mid-call. We sidestep that entirely by
+      // pre-setting the correct mask ourselves and awaiting it — planeswalkerEdited()'s own
+      // internal check (`if (!planeswalkerTextMask.src.includes('tall'))`) then finds it
+      // already correct and skips the reassignment branch.
+      //
+      // IMPORTANT: we swap in a BRAND NEW `Image()` instance rather than mutating
+      // `sandbox.planeswalkerTextMask.src` in place. `@napi-rs/canvas`'s native Image
+      // binding has a reuse bug (see node-handle.ts's "SVG rasterization" doc comment for
+      // the first instance of this class of bug): reassigning `.src` a SECOND time on the
+      // same instance can leave `drawImage()` reading STALE pixel data from the FIRST
+      // assignment, even though `.width`/`.height` correctly report the new image's
+      // dimensions. Both the default one-time-init mask (`text.svg`, rasterized to
+      // 1500×2100) and the tall mask (`planeswalkerTallMaskRules.png`, natively 1500×2100)
+      // happen to share identical dimensions, so this reuse bug was completely invisible to
+      // `.complete`/`.width`/`.height` checks — confirmed by sampling the mask's actual
+      // decoded pixels (not just metadata) at a y-coordinate where the two masks disagree:
+      // after reassigning `.src` to the tall PNG, `drawImage()` was still painting the
+      // REGULAR svg mask's shape. Since `planeswalkerTextMask` is a `var` at
+      // versionPlaneswalker.js's top level (i.e. a property of the sandbox's global/window
+      // object), replacing `sandbox.planeswalkerTextMask` with a fresh instance is visible
+      // to every closure in that script (including `planeswalkerEdited()`) exactly the same
+      // way a plain reassignment would be, without the stale-reuse hazard.
+      if (sandbox.planeswalkerTextMask) {
+        const wantsTall = planeswalkerData.size === 'tall';
+        const maskMarker = wantsTall ? 'tall' : 'planeswalker/text.svg';
+        if (!sandbox.planeswalkerTextMask.src.includes(maskMarker)) {
+          const fresh = new sandbox.Image();
+          fresh.src = wantsTall
+            ? '/img/frames/planeswalker/tall/planeswalkerTallMaskRules.png'
+            : '/img/frames/planeswalker/text.svg';
+          sandbox.planeswalkerTextMask = fresh;
+        }
+      }
+      const pwImages = ['plusIcon', 'minusIcon', 'neutralIcon', 'lightToDark', 'darkToLight', 'planeswalkerTextMask']
+        .map((k) => sandbox[k])
+        .filter(Boolean);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await Promise.all(pwImages.map((img: any) => img.decode().catch(() => {})));
+      sandbox.planeswalkerEdited();
+    }
+  } else {
+    const rulesText = renderable.rules;
+    setText(rulesTextHeaderTitle, rulesText);
+    setText('pt', '');
+    if (rulesText && rulesText.length > 0) {
+      setText(rulesTextHeaderTitle, rulesText);
+
+      // Edit Bounds on rules: y=1782, height=798 (v1 card-conjurer.ts:585-586). MDFC uses
+      // height=705 — that lands in Wave 5. Tokens skip this entirely (isToken guard).
+      if (!renderable.isToken && card.text[rulesTextHeaderTitle]) {
+        card.text[rulesTextHeaderTitle].y = 1782 / CARD_HEIGHT;
+        const rulesHeight = renderable.mdfc ? 705 : 798;
+        card.text[rulesTextHeaderTitle].height = rulesHeight / CARD_HEIGHT;
+      }
+
+      // Optional font-size override via tags['fs/rules']. v1 fills #text-editor-font-size
+      // which sets card.text[current].fontSize (see creator-23.js:1231-1233).
+      const fsRulesTag = renderable.tags?.['fs/rules'];
+      const rulesFontSize = typeof fsRulesTag === 'number' ? fsRulesTag : 0;
+      if (rulesFontSize !== 0 && card.text[rulesTextHeaderTitle]) {
+        card.text[rulesTextHeaderTitle].fontSize = rulesFontSize;
+      }
+    }
+
+    if (renderable.pt !== undefined) {
+      // v1 prefixes artifact-vehicle PT with {fontcolor#fff} (white on dark). Tokens skip
+      // that prefix (v1 card-conjurer.ts:603).
+      const isArtifactVehicle = renderable.types.includes('artifact') && renderable.subtypes.includes('vehicle');
+      const prefix = !renderable.isToken && isArtifactVehicle ? '{fontcolor#fff}' : '';
+      setText('pt', prefix + renderable.pt.power + '/' + renderable.pt.toughness);
+    }
+    // Transform-front "Reverse PT": a small grey PT preview of the back face, drawn near
+    // the bottom of the card (v1 card-conjurer.ts:607-611). The pack's key for this field
+    // is 'reminder' (display name "Reverse PT" — see packM15TransformFront.js's
+    // loadTextOptions), not 'reversePt'.
+    if (renderable.transform && renderable.transform.side === 'front') {
+      setText('reminder', renderable.transform.flipText);
+    }
+  }
+
 }

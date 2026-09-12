@@ -14,6 +14,7 @@
 // browser host (Phase 1b-int) where it's safe for text-only editor edits.
 
 import { createNodeHandle } from './hosts/node-handle.js';
+import { getSetMetadataForCard } from './set-metadata.js';
 import { driveRender } from './driver.js';
 import { cardToRenderable, type Renderable } from './renderable.js';
 import { computeCardconjurerVersion } from './version.js';
@@ -44,7 +45,8 @@ export async function createCardconjurerNodeRenderer(): Promise<Renderer> {
     const candidate = input as CardConjurerRenderInput;
     const renderable: Renderable = candidate && candidate.faces
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ? cardToRenderable(candidate as any, candidate.__faceIndex || 0)
+      ? cardToRenderable(candidate as any, candidate.__faceIndex || 0,
+        getSetMetadataForCard(candidate as Parameters<typeof getSetMetadataForCard>[0]))
       : (input as Renderable);
 
     const t0 = performance.now();
@@ -55,7 +57,7 @@ export async function createCardconjurerNodeRenderer(): Promise<Renderer> {
     // the sandbox. Zero state leaks between calls.
     const png = await h.buildAndComposite(async (ctx) => {
       const b0 = performance.now();
-      await driveRender(renderable, ctx);
+      await driveRender(renderable, { ...ctx, renderDate: process.env.KP_RENDER_DATE });
       buildMs = performance.now() - b0;
     });
 

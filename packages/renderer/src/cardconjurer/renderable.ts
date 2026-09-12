@@ -16,7 +16,7 @@
 // See docs/v2-architecture.md §4 (renderer architecture) and the Renderable type in
 // server/src/card-conjurer.ts:78-126 for the source-of-truth shape.
 
-import { Card, capitalize, colorToShort, enumerate } from '@kindred-paths/shared';
+import { Card, CardFace, Layout, capitalize, colorToShort, enumerate } from '@kindred-paths/shared';
 import type {
   CardColor,
   CardRarity,
@@ -26,7 +26,7 @@ import type {
   Pt,
   SerializedCard,
 } from '@kindred-paths/shared';
-import { getSetMetadataForCard, type SetMetadata } from './set-metadata.js';
+export type SetMetadata = { author: string; shortName: string; symbol?: string; collectorNumberOffset?: number; theme: string };
 
 export type RenderableMdfc = {
   side: 'front' | 'back';
@@ -84,6 +84,7 @@ export type Renderable = {
 export function cardToRenderable(
   cardJsonOrInstance: SerializedCard | Card,
   faceIndex = 0,
+  set: SetMetadata = { author: 'Simon Karman', shortName: 'SET', theme: 'simple' },
 ): Renderable {
   const card = cardJsonOrInstance instanceof Card
     ? cardJsonOrInstance
@@ -182,9 +183,21 @@ export function cardToRenderable(
     // which avoids a resvg fill bug that would corrupt some SVG stroke+fill combinations.
     // Author + shortName + collectorNumberOffset are needed for the collector info block
     // to match v1 pixel-for-pixel.
-    set: getSetMetadataForCard(cardJsonOrInstance as unknown as { tags?: Record<string, unknown>; rarity?: string }),
+    set,
     mdfc,
     adventure,
     transform,
   };
+}
+
+/** A rendering view may contain incomplete text. Saving still uses the strict Card/schema validation. */
+export function draftToRenderables(draft: SerializedCard, sets: SetMetadata[]): Renderable[] {
+  // No mutation and no weakened domain constructor: this view only supplies CardFace's formatting helpers.
+  const view = Object.assign(Object.create(Card.prototype) as Card, {
+    ...draft, tags: draft.tags ?? {}, layout: new Layout(draft.layout),
+  });
+  Object.assign(view, { faces: draft.faces.map((face, index) => new CardFace(face, view, index)) });
+  if (view.faces.length !== (draft.layout === 'normal' ? 1 : 2)) throw new Error('Incomplete card layout');
+  const count = view.layout.isDualRenderLayout() ? 2 : 1;
+  return Array.from({ length: count }, (_, index) => cardToRenderable(view, index, sets[index] ?? sets[0]));
 }

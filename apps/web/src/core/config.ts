@@ -35,3 +35,9 @@ export function getCacheDir(): string {
     ? resolve(process.env.KP_CACHE_DIR)
     : join(REPO_ROOT, '.cache');
 }
+
+export function getCardconjurerPath(): string {
+  return process.env.KP_CARDCONJURER_PATH
+    ? resolve(process.env.KP_CARDCONJURER_PATH)
+    : join(REPO_ROOT, 'packages/renderer/external/cardconjurer');
+}

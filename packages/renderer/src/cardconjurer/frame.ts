@@ -51,7 +51,9 @@ export type CCContext = {
   card: any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   document: any;
-  loadFrameScript: (src: string) => void;
+  loadFrameScript: (src: string) => void | Promise<void>;
+  settle?: () => Promise<void>;
+  renderDate?: string;
 };
 
 export type LoadFramePackOptions = {
@@ -79,11 +81,12 @@ export async function loadFramePack(
   const { fireLoadFrameVersion = true } = opts;
 
   document.querySelector('#selectFramePack').value = packName;
-  loadFrameScript(`/js/frames/pack${packName}.js`);
+  await loadFrameScript(`/js/frames/pack${packName}.js`);
   if (fireLoadFrameVersion) {
     const btn = document.querySelector('#loadFrameVersion');
     if (typeof btn.onclick === 'function') {
       await btn.onclick();
+      await ctx.settle?.();
     }
     // Some packs load additional images in loadFrameVersion; give the microtask queue a
     // moment. buildAndComposite awaits pending decodes after driveRender returns, so this
