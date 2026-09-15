@@ -214,14 +214,19 @@ async function main() {
   const API_DIR = join(APP_ROOT, 'src', 'app', 'api');
   const API_HIDDEN = join(APP_ROOT, 'src', 'app', '_api-hidden-during-static-export');
   const hasApi = existsSync(API_DIR);
+  const CARD_LAYOUT = join(APP_ROOT, 'src', 'app', '(main)', 'card', 'layout.tsx');
+  const CARD_LAYOUT_HIDDEN = join(APP_ROOT, 'src', 'app', '(main)', 'card', '_layout-dynamic.tsx');
+  const hasCardLayout = existsSync(CARD_LAYOUT);
   if (hasApi) await rename(API_DIR, API_HIDDEN);
   try {
+    if (hasCardLayout) await rename(CARD_LAYOUT, CARD_LAYOUT_HIDDEN);
     await runNextBuildStatic({
       query: ARGS.query,
       basePath: normalizeBasePath(ARGS.basePath),
     });
   } finally {
     if (hasApi && existsSync(API_HIDDEN)) await rename(API_HIDDEN, API_DIR);
+    if (hasCardLayout && existsSync(CARD_LAYOUT_HIDDEN)) await rename(CARD_LAYOUT_HIDDEN, CARD_LAYOUT);
   }
 
   // ─── 6. Move out/ → generated/site/ ────────────────────────────────────────

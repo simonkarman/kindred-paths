@@ -68,7 +68,7 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-20 border-b border-navy-800/40 bg-gradient-to-r from-navy-800 via-navy-700 to-navy-800 shadow-md">
-      <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         <Link href="/" className="shrink-0 text-white" aria-label="Kindred Paths home">
           <Logo className="h-8 w-8" />
         </Link>

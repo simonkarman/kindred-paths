@@ -41,3 +41,8 @@ export function getCardconjurerPath(): string {
     ? resolve(process.env.KP_CARDCONJURER_PATH)
     : join(REPO_ROOT, 'packages/renderer/external/cardconjurer');
 }
+
+/** Durable local workspace data is separate from both collection files and disposable render cache. */
+export function getWorkspaceDir(): string {
+  return process.env.KP_WORKSPACE_DIR ? resolve(process.env.KP_WORKSPACE_DIR) : join(REPO_ROOT, '.workspace');
+}

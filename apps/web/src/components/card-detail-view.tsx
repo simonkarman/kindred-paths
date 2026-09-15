@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useCollectionActions } from './workspace/model';
 import { ManaCost } from '@/components/mana-cost';
 import { CardImage } from '@/components/card-image';
 import { FlipButton } from '@/components/flip-button';
@@ -24,15 +25,19 @@ export function CardDetailView({
   isDual,
   set,
   initialFaceIndex = 0,
+  version,
 }: {
   cid: string;
   faces: CardDetailFace[];
   isDual: boolean;
   set?: string;
   initialFaceIndex?: number;
+  version?: string;
 }) {
+  const workspace = useCollectionActions();
   const [faceIndex, setFaceIndex] = useState(initialFaceIndex);
-  const activeFace = faces[faceIndex] ?? faces[0];
+  const renderFace = isDual && faceIndex < faces.length ? faceIndex : 0;
+  const activeFace = faces[renderFace];
 
   // Static export can't read ?face= at build time (initialFaceIndex is always 0), so pick
   // it up from the URL on mount. Same effect as the server-side read in dynamic mode.
@@ -67,10 +72,10 @@ export function CardDetailView({
   };
 
   return (
-    <div className="flex flex-col items-center gap-8 md:flex-row md:items-start">
+    <div className="card-detail-layout flex flex-col items-center gap-8 md:flex-row md:items-start">
       {/* Left: card image */}
-      <div className="w-full max-w-md shrink-0 md:w-95 lg:w-105">
-        <CardImage cid={cid} name={activeFace.name} faceIndex={faceIndex}>
+      <div className="card-detail-art w-full max-w-md shrink-0 md:w-95 lg:w-105">
+        <CardImage cid={cid} name={activeFace.name} faceIndex={renderFace} version={version}>
           {isDual && (
             <FlipButton
               className="absolute -right-4.5 top-17.5"
@@ -86,6 +91,22 @@ export function CardDetailView({
       {/* Right: rules panel — for dual-faced cards, both faces are shown stacked, with the
           currently viewed face subtly highlighted rather than swapping the content out. */}
       <div className="w-full space-y-4 rounded-lg border border-line bg-surface p-6 shadow-sm">
+        {workspace && (
+          <div className="flex gap-4 text-sm text-navy-600">
+            <button onClick={() => workspace.openEditor(cid)}>Edit card</button>
+            <button onClick={() => workspace.openEditor(cid, true)}>Clone</button>
+            {workspace.gathering && (
+              <label className="flex gap-2">
+                <input
+                  type="checkbox"
+                  checked={workspace.selectedIds.includes(cid)}
+                  onChange={() => workspace.toggleSelection(cid)}
+                />{' '}
+                Select for chat
+              </label>
+            )}
+          </div>
+        )}
         {faces.map((face, index) => {
           const active = index === faceIndex;
           return (
@@ -96,7 +117,11 @@ export function CardDetailView({
               } ${isDual && !active ? 'opacity-60' : 'opacity-100'}`}
             >
               <div
-                className={isDual ? `-mx-6 space-y-4 px-6 ${active ? 'border-l-2 border-l-gold-500' : 'border-l-2 border-l-transparent'}` : 'space-y-4'}
+                className={
+                  isDual
+                    ? `-mx-6 space-y-4 px-6 ${active ? 'border-l-2 border-l-gold-500' : 'border-l-2 border-l-transparent'}`
+                    : 'space-y-4'
+                }
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-2">
@@ -122,7 +147,9 @@ export function CardDetailView({
                             : 'text-sm leading-relaxed italic text-muted'
                         }
                       >
-                        <RulesText content={rule.variant === 'keyword' ? capitalize(rule.content) : rule.content} />
+                        <RulesText
+                          content={rule.variant === 'keyword' ? capitalize(rule.content) : rule.content}
+                        />
                       </p>
                     ))}
                   </div>

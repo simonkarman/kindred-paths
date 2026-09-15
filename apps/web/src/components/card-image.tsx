@@ -7,18 +7,20 @@ export function CardImage({
   cid,
   name,
   faceIndex = 0,
+  version,
   children,
 }: {
   cid: string;
   name: string;
   faceIndex?: number;
+  version?: string;
   children?: React.ReactNode;
 }) {
   // Static export: images live under /renders/<cid>-<face>.png (baked by scripts/export-static.mjs).
   // Dynamic: streamed from the /api/render route.
   const src = IS_STATIC_EXPORT
     ? assetPath(`/renders/${cid}-${faceIndex}.png`)
-    : `/api/render/${cid}/${faceIndex}`;
+    : `/api/render/${cid}/${faceIndex}${version ? `?v=${version}` : ''}`;
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
 
@@ -38,7 +40,7 @@ export function CardImage({
     }
     setLoaded(false);
     setErrored(false);
-  }, [faceIndex]);
+  }, [src]);
 
   return (
     <div className="relative aspect-488/684 w-full">
@@ -51,7 +53,7 @@ export function CardImage({
         )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          key={faceIndex}
+          key={src}
           ref={(img) => {
             // On a full page load (refresh / direct URL), this <img> is already present in
             // the server-rendered HTML, so the browser can start (and finish) fetching it

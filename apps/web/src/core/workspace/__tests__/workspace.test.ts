@@ -1,0 +1,381 @@
+import assert from 'node:assert/strict';
+import { beforeEach, afterEach, test } from 'node:test';
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { Card, isDraftDirty, type SerializedCard, type Workspace } from '@kindred-paths/shared';
+import { applyWorkspaceCommand as op, getWorkspace, getRecentChanges } from '../operations';
+import { sendChatMessage } from '../chat';
+import { workspacePath, workspaceTransaction } from '../store';
+import { readVersionedCard, saveCard } from '../../collection/mutations';
+let dir: string, cards: SerializedCard[];
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'kp-workspace-test-'));
+  process.env.KP_COLLECTION_PATH = join(dir, 'collection');
+  process.env.KP_CACHE_DIR = join(dir, 'cache');
+  process.env.KP_WORKSPACE_DIR = join(dir, 'workspace');
+  await mkdir(join(dir, 'collection', 'cards'), { recursive: true });
+  cards = ['First Sentinel', 'Second Sentinel', 'Research Sentinel'].map((name) => {
+    const card = Card.new('normal').toJson();
+    card.faces[0].name = name;
+    return card;
+  });
+  for (const card of cards) await saveCard({ card, expectedVersion: null });
+});
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+const createChat = async (ids = [cards[0].cid]) => {
+  const s = await op({ type: 'chat.create' });
+  const id = s.activeChat!;
+  await op({ type: 'chat.scope', chatId: id, cardIds: ids, expectedScopeRevision: 0 });
+  return id;
+};
+const request = (chatId: string, prompt = 'Rename this card') => ({
+  chatId,
+  requestId: randomUUID(),
+  prompt,
+  useDrafts: false,
+});
+const rename = (cid = cards[0].cid, name = 'Short Sentinel') => ({
+  blocks: [],
+  actions: [{ type: 'edit', cid, patches: [{ property: 'name', value: name }], reason: 'Shorter name' }],
+});
+const action = (s: Workspace, id: string) => s.chats.find((c) => c.id === id)!.actions.at(-1)!;
+
+test('chats/prompts/scopes and one shared draft persist on the backend, saves remain explicit', async () => {
+  const id = await createChat();
+  await op({ type: 'chat.prompt', chatId: id, prompt: 'Unfinished thought' });
+  let s = await op({ type: 'editor.open', cid: cards[0].cid });
+  s = await op({
+    type: 'draft.apply',
+    cid: cards[0].cid,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+    commands: [{ type: 'set', patch: { property: 'name', value: 'Unsaved Name' } }],
+  });
+  assert.equal((await readVersionedCard(cards[0].cid))!.card.faces[0].name, 'First Sentinel');
+  const disk = JSON.parse(await readFile(workspacePath(), 'utf8'));
+  assert.equal(disk.chats[0].prompt, 'Unfinished thought');
+  assert.equal(disk.drafts[cards[0].cid].card.faces[0].name, 'Unsaved Name');
+  assert.equal(Object.keys((await getWorkspace()).drafts).length, 1);
+  s = await op({ type: 'draft.save', cid: cards[0].cid, expectedRevision: s.drafts[cards[0].cid].revision });
+  assert(!isDraftDirty(s.drafts[cards[0].cid]));
+  assert.equal((await readVersionedCard(cards[0].cid))!.card.faces[0].name, 'Unsaved Name');
+});
+test('AI cannot edit research cards, and search context never expands scope', async () => {
+  const id = await createChat();
+  const s = await sendChatMessage({ ...request(id), query: 'type:creature' }, async (input) => {
+    const p = JSON.parse(input.prompt);
+    assert.equal(p.currentSearch, 'type:creature');
+    assert.equal(p.mainCards.length, 1);
+    return rename(cards[2].cid);
+  });
+  assert.equal(s.chats[0].actions.length, 0);
+  assert.match(s.chats[0].messages[0].error!, /outside/);
+  assert.equal((await readVersionedCard(cards[2].cid))!.card.faces[0].name, cards[2].faces[0].name);
+});
+test('proposal details and rejected/applied statuses are included in later model context', async () => {
+  const id = await createChat();
+  let s = await sendChatMessage(request(id), async () => rename());
+  await op({ type: 'proposal.reject', chatId: id, actionId: action(s, id).id });
+  s = await sendChatMessage(request(id, 'Make that proposed name shorter'), async (input) => {
+    const history = JSON.parse(input.prompt).priorActions;
+    assert.equal(history[0].after.faces[0].name, 'Short Sentinel');
+    assert.equal(history[0].status, 'rejected');
+    return { blocks: [{ type: 'text', text: 'How about Short?' }], actions: [] };
+  });
+  assert.equal(s.chats[0].messages.at(-1)?.role, 'assistant');
+});
+test('dirty drafts require explicit current-draft context; changes during generation/review are guarded', async () => {
+  const id = await createChat();
+  let s = await getWorkspace();
+  await op({
+    type: 'draft.apply',
+    cid: cards[0].cid,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+    commands: [{ type: 'set', patch: { property: 'name', value: 'Manual Name' } }],
+  });
+  s = await sendChatMessage(request(id), async () => rename());
+  assert.equal(action(s, id).status, 'conflict');
+  await assert.rejects(op({ type: 'proposal.apply', chatId: id, actionId: action(s, id).id }), /Unsaved/);
+  s = await sendChatMessage({ ...request(id), useDrafts: true }, async (input) => {
+    assert.equal(JSON.parse(input.prompt).mainCards[0].card.faces[0].name, 'Manual Name');
+    return rename();
+  });
+  const proposal = action(s, id);
+  assert.equal(proposal.status, 'proposed');
+  await op({
+    type: 'draft.apply',
+    cid: cards[0].cid,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+    commands: [{ type: 'set', patch: { property: 'name', value: 'Newest Name' } }],
+  });
+  s = await op({ type: 'proposal.apply', chatId: id, actionId: proposal.id });
+  assert.equal(action(s, id).status, 'conflict');
+  assert.equal(s.drafts[cards[0].cid].card.faces[0].name, 'Newest Name');
+});
+test('scope removal during generation invalidates a captured proposal', async () => {
+  const id = await createChat();
+  const s = await sendChatMessage(request(id), async () => {
+    const current = await getWorkspace();
+    await op({
+      type: 'chat.scope',
+      chatId: id,
+      expectedScopeRevision: current.chats[0].scopeRevision,
+      cardIds: [],
+    });
+    return rename();
+  });
+  assert.equal(action(s, id).status, 'conflict');
+  assert.equal(s.chats[0].cardIds.length, 0);
+});
+test('externally deleted cards cannot be attached, proposed for editing, or accepted through cached drafts', async () => {
+  const id = await createChat();
+  let s = await sendChatMessage(request(id), async () => rename());
+  const proposed = action(s, id);
+  const saved = (await readVersionedCard(cards[0].cid))!;
+  await saveCard({
+    card: { ...saved.card, tags: { ...saved.card.tags, deleted: true } },
+    expectedVersion: saved.version,
+  });
+  s = await op({ type: 'proposal.apply', chatId: id, actionId: proposed.id });
+  assert.equal(action(s, id).status, 'conflict');
+  await assert.rejects(
+    op({
+      type: 'chat.scope',
+      chatId: id,
+      expectedScopeRevision: s.chats[0].scopeRevision,
+      cardIds: [cards[0].cid],
+    }),
+    /Restore/,
+  );
+  s = await sendChatMessage(request(id), async () => rename());
+  assert.match(s.chats[0].messages.at(-1)?.error ?? '', /outside/);
+});
+test('create, explicit save, soft-delete and restore retain origin and never remove card files', async () => {
+  const id = await createChat([]);
+  const { cid: ignored, ...newCard } = cards[1];
+  void ignored;
+  let s = await sendChatMessage(request(id, 'Create a companion'), async () => ({
+    blocks: [],
+    actions: [{ type: 'create', card: newCard, reason: 'Companion' }],
+  }));
+  const creation = action(s, id);
+  assert.notEqual(creation.cid, cards[1].cid);
+  assert.equal(await readVersionedCard(creation.cid), undefined);
+  s = await op({ type: 'proposal.apply', chatId: id, actionId: creation.id });
+  assert(s.chats[0].cardIds.includes(creation.cid));
+  assert.equal(s.origins[creation.cid], id);
+  // A current unsaved creation is the only source available; it needs no needless conflict pause.
+  s = await sendChatMessage(request(id), async () => rename(creation.cid));
+  assert.equal(action(s, id).status, 'proposed');
+  s = await op({ type: 'draft.save', cid: creation.cid, expectedRevision: s.drafts[creation.cid].revision });
+  assert.equal(s.origins[creation.cid], id);
+  s = await sendChatMessage(request(id, 'Remove it'), async () => ({
+    blocks: [],
+    actions: [{ type: 'delete', cid: creation.cid, reason: 'No longer needed' }],
+  }));
+  const removal = action(s, id);
+  s = await op({ type: 'proposal.apply', chatId: id, actionId: removal.id });
+  assert(!s.chats[0].cardIds.includes(creation.cid));
+  assert.equal((await readVersionedCard(creation.cid))?.card.tags?.deleted, undefined);
+  await op({ type: 'draft.save', cid: creation.cid, expectedRevision: s.drafts[creation.cid].revision });
+  assert.equal((await readVersionedCard(creation.cid))?.card.tags?.deleted, true);
+  s = await op({ type: 'action.undo', chatId: id, actionId: removal.id });
+  assert(s.chats[0].cardIds.includes(creation.cid));
+  assert.equal(s.drafts[creation.cid].card.tags?.deleted, undefined);
+  assert.equal(
+    (await readVersionedCard(creation.cid))?.card.tags?.deleted,
+    true,
+    'Restore remains a draft until Save',
+  );
+});
+test('concurrent chats run independently, duplicate request IDs do not resend, and interrupted requests recover', async () => {
+  const first = await createChat([cards[0].cid]),
+    second = await createChat([cards[1].cid]);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let started!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const input = request(first);
+  const one = sendChatMessage(input, async () => {
+    started();
+    await held;
+    return rename();
+  });
+  await ready;
+  let s = await sendChatMessage(request(second), async () => rename(cards[1].cid));
+  assert(s.chats.find((c) => c.id === first)!.busy);
+  assert(!s.chats.find((c) => c.id === second)!.busy);
+  let calls = 0;
+  await sendChatMessage(input, async () => {
+    calls += 1;
+    return rename();
+  });
+  assert.equal(calls, 0);
+  release();
+  await one;
+  await workspaceTransaction((state) => {
+    const chat = state.chats[0];
+    chat.busy = { requestId: input.requestId, pid: process.pid, started: Date.now() - 190000 };
+  });
+  s = await getWorkspace();
+  assert(!s.chats[0].busy);
+  assert.equal(s.chats[0].messages.find((m) => m.id === input.requestId)?.status, 'failed');
+});
+test('discard and Git revert cannot bypass revision checks; discarded revisions never reset', async () => {
+  let s = await op({ type: 'editor.open', cid: cards[0].cid });
+  const old = s.drafts[cards[0].cid].revision;
+  s = await op({
+    type: 'draft.apply',
+    cid: cards[0].cid,
+    expectedRevision: old,
+    commands: [{ type: 'set', patch: { property: 'name', value: 'Manual' } }],
+  });
+  await assert.rejects(
+    op({ type: 'editor.close', cid: cards[0].cid, expectedRevision: old, discard: true }),
+    /changed/,
+  );
+  s = await op({
+    type: 'editor.close',
+    cid: cards[0].cid,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+    discard: true,
+  });
+  assert(s.drafts[cards[0].cid].revision > old);
+  await assert.rejects(
+    op({ type: 'draft.apply', cid: cards[0].cid, expectedRevision: old, commands: [{ type: 'undo' }] }),
+    /changed/,
+  );
+  const git = (...args: string[]) =>
+    promisify(execFile)('git', ['-C', process.env.KP_COLLECTION_PATH!, ...args]);
+  await git('init', '-q');
+  await git('add', 'cards');
+  await git(
+    '-c',
+    'user.name=Fixture',
+    '-c',
+    'user.email=fixture@example.test',
+    'commit',
+    '-qm',
+    'Fixture baseline',
+    '--no-gpg-sign',
+  );
+  const saved = (await readVersionedCard(cards[0].cid))!;
+  await saveCard({ card: { ...saved.card, rarity: 'rare' }, expectedVersion: saved.version });
+  const recent = await getRecentChanges();
+  assert.equal(recent.changes.length, 1, JSON.stringify(recent));
+  await assert.rejects(
+    op({ type: 'git.revert', cid: cards[0].cid, expectedHead: recent.head! }),
+    /draft was opened/,
+  );
+  s = await op({
+    type: 'git.revert',
+    cid: cards[0].cid,
+    expectedHead: recent.head!,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+  });
+  assert.equal(s.drafts[cards[0].cid].card.rarity, 'common');
+  assert.equal((await readVersionedCard(cards[0].cid))?.card.rarity, 'rare');
+});
+test('cloning gets a fresh identity and closing a chat preserves its conversation', async () => {
+  const id = await createChat();
+  let s = await op({ type: 'editor.open', cid: cards[0].cid, clone: true });
+  assert.notEqual(s.activeEditor, cards[0].cid);
+  assert(s.drafts[s.activeEditor!].isNew);
+  await sendChatMessage(request(id), async () => ({
+    blocks: [{ type: 'card_link', cid: cards[2].cid }],
+    actions: [],
+  }));
+  await op({ type: 'chat.close', chatId: id });
+  s = await op({ type: 'chat.reopen', chatId: id });
+  assert.equal(s.chats[0].messages.length, 2);
+  assert.equal(s.activeChat, id);
+});
+
+test('editor undo/redo/revert restores deletion membership and action status', async () => {
+  const id = await createChat();
+  let s = await sendChatMessage(request(id, 'Delete it'), async () => ({
+    blocks: [],
+    actions: [{ type: 'delete', cid: cards[0].cid, reason: 'Remove' }],
+  }));
+  const removal = action(s, id);
+  s = await op({ type: 'proposal.apply', chatId: id, actionId: removal.id });
+  s = await op({
+    type: 'draft.apply',
+    cid: cards[0].cid,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+    commands: [{ type: 'undo' }],
+  });
+  assert(s.chats[0].cardIds.includes(cards[0].cid));
+  assert.equal(action(s, id).status, 'undone');
+  assert(!isDraftDirty(s.drafts[cards[0].cid]));
+  s = await op({
+    type: 'draft.apply',
+    cid: cards[0].cid,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+    commands: [{ type: 'redo' }],
+  });
+  assert(!s.chats[0].cardIds.includes(cards[0].cid));
+  assert.equal(action(s, id).status, 'applied');
+  s = await op({
+    type: 'draft.apply',
+    cid: cards[0].cid,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+    commands: [{ type: 'revertAll' }],
+  });
+  assert(s.chats[0].cardIds.includes(cards[0].cid));
+  assert.equal(action(s, id).status, 'undone');
+  s = await op({
+    type: 'chat.scope',
+    chatId: id,
+    expectedScopeRevision: s.chats[0].scopeRevision,
+    cardIds: [],
+  });
+  s = await op({
+    type: 'draft.apply',
+    cid: cards[0].cid,
+    expectedRevision: s.drafts[cards[0].cid].revision,
+    commands: [{ type: 'set', patch: { property: 'name', value: 'Later manual edit' } }],
+  });
+  assert.deepEqual(s.chats[0].cardIds, [], 'Historical deletion undo must not undo an explicit scope choice');
+});
+
+test('client snapshots reject old polling results and never rebase pending edits over another writer', async () => {
+  const { mergeWorkspaceSnapshot, updateDraft, savedDraft } = await import('@kindred-paths/shared');
+  const base = await op({ type: 'editor.open', cid: cards[0].cid }),
+    cid = cards[0].cid;
+  const commands = [{ type: 'set' as const, patch: { property: 'name' as const, value: 'Local text' } }];
+  const local = structuredClone(base);
+  local.drafts[cid] = updateDraft(local.drafts[cid], commands[0]);
+  const pending = { [cid]: { expectedRevision: base.drafts[cid].revision, commands } };
+  const remote = structuredClone(base);
+  remote.revision += 1;
+  remote.drafts[cid] = updateDraft(remote.drafts[cid], {
+    type: 'set',
+    patch: { property: 'name', value: 'Remote text' },
+  });
+  const merged = mergeWorkspaceSnapshot(local, remote, pending);
+  assert(merged.conflict);
+  assert.equal(merged.state.drafts[cid].card.faces[0].name, 'Local text');
+  const outdated = mergeWorkspaceSnapshot(remote, base, {});
+  assert.equal(outdated.state.drafts[cid].card.faces[0].name, 'Remote text');
+  const ownSaved = structuredClone(base);
+  ownSaved.revision += 1;
+  ownSaved.drafts[cid] = savedDraft(base.drafts[cid], base.drafts[cid].card, 'next-disk-version');
+  const acknowledged = mergeWorkspaceSnapshot(local, ownSaved, pending, {
+    cid,
+    expectedRevision: base.drafts[cid].revision,
+  });
+  assert(!acknowledged.conflict);
+  assert.equal(acknowledged.state.drafts[cid].card.faces[0].name, 'Local text');
+  assert.equal(acknowledged.state.drafts[cid].version, 'next-disk-version');
+  assert.equal(acknowledged.pending[cid].expectedRevision, ownSaved.drafts[cid].revision);
+});

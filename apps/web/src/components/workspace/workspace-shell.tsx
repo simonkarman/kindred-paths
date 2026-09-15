@@ -1,0 +1,499 @@
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { MessageSquare, Plus, History, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import {
+  isDraftDirty,
+  type DraftSession,
+  type RecentChanges,
+  type Workspace,
+  type WorkspaceCommand,
+} from '@kindred-paths/shared';
+import { IS_STATIC_EXPORT } from '@/lib/asset-path';
+import { CardEditor } from '../editor/card-editor';
+import { PanelTabs } from '../editor/panel-tabs';
+import { EditorDialog } from '../editor/dialog';
+import { editorRequest } from '../editor/editor-host';
+import { CollectionContext, useWorkspaceModel } from './model';
+import { ChatPanel } from './chat-panel';
+import './workspace.css';
+import '../editor/editor.css';
+
+export function WorkspaceShell({ children, header }: { children: React.ReactNode; header: React.ReactNode }) {
+  const pathname = usePathname(),
+    params = useSearchParams(),
+    router = useRouter();
+  const isolated = ['/editor', '/renderer-lab'].includes(pathname),
+    enabled = !IS_STATIC_EXPORT;
+  const model = useWorkspaceModel(enabled),
+    { state, current, run } = model;
+  const [editingSelection, setEditingSelection] = useState<{
+    chatId: string;
+    ids: string[];
+    revision: number;
+  }>();
+  const [closing, setClosing] = useState<{ cid: string; revision: number }>(),
+    [saving, setSaving] = useState(false);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 760px), (max-height: 760px)');
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const [remoteComparison, setRemoteComparison] = useState<Workspace>();
+  const [editorHidden, setEditorHidden] = useState(false),
+    [historyOpen, setHistoryOpen] = useState(false);
+  const [recent, setRecent] = useState<RecentChanges>(),
+    [recentOpen, setRecentOpen] = useState(false);
+  const [comparison, setComparison] = useState<{
+    cid: string;
+    draftRevision: number;
+    card: DraftSession['card'];
+    version: string;
+  }>();
+  const chat = state?.chats.find((c) => c.id === state.activeChat && !c.closed);
+  const started = !!chat?.messages.some((m) => m.role === 'user');
+  const gathering = !!chat && (!started || editingSelection?.chatId === chat.id);
+  const selectedIds =
+    editingSelection && editingSelection.chatId === chat?.id ? editingSelection.ids : (chat?.cardIds ?? []);
+  const selectionKey = JSON.stringify(selectedIds);
+  const runAndRefresh = useCallback(
+    async (command: WorkspaceCommand) => {
+      const next = await run(command);
+      if (command.type === 'draft.save') router.refresh();
+      return next;
+    },
+    [run, router],
+  );
+  const act = useCallback(
+    (command: WorkspaceCommand) => {
+      void run(command).catch(() => {});
+    },
+    [run],
+  );
+  const openEditor = useCallback(
+    (cid?: string, clone?: boolean) => {
+      setEditorHidden(false);
+      act({ type: 'editor.open', cid, clone });
+    },
+    [act],
+  );
+  const newChat = useCallback(() => {
+    setEditingSelection(undefined);
+    act({ type: 'chat.create' });
+  }, [act]);
+  const toggleSelection = useCallback(
+    (cid: string) => {
+      const active = current.current?.chats.find((c) => c.id === current.current?.activeChat);
+      if (!active) return;
+      if (editingSelection?.chatId === active.id)
+        setEditingSelection(
+          (s) => s && { ...s, ids: s.ids.includes(cid) ? s.ids.filter((id) => id !== cid) : [...s.ids, cid] },
+        );
+      else act({ type: 'chat.toggle', chatId: active.id, cid, selected: !active.cardIds.includes(cid) });
+    },
+    [current, editingSelection, act],
+  );
+  const collectionActions = useMemo(
+    () =>
+      enabled && !isolated
+        ? {
+          openEditor,
+          newChat,
+          gathering,
+          selectedIds: JSON.parse(selectionKey) as string[],
+          toggleSelection,
+        }
+        : null,
+    [enabled, isolated, openEditor, newChat, gathering, selectionKey, toggleSelection],
+  );
+  const doneSelection = async () => {
+    if (editingSelection) {
+      await run({
+        type: 'chat.scope',
+        chatId: editingSelection.chatId,
+        cardIds: editingSelection.ids,
+        expectedScopeRevision: editingSelection.revision,
+      });
+      setEditingSelection(undefined);
+    }
+  };
+  const close = (cid: string) => {
+    const draft = current.current?.drafts[cid];
+    if (!draft) return;
+    if (isDraftDirty(draft)) setClosing({ cid, revision: draft.revision });
+    else act({ type: 'editor.close', cid, expectedRevision: draft.revision });
+  };
+  const save = async (cid: string) => {
+    const draft = current.current?.drafts[cid];
+    if (!draft) return;
+    setSaving(true);
+    try {
+      await run({ type: 'draft.save', cid, expectedRevision: draft.revision });
+      router.refresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+  const compare = async (cid: string) => {
+    try {
+      const saved = await editorRequest<{ card: DraftSession['card']; version: string }>(
+        `/api/editor/card/${cid}`,
+      );
+      setComparison({ cid, draftRevision: current.current!.drafts[cid].revision, ...saved });
+    } catch (e) {
+      model.setError((e as Error).message);
+    }
+  };
+  const rebase = async (keepDraft: boolean) => {
+    if (!comparison) return;
+    await run({
+      type: 'draft.rebase',
+      cid: comparison.cid,
+      expectedRevision: comparison.draftRevision,
+      expectedDiskVersion: comparison.version,
+      keepDraft,
+    });
+    setComparison(undefined);
+  };
+  const active = state?.activeEditor && state.drafts[state.activeEditor];
+  if (IS_STATIC_EXPORT)
+    return (
+      <>
+        {header}
+        {children}
+      </>
+    );
+  const hasEditor = !!active && !editorHidden && !isolated;
+  return (
+    <CollectionContext.Provider value={collectionActions}>
+      {header}
+      {isolated ? (
+        children
+      ) : (
+        <div
+          className={`workspace-shell ${hasEditor ? 'with-editor' : ''}`}
+          data-workspace-revision={state?.revision}
+        >
+          <div className="workspace-toolbar">
+            <span>Collection</span>
+            <span className="workspace-sync" role="status">
+              {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Workspace saved'}
+            </span>
+            <div className="workspace-tools">
+              <button onClick={() => openEditor()}>
+                <Plus size={14} /> Create
+              </button>
+              <button onClick={newChat}>
+                <MessageSquare size={14} /> New chat
+              </button>
+              <button
+                onClick={() => {
+                  setRecentOpen(true);
+                  void editorRequest<RecentChanges>('/api/workspace/recent')
+                    .then(setRecent)
+                    .catch((e) => model.setError(e.message));
+                }}
+              >
+                <History size={14} /> Recent changes
+              </button>
+              <button onClick={() => setHistoryOpen(true)}>Chats</button>
+              {state?.editors.length ? (
+                <button
+                  onClick={() => setEditorHidden(!editorHidden)}
+                  aria-label={editorHidden ? 'Show editors' : 'Hide editors'}
+                >
+                  {editorHidden ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
+                  <span>{state.editors.length}</span>
+                </button>
+              ) : null}
+            </div>
+          </div>
+          {model.error && (
+            <div className="workspace-error" role="alert">
+              {model.error}
+              {model.localConflict && (
+                <>
+                  <button
+                    onClick={() => {
+                      const a = document.createElement('a'),
+                        url = URL.createObjectURL(
+                          new Blob([JSON.stringify(current.current?.drafts, null, 2)], {
+                            type: 'application/json',
+                          }),
+                        );
+                      a.href = url;
+                      a.download = 'kindred-local-drafts.json';
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                  >
+                    Download local drafts
+                  </button>
+                  <button
+                    onClick={() =>
+                      void editorRequest<Workspace>('/api/workspace')
+                        .then(setRemoteComparison)
+                        .catch((e) => model.setError(e.message))
+                    }
+                  >
+                    Compare workspace drafts
+                  </button>
+                </>
+              )}
+              <button onClick={() => model.setError('')} aria-label="Dismiss workspace error">
+                ×
+              </button>
+            </div>
+          )}
+          <div className="workspace-middle">
+            <div className="workspace-collection">{children}</div>
+            {hasEditor && active && state && (
+              <aside className="workspace-editor" aria-label="Card editors">
+                <PanelTabs
+                  label="Open editors"
+                  tabs={state.editors.map((cid) => ({
+                    id: cid,
+                    title: state.drafts[cid].card.faces[0].name || 'Untitled',
+                    dirty: isDraftDirty(state.drafts[cid]),
+                  }))}
+                  active={active.card.cid}
+                  onSelect={(id) => act({ type: 'panel.select', panel: 'editor', id })}
+                  onClose={close}
+                />
+                <CardEditor
+                  key={active.card.cid}
+                  state={active}
+                  onChange={(command) => model.change(active.card.cid, command)}
+                  onSave={() => save(active.card.cid)}
+                  onNew={() => openEditor()}
+                  onClone={() => openEditor(active.card.cid, true)}
+                  onClose={() => close(active.card.cid)}
+                  onCompare={() => void compare(active.card.cid)}
+                  saving={saving}
+                  saveError={model.error}
+                />
+              </aside>
+            )}
+          </div>
+          {chat && state && (
+            <ChatPanel
+              key={chat.id}
+              workspace={state}
+              chat={chat}
+              query={pathname === '/search' ? (params.get('q') ?? '') : undefined}
+              gathering={gathering}
+              compactWithEditor={compact && hasEditor}
+              onFocusConversation={() => setEditorHidden(true)}
+              selection={selectedIds}
+              onChangeCards={() =>
+                setEditingSelection({ chatId: chat.id, ids: [...chat.cardIds], revision: chat.scopeRevision })
+              }
+              onDone={doneSelection}
+              onCancel={() => setEditingSelection(undefined)}
+              onRemove={toggleSelection}
+              run={runAndRefresh}
+              send={model.send}
+              openEditor={openEditor}
+            />
+          )}
+        </div>
+      )}
+      {closing && state?.drafts[closing.cid] && (
+        <EditorDialog title="Unsaved card" onClose={() => setClosing(undefined)}>
+          <p>
+            {state.drafts[closing.cid].card.faces[0].name} has unsaved changes shared by its editors and
+            chats.
+          </p>
+          <div className="close-options">
+            <button onClick={() => setClosing(undefined)}>Keep editing</button>
+            <button
+              onClick={() =>
+                void run({
+                  type: 'editor.close',
+                  cid: closing.cid,
+                  expectedRevision: closing.revision,
+                  discard: true,
+                })
+                  .then(() => setClosing(undefined))
+                  .catch(() => {})
+              }
+            >
+              Discard
+            </button>
+            <button
+              onClick={() =>
+                void save(closing.cid)
+                  .then(async () => {
+                    const latest = current.current?.drafts[closing.cid];
+                    if (!latest || isDraftDirty(latest)) return;
+                    await run({ type: 'editor.close', cid: closing.cid, expectedRevision: latest.revision });
+                    setClosing(undefined);
+                  })
+                  .catch(() => {})
+              }
+            >
+              Save and close
+            </button>
+          </div>
+        </EditorDialog>
+      )}
+      {comparison && (
+        <EditorDialog title="Compare saved version" wide onClose={() => setComparison(undefined)}>
+          <div className="proposal-comparison">
+            <div>
+              <h3>Saved</h3>
+              <pre>{JSON.stringify(comparison.card, null, 2)}</pre>
+            </div>
+            <div>
+              <h3>Your draft</h3>
+              <pre>{JSON.stringify(state?.drafts[comparison.cid].card, null, 2)}</pre>
+            </div>
+          </div>
+          <div className="close-options">
+            <button onClick={() => setComparison(undefined)}>Keep editing</button>
+            <button onClick={() => void rebase(false).catch(() => {})}>Load saved version</button>
+            <button onClick={() => void rebase(true).catch(() => {})}>Keep my draft over this version</button>
+          </div>
+        </EditorDialog>
+      )}
+      {historyOpen && (
+        <EditorDialog title="Chat history" onClose={() => setHistoryOpen(false)}>
+          <div className="chat-history-list">
+            {state?.chats.map((c) => (
+              <button
+                key={c.id}
+                onClick={() =>
+                  void run({ type: 'chat.reopen', chatId: c.id })
+                    .then(() => setHistoryOpen(false))
+                    .catch(() => {})
+                }
+              >
+                <strong>{c.title}</strong>
+                <span>
+                  {c.messages.filter((m) => m.role === 'user').length} messages · {c.cardIds.length} main
+                  cards {c.busy ? '· thinking' : ''}
+                </span>
+              </button>
+            ))}
+            {!state?.chats.length && <p>No conversations yet.</p>}
+          </div>
+        </EditorDialog>
+      )}
+      {recentOpen && (
+        <EditorDialog title="Recent collection changes" wide onClose={() => setRecentOpen(false)}>
+          <p>
+            Compared with Git HEAD{recent?.head ? ` · ${recent.head.slice(0, 8)}` : ''}. Revert loads a draft;
+            Save updates the card file.
+          </p>
+          {!recent && <p role="status">Reading Git…</p>}
+          {recent?.error && <p role="alert">{recent.error}</p>}
+          <div className="recent-list">
+            {recent?.changes.map((change) => (
+              <div key={change.cid}>
+                <div>
+                  <strong>{change.name}</strong>
+                  <span>
+                    {change.status} · {change.properties.join(', ')}
+                  </span>
+                </div>
+                <button
+                  onClick={() => {
+                    openEditor(change.cid);
+                    setRecentOpen(false);
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => {
+                    const draft = current.current?.drafts[change.cid];
+                    if (
+                      draft &&
+                      isDraftDirty(draft) &&
+                      !window.confirm(
+                        'Replace this unsaved draft with the Git HEAD version? You can undo this draft operation in the editor.',
+                      )
+                    )
+                      return;
+                    void run({
+                      type: 'git.revert',
+                      cid: change.cid,
+                      expectedRevision: draft?.revision,
+                      expectedHead: recent.head!,
+                    })
+                      .then(() => {
+                        setRecentOpen(false);
+                        setEditorHidden(false);
+                      })
+                      .catch(() => {});
+                  }}
+                >
+                  {change.before ? 'Revert to HEAD' : 'Remove creation'}
+                </button>
+              </div>
+            ))}
+          </div>
+          {recent && !recent.error && !recent.changes.length && <p>No card changes since Git HEAD.</p>}
+        </EditorDialog>
+      )}
+      {remoteComparison && (
+        <EditorDialog title="Compare workspace drafts" wide onClose={() => setRemoteComparison(undefined)}>
+          <p>
+            Another window changed the backend draft. Choose which version to keep; card files still require
+            Save.
+          </p>
+          <div className="proposal-comparison">
+            <div>
+              <h3>Your local work</h3>
+              <pre>
+                {JSON.stringify(
+                  Object.fromEntries(Object.entries(state?.drafts ?? {}).map(([cid, d]) => [cid, d.card])),
+                  null,
+                  2,
+                )}
+              </pre>
+            </div>
+            <div>
+              <h3>Backend drafts</h3>
+              <pre>
+                {JSON.stringify(
+                  Object.fromEntries(
+                    Object.entries(remoteComparison.drafts).map(([cid, d]) => [cid, d.card]),
+                  ),
+                  null,
+                  2,
+                )}
+              </pre>
+            </div>
+          </div>
+          <div className="close-options">
+            <button onClick={() => setRemoteComparison(undefined)}>Keep reviewing</button>
+            <button
+              onClick={() =>
+                void model
+                  .resolveLocal(remoteComparison, false)
+                  .then(() => setRemoteComparison(undefined))
+                  .catch(() => {})
+              }
+            >
+              Load backend drafts
+            </button>
+            <button
+              onClick={() =>
+                void model
+                  .resolveLocal(remoteComparison, true)
+                  .then(() => setRemoteComparison(undefined))
+                  .catch(() => {})
+              }
+            >
+              Keep my local drafts
+            </button>
+          </div>
+        </EditorDialog>
+      )}
+    </CollectionContext.Provider>
+  );
+}

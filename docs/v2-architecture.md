@@ -7,6 +7,10 @@
 > chat-persistence passages below. Saving card files remains explicit.
 
 
+> Editor delivery (2026-09-15): browser rendering, the standalone editor, and the persistent
+> workspace are implemented on `v2-editor`. See [implementation and review findings](v2-editor-implementation.md)
+> for shipped scope, validation, critic scores, and the remaining set/art integration boundaries.
+
 Status: **settled; spiking on the `v2` branch.** This document is the source of truth for the
 v2 refactor — decisions, target architecture, and phased roadmap. Phase 0 (mechanism) and
 Phase 0.5 (performance) are done and passed (see `spike/renderer/`). The renderer architecture

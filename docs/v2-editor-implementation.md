@@ -2,7 +2,9 @@
 
 Branch: `v2-editor`. Delivery order: browser renderer, standalone editor, workspace.
 Each stage is reviewed independently and must score at least 8.5/10 before its commit
-and the start of the next stage. This record tracks implementation evidence, not just intentions.
+and the start of the next stage. All three stages are complete and accepted.
+Browser renderer: `bee94fe` (8.7/10). Standalone editor: `d384033` (8.7/10).
+Workspace: the final stage commit on this branch (8.6/10). This record tracks verification evidence.
 
 The collection is protected throughout this work. Browser/dev sessions and mutation tests
 use `/private/tmp/kindred-v2-editor-fixture`; a SHA-256 baseline covers all original card,
@@ -143,5 +145,76 @@ Final checks:
 
 ## 3. Workspace
 
-Next stage: persistent backend chats with bounded edit scope, shared drafts,
-multiple editor/chat tabs, compact selection gathering, and collection browsing are the final stage.
+Implementation:
+
+- A persistent shell keeps collection navigation, editor drafts and chats independent. Editors
+  and chats reuse the same minimal top tabs, hidden when only one is open. New chats show only
+  selected thumbnails and a composer until a conversation starts. Existing selections change
+  through an explicit Done/Cancel flow. Light surfaces, navy controls and restrained gold follow
+  the reference. Compact windows prioritize an editor or expanded conversation without losing either.
+- Shared drafts/history and full chats live in `.workspace/<collection-hash>/workspace.json`,
+  configurable with `KP_WORKSPACE_DIR`, outside both collection files and disposable render caches.
+  Atomic writes and the advisory writer lock serialize backend operations. Chat requests release
+  the lock during inference, support simultaneous chats, and record interrupted requests for retry.
+- `getWorkspace`, `applyWorkspaceCommand`, `sendChatMessage`, and `getRecentChanges` are plain
+  backend-callable functions. Routes adapt their typed contracts. The same `updateDraft` reducer
+  powers immediate browser feedback and persisted edits. Long typing batches are bounded, stale
+  snapshots are rejected, and concurrent changes require comparison rather than silent rebasing.
+- Persistent AI requests capture stable main-card IDs, versions, draft revisions, and the actual
+  current search query as reference-only context. Collection-wide read tools and on-demand set
+  documents remain available. Backend checks enforce main-card edit/delete scope at request,
+  proposal acceptance and Save. Dirty/stale cards produce explicit conflicts.
+- Typed text/card-link/card-preview blocks accompany recorded edit/create/delete proposals.
+  Existing edits use field patches; creations receive fresh app-assigned IDs. Accepted creations
+  join their originating chat and retain a Created here badge. Soft-deletes use `tags.deleted`,
+  leave files intact, and retain Pending deletion/Restore controls even with an empty selection.
+  Generic editor undo/redo also reconciles deletion status and originating membership, while
+  preserving later explicit membership choices. Prior action outcomes accompany later AI turns.
+- Manual edits and AI acceptance change drafts. Only Save changes card files. Recent changes
+  compares cards against Git HEAD; reverting loads a draft with revision/HEAD checks. Chat undo
+  checks for later edits and never performs repository-wide reset/checkout operations.
+- Local unsynced typing remains available for comparison/download after conflicts. Composer
+  text is persisted backend-side, with browser recovery during transport/debounce windows.
+  Saved image URLs incorporate content/version keys, so collection/detail/thumbnail views refresh.
+
+Verification:
+
+- 32 direct core tests pass, covering scopes, captured context and prior action history,
+  dirty/external conflicts, idempotent requests, parallel chats, interrupted requests,
+  creation/deletion/restore, revision checks, Git baselines and snapshot ordering.
+- Both headed browser scripts pass against an optimized production build. They exercise
+  collection navigation with persistent editors/chats, minimal gathering, shared tab behavior,
+  per-chat selection with Done/Cancel, typed proposals and explicit Save boundaries.
+- Fault injection verifies 211 continuous typing commands arrive as batches of 200 and 11,
+  another writer cannot overwrite local work, typing during conflict resolution survives,
+  pre-debounce reload recovers text, and a failed request after chat unmount/remount preserves
+  both the old request and the new prompt. AI creation, live draft images, Save, soft-delete,
+  generic editor Undo/Redo, Restore and refreshed saved images are also exercised.
+- Desktop and 700×720 compact screenshots were visually checked. Both faces and the fixed
+  face switcher remain available; compact conversation expansion retains hidden editor drafts.
+- Production testing caught a card-route static-to-dynamic error hidden by development mode.
+  Card routes now explicitly render dynamically; static export temporarily excludes that config
+  and restores it with API routes. The static header has its own Suspense boundary so card HTML
+  stays prerendered. Production browser logs contain no application runtime errors.
+- TypeScript, full web ESLint, shared/script ESLint and `git diff --check` pass.
+- Critic score: **8.6/10** — UI 8.6, API 8.8, AI 8.7, implementation simplicity 8.4,
+  compactness 8.5. Iterations fixed unstable selection restoration, stale draft polling,
+  typing during recovery, overlong batches, prompt-loss races and stale saved images.
+  Accepted after the final static export/restoration check.
+- Static export passes in **21.0 seconds** (three cards / four faces). All 14 API/card-layout
+  files are restored byte-for-byte, and all three card HTML files contain prerendered card
+  headings. A stalled incremental build was retried using a fresh generated `.next` directory;
+  the interrupted attempt also restored all source files correctly.
+- All **1,031 original collection files** still match the pre-work SHA-256 baseline;
+  no file in the original `collection/` was changed.
+
+Reproduction uses the isolated fixture server and `scripts/test-workspace.mjs`, followed by
+`scripts/test-workspace-resilience.mjs` with `node --import ./scripts/register-typescript.mjs`.
+Scripts assert the fixture collection identity before mutation. Screenshots and JSON results
+are written to `/private/tmp/kp-workspace-ui/`.
+
+Limitations: this is a local single-user workspace with revision checks across browser windows,
+not a hosted multi-user collaboration service. History retention/compaction and a database are
+not introduced. Live external AI was not invoked; the real provider transport/tool handling and
+core integration were tested with injected responses. Art-generation redesign and set-slot
+integration remain the intentionally deferred work described in Stage 2.

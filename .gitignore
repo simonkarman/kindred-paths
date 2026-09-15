@@ -10,3 +10,6 @@ packages/renderer/external/
 
 # Render cache (KP_CACHE_DIR default) — content-hashed PNGs + thumbnails, not source.
 .cache/
+
+# Local persistent drafts and AI chats (never included in collection commits)
+/.workspace/

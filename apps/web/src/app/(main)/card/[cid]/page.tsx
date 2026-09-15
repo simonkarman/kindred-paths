@@ -1,3 +1,4 @@
+import { cardPreviewKey } from '@/lib/card-preview-key';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Card, filterCardsBasedOnSearch } from '@kindred-paths/shared';
@@ -27,11 +28,7 @@ export async function generateStaticParams(): Promise<Array<{ cid: string }>> {
   return cards.map((card) => ({ cid: card.cid }));
 }
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ cid: string }>;
-}): Promise<Metadata> {
+export async function generateMetadata({ params }: { params: Promise<{ cid: string }> }): Promise<Metadata> {
   const { cid } = await params;
   const serializedCard = await getCardByCid(cid);
   if (!serializedCard) return {};
@@ -69,13 +66,19 @@ export default async function CardDetailPage({
   const set = card.getTagAsString('set');
 
   const parsedFace = Number(face);
-  const initialFaceIndex = isDual && Number.isInteger(parsedFace) && parsedFace > 0 && parsedFace < faces.length
-    ? parsedFace
-    : 0;
+  const initialFaceIndex =
+    isDual && Number.isInteger(parsedFace) && parsedFace > 0 && parsedFace < faces.length ? parsedFace : 0;
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-8">
-      <CardDetailView cid={card.cid} faces={faces} isDual={isDual} set={set} initialFaceIndex={initialFaceIndex} />
+      <CardDetailView
+        version={cardPreviewKey(serializedCard)}
+        cid={card.cid}
+        faces={faces}
+        isDual={isDual}
+        set={set}
+        initialFaceIndex={initialFaceIndex}
+      />
     </main>
   );
 }

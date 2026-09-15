@@ -7,10 +7,10 @@
 > chat-persistence passages below. Saving card files remains explicit.
 
 
-Status: **design direction from the September 2026 layout discussion; implementation
-pending.** This refines the editor/AI sections of `v2-architecture.md`. Product behavior
-is recorded below; response-protocol fields and history mechanics are implementation
-proposals, not shipped functionality.
+Status: **implemented and verified on `v2-editor` (2026-09-15), critic 8.6/10.**
+The current wire contract is `packages/shared/src/workspace.ts`; the implementation and
+review evidence are recorded in `v2-editor-implementation.md`. This document preserves
+the product intent and describes the implemented protocol below.
 
 ## 1. Persistent workspace
 
@@ -87,8 +87,9 @@ unpersisted creation creates no file; removing a saved creation uses soft-delete
 
 ### Edit
 
-Exchange complete cards/candidates with the AI. Validate schema and domain invariants
-before applying; request a corrected full card if validation fails. Show exactly which
+Exchange typed field patches with the AI for edits; new cards carry complete card data
+without a CID. Validate schema and domain invariants before applying; request a corrected
+response if validation fails. Show exactly which
 cards changed, deriving before/after comparisons from full snapshots. Unchanged main
 cards remain attached without an edited marker. Apply accepted changes to the shared
 draft/history and save explicitly. Multi-card proposals have an affected-card review.
@@ -118,49 +119,31 @@ The assistant knows whether main cards have unsaved drafts. Reading/discussing o
 does not require interrupting the user. A proposal that would overwrite unsaved work
 pauses for review of the affected card, identifying the current draft and the version
 used for the proposal. Offer to keep the draft or regenerate using it. Supplying a
-draft to the AI is explicit; the new result is still a complete card. Never silently
-overwrite or merge a stale whole-card result.
+draft to the AI is explicit. Materialize field patches against that captured version, and
+never silently overwrite or merge a stale result.
 
 Check versions when accepting proposals **and when saving to disk**. Manual edits,
 another chat, the CLI, or another process may change a card during generation/review.
 A check only at request start is insufficient. Unaffected cards in a multi-card
 proposal may proceed separately with their individual statuses visible.
 
-## 5. Assistant-to-frontend contract (proposed)
+## 5. Assistant-to-frontend contract
 
-Use validated structured blocks and recorded action results alongside prose. Do not
-parse natural-language text to discover card references or infer mutation success.
+The assistant returns validated `{ blocks, actions }`. Blocks are `text`, `card_link`
+(CID, optional label), or `card_preview` (CID). Actions are `edit` (CID and field patches),
+`create` (full card without CID), or `delete` (CID), each with a reason. The backend
+assigns action IDs, validates scope, and records before/after snapshots and base versions.
+The application owns action status, routes, images, comparisons, and controls. Draft
+references open the editor and render the actual draft; saved references open card pages.
 
-| Block | Frontend behavior |
-|---|---|
-| `text` | Render the assistant's explanation |
-| `card_link` | Render an application-owned link resolving a card ID |
-| `card_preview` | Show the identified card face/version and link to its page |
-| `change_set` | Show a recorded action group, affected cards, status, comparison, and actions |
-| `context_event` | Show application-recorded membership changes, including creation/deletion |
+A persisted chat message links to those recorded action IDs. Membership changes are
+application-generated context messages, and each user message records its captured main
+cards, versions, draft revisions, query, and whether current drafts were supplied. Prior
+actions/statuses accompany the conversation history on subsequent model requests.
+Retries with the same request ID cannot duplicate a message or a creation.
 
-Illustrative shape; field names are not yet an implementation commitment:
-
-```json
-{
-  "blocks": [
-    { "type": "text", "text": "This card is a useful comparison." },
-    { "type": "card_preview", "cid": "reference-card-id", "face": 0, "version": "saved" },
-    { "type": "card_link", "cid": "another-card-id" },
-    { "type": "change_set", "actionId": "recorded-action-id" }
-  ]
-}
-```
-
-Typed mutation operations carry full cards, base versions, chat identity, and action
-IDs. The application validates permissions/content and records outcomes. Change-set
-status and controls resolve from those records, never an unsupported model claim that
-it saved/deleted something. Retrying an action must not apply it twice or duplicate a
-created card.
-
-The frontend owns routes, image URLs, comparisons, and action controls. A preview of
-a draft/proposal must show that version rather than an older saved image. Arbitrary
-executable UI/raw HTML and an AI patch language are unnecessary.
+No model-authored HTML or executable UI is accepted. The frontend displays typed blocks
+and derives changes from recorded actions, never prose claiming that something was saved.
 
 ## 6. Recent changes, Git, and undo (recommended behavior)
 
@@ -169,10 +152,9 @@ new/untracked, modified, and soft-deleted cards compared with the last commit. I
 card names/previews and JSON/domain comparisons. This does not restore the retired
 general Git sync/branch/commit UI.
 
-Git supplies a durable baseline, but cannot alone attribute uncommitted changes to
-individual chats. Keep action history with chat origin, affected IDs, before/after
-full snapshots, versions, and persistence status. History storage and retention remain
-implementation decisions.
+Git supplies a durable baseline; chat attribution lives in backend action history with
+origin, affected IDs, before/after snapshots and versions. Chats can be closed and reopened
+without erasing their history. The initial local implementation retains this history.
 
 Recommended distinct actions:
 
@@ -198,8 +180,12 @@ supplied current draft; it does not require persistent workspace chats. Later in
 must reuse the same draft/action semantics and apply the broader conflict/context
 rules above.
 
-This document adds no runtime functionality. Implement through v2 core operations
-and routes, preserving pure Node core modules, whole-card exchange, canonical server
-renders, and `<DynamicOnly>` static-export compatibility. The final protocol and
-workspace/history storage require implementation design; no database, custom patch
-language, or new card JSON fields are mandated here.
+The local workspace is an atomically written JSON document in
+`KP_WORKSPACE_DIR/<collection-hash>/workspace.json` (default `.workspace/`), separate from
+card JSON and the disposable render cache. No database is required. Domain operations are
+plain Node-callable `getWorkspace`, `applyWorkspaceCommand`, `sendChatMessage`, and
+`getRecentChanges`; thin HTTP routes adapt them for the UI. Transient `requestEditorAI`
+remains independent and does not persist prompts/options. Static exports omit mutation UI.
+
+On compact screens an open editor collapses conversation history; expanding the conversation
+hides the editor panel while retaining its backend draft. The toolbar reopens the editors.
