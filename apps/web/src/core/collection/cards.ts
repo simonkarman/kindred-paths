@@ -8,7 +8,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { getCidFromFilename, SerializedCard, SerializedCardSchema } from '@kindred-paths/shared';
 import { getCardsDir } from '../config';
 
-async function findCardFilename(cid: string): Promise<string | undefined> {
+export async function findCardFilename(cid: string): Promise<string | undefined> {
   const dir = getCardsDir();
   const files = await readdir(dir);
   return files.find(file => getCidFromFilename(file) === cid);
@@ -62,10 +62,11 @@ export async function getAllCards(): Promise<SerializedCard[]> {
   return promise;
 }
 
+export function invalidateCards(): void { globalForCards.__kpAllCardsMemo = undefined; }
+
 // Cards soft-deleted via `tags.deleted = true` stay on disk (recoverable) but should never
 // show up in the overview — matches v1's `getCards()` filter in client/src/utils/api.ts.
 export async function getVisibleCards(): Promise<SerializedCard[]> {
   const cards = await getAllCards();
   return cards.filter(card => card.tags?.deleted !== true);
 }
-

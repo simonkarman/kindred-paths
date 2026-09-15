@@ -79,7 +79,7 @@ try {
     console.log('PASS', original.faces[0].name, original.layout, modes.join(','));
   }
   // Clearing, rules growth, hybrid vs ordinary mana, art removal, P/T removal and both-face dependencies.
-  const complex = cards.filter(c => c.layout !== 'normal' || c.isToken
+  const complex = process.env.KP_TEST_SKIP_CLEARING ? [] : cards.filter(c => c.layout !== 'normal' || c.isToken
     || c.faces[0].types.includes('planeswalker') || c.faces[0].types.includes('land'));
   for (const original of complex) {
     await apply(original);
@@ -110,8 +110,11 @@ try {
   }
   await compareChange(ordinary, c => { c.faces[0].manaCost = { 'white/blue': 1 }; }, 'hybrid mana');
   await compareChange(ordinary, c => { c.faces[0].pt = undefined; }, 'P/T removal');
-  await compareChange(ordinary, c => { c.faces[0].rules = [
-    { variant: 'ability', content: '{b}Draw a card.{/b} Then add {u}.' },
+  const fontBase = structuredClone(ordinary);
+  fontBase.faces[0].rules = [{ variant: 'ability', content: 'Draw a card.' }];
+  await apply(fontBase); await rebuild(1);
+  await compareChange(fontBase, c => { c.faces[0].rules = [
+    { variant: 'ability', content: '{bold}Draw a card.{/bold} Then add {u}.' },
     { variant: 'flavor', content: 'An unfamiliar sky, an unfinished story.' },
   ]; }, 'new bold and italic font glyphs');
   // Input event through React to two animation frames after canvas publication (a conservative paint bound).

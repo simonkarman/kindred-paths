@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { before, after, test } from 'node:test';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { Card, type SerializedCard } from '@kindred-paths/shared';
+import { readVersionedCard, saveCard } from '../../collection/mutations';
+import { requestEditorAI } from '../../ai/editor';
+import { anthropicProvider } from '../../ai/provider';
+import { contentVersion, withOperationLock } from '../../storage';
+let fixture: string, card: SerializedCard;
+before(async () => {
+  fixture = await mkdtemp(join(tmpdir(), 'kp-editor-core-'));
+  process.env.KP_COLLECTION_PATH = fixture;
+  process.env.KP_CACHE_DIR = join(fixture, 'cache');
+  await mkdir(join(fixture, 'cards'));
+  card = Card.new('normal').toJson();
+  card.faces[0].name = 'Research Sentinel';
+});
+after(async () => {
+  await rm(fixture, { recursive: true, force: true });
+});
+test('create-only saves reject duplicate identities, preserve on-disk format, and detect external edits', async () => {
+  const saved = await saveCard({ card, expectedVersion: null });
+  assert.equal(saved.card.cid, card.cid);
+  await assert.rejects(saveCard({ card, expectedVersion: null }), /changed on disk/);
+  const [file] = await readdir(join(fixture, 'cards')),
+    path = join(fixture, 'cards', file);
+  const json = JSON.parse(await readFile(path, 'utf8'));
+  assert.equal(json.cid, undefined);
+  json.faces[0].name = 'External Sentinel';
+  await writeFile(path, JSON.stringify(json));
+  await assert.rejects(saveCard({ card, expectedVersion: saved.version }), /changed on disk/);
+  assert.equal((await readVersionedCard(card.cid))?.card.faces[0].name, 'External Sentinel');
+});
+test('parallel application writers cannot overwrite the same version', async () => {
+  const current = (await readVersionedCard(card.cid))!;
+  const results = await Promise.allSettled(
+    ['First Sentinel', 'Second Sentinel'].map((name) =>
+      saveCard({
+        card: { ...current.card, faces: [{ ...current.card.faces[0], name }] },
+        expectedVersion: current.version,
+      }),
+    ),
+  );
+  assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
+  assert.equal(results.filter((r) => r.status === 'rejected').length, 1);
+});
+test('AI text options are narrow validated patches, transient, and carry the captured revision', async () => {
+  const beforeFiles = await readdir(fixture);
+  const result = await requestEditorAI(
+    { card, face: 0, revision: 7, mode: 'options', prompt: 'Suggest a name' },
+    async () => ({
+      message: 'Two names',
+      options: ['Aether Sentinel', 'Ledger Sentinel'].map((label) => ({
+        label,
+        reason: 'Fits the theme',
+        patches: [{ property: 'name', value: label }],
+      })),
+    }),
+  );
+  assert.equal(result.revision, 7);
+  assert.equal(result.options.length, 2);
+  assert.equal(result.options[0].patches.length, 1);
+  assert.deepEqual(await readdir(fixture), beforeFiles);
+});
+test('AI rejects invalid patches, retries correction, and never persists a result', async () => {
+  let attempts = 0;
+  const result = await requestEditorAI(
+    { card, face: 0, revision: 0, mode: 'change', prompt: 'Rename' },
+    async (input) => {
+      attempts += 1;
+      if (attempts === 2) assert.match(input.prompt, /Previous result was invalid/);
+      return {
+        message: 'Name',
+        options: [
+          {
+            label: 'Name',
+            reason: '',
+            patches: [{ property: 'name', value: attempts === 1 ? '' : 'Corrected Sentinel' }],
+          },
+        ],
+      };
+    },
+  );
+  assert.equal(attempts, 2);
+  assert.equal(result.options[0].patches[0].value, 'Corrected Sentinel');
+  await assert.rejects(
+    requestEditorAI({ card, face: 0, revision: 0, mode: 'change', prompt: 'Bad' }, async () => ({
+      message: '',
+      options: [{ label: 'Bad', reason: '', patches: [{ property: 'cid', value: 'abcdefgh' }] }],
+    })),
+    /did not pass card validation/,
+  );
+});
+test('an abandoned application lock is recovered without blocking later saves', async () => {
+  const dir = join(fixture, 'cache', 'locks');
+  await mkdir(dir, { recursive: true });
+  const key = 'dead-owner-test';
+  await writeFile(join(dir, `${contentVersion(key)}.lock`), '2147483647');
+  assert.equal(await withOperationLock(key, async () => 'recovered'), 'recovered');
+});
+test('production AI adapter researches cards and set documents through read tools', async () => {
+  await mkdir(join(fixture, 'design', 'TST'), { recursive: true });
+  await writeFile(join(fixture, 'design', 'TST', 'notes.md'), 'The set uses ledger imagery.');
+  const fetchBefore = globalThis.fetch,
+    keyBefore = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'test-only';
+  let round = 0;
+  const documents: string[] = [];
+  globalThis.fetch = async (_url, init) => {
+    const request = JSON.parse(String(init?.body));
+    round += 1;
+    assert.equal((init?.headers as Record<string, string>)['x-api-key'], 'test-only');
+    if (round === 1)
+      return Response.json({
+        content: [{ type: 'tool_use', id: 'read-1', name: 'search_cards', input: { query: '' } }],
+      });
+    if (round === 2) {
+      assert.match(JSON.stringify(request.messages.at(-1)), /Sentinel/);
+      return Response.json({
+        content: [
+          { type: 'tool_use', id: 'read-2', name: 'read_set_document', input: { path: 'TST/notes.md' } },
+        ],
+      });
+    }
+    assert.match(JSON.stringify(request.messages.at(-1)), /ledger imagery/);
+    return Response.json({
+      content: [{ type: 'text', text: '{"message":"Research complete","options":[]}' }],
+    });
+  };
+  try {
+    assert.deepEqual(await anthropicProvider({ system: 'Read only', prompt: 'Compare cards', documents }), {
+      message: 'Research complete',
+      options: [],
+    });
+    assert.deepEqual(documents, ['TST/notes.md']);
+    assert.equal(round, 3);
+  } finally {
+    globalThis.fetch = fetchBefore;
+    if (keyBefore === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = keyBefore;
+  }
+});

@@ -77,6 +77,24 @@ async function boot(bootstrapUrl: string, signal: AbortSignal): Promise<Host> {
     sandbox.setSymbol.onerror = null;
     sandbox.watermark.onerror = null;
     if (signal.aborted) throw new Error('Preview disposed');
+    // Dense rules retry the same words at nearby font sizes. Native measureText calls
+    // repeatedly flush browser text work; cache exact metrics within this private host.
+    const textContext = sandbox.lineContext as CanvasRenderingContext2D;
+    const measure = textContext.measureText.bind(textContext);
+    const metrics = new Map<string, TextMetrics>();
+    sandbox.document.fonts.addEventListener('loading', () => metrics.clear());
+    sandbox.document.fonts.addEventListener('loadingdone', () => metrics.clear());
+    textContext.measureText = (text: string) => {
+      const key = JSON.stringify([text, textContext.font, textContext.direction, textContext.fontKerning,
+        textContext.fontStretch, textContext.fontVariantCaps, textContext.letterSpacing,
+        textContext.wordSpacing, textContext.textRendering, textContext.textAlign, textContext.textBaseline]);
+      const existing = sandbox.document.fonts.status === 'loaded' ? metrics.get(key) : undefined;
+      if (existing) return existing;
+      const result = measure(text);
+      if (metrics.size >= 4096) metrics.clear();
+      if (sandbox.document.fonts.status === 'loaded') metrics.set(key, result);
+      return result;
+    };
     const ctx: CCContext = {
       sandbox, card: sandbox.card, document: sandbox.document,
       loadFrameScript: async src => { await sandbox.loadScript(src); await sandbox.kpSettle(); },
@@ -140,7 +158,9 @@ export class BrowserPreview {
             if (rebuild) await driveRender(job.value, host.ctx);
             else await applyText(job.value, host.ctx);
             await host.ctx.settle?.();
+            const fontsBeforeDraw = sandbox.document.fonts.ready;
             await sandbox.drawText();
+            const loadedNewImages = sandbox.kpImages.size > 0;
             // Newly used fonts (italic, small caps, mana) must finish before the final draw.
             await sandbox.FontLoadTracker.waitForAll();
             // CC tracks base families but not every italic/bold extension actually used by canvas.
@@ -152,7 +172,11 @@ export class BrowserPreview {
               await applyText(job.value, host.ctx);
               await sandbox.bottomInfoEdited();
             }
-            await sandbox.drawText();
+            // Warm text with settled fonts/assets needs one draw. A fresh font-ready
+            // promise identifies a font load started by this draw, even if already resolved.
+            if (rebuild || loadedNewImages || fontsBeforeDraw !== sandbox.document.fonts.ready) {
+              await sandbox.drawText();
+            }
           })(), this.controller.signal);
         } finally { sandbox.drawFrames = drawFrames; sandbox.drawCard = drawCard; }
         if (rebuild || framesRequested) sandbox.drawFrames();

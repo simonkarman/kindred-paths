@@ -79,10 +79,69 @@ The classifier intentionally rebuilds uncertain geometry, including planeswalker
 
 ## 2. Standalone editor
 
-Pending renderer acceptance. Explicit Save, shared transitions/reverts/history, keyboard
-commands, compact structured fields, and transient AI field suggestions are the next stage.
+Implemented in isolation at `/editor`:
+
+- One controlled `CardEditor` with reusable top tabs, hidden for a single editor. Light navy,
+  white and muted-gold styling follows the existing app. Both rendered faces remain visible;
+  a fixed face switcher and scrollable form keep face context available in small windows.
+- One isomorphic `updateDraft` contract implements manual edits, AI patches, conversions,
+  all 16 property reverts, snapshot undo/redo, and draft rebasing. Displaced data is recovered
+  when appropriate without overwriting newer authored values. Draft-only stash/history never
+  enter card JSON. Validation is strict on Save but partial text remains editable/renderable.
+- Rules retain all five block types, ordering, custom YAML mechanic reminders, normalization,
+  loyalty syntax and notation. Compact mana, type/subtype and typed-tag editors open on demand.
+  Details preserves artwork references, settings, focus, font overrides and plain collector number.
+- Cmd/Ctrl+K uses a shared command registry for property focus, direct layout/rarity changes,
+  all reverts, face navigation, history, create/clone, inspection, comparison and soft deletion.
+  Cmd/Ctrl+S saves; text editing and the AI prompt retain normal keyboard behavior.
+- Explicit version-checked `saveCard` and `readVersionedCard` core functions; routes only parse
+  requests and serialize results. Atomic writes and a recoverable advisory writer lock prevent
+  partial files and serialize app writers. Existing card filenames and artwork files stay in place.
+  Save conflicts preserve the draft and provide saved/draft comparison and deliberate rebasing.
+- Isolated multiple drafts survive navigation/reload using collection-scoped browser recovery.
+  Close offers Save, Discard or Keep editing. Set integration has optional advisory query context
+  and create/clone/save hooks; the legacy blueprint/slot UI is not rebuilt here.
+- Transient `requestEditorAI` accepts a current draft and returns typed field suggestions;
+  simple text changes need no whole-card replacement. Change and Suggest options share the
+  composer. Captured revisions prevent stale application, and Undo cannot erase later edits.
+  No prompt, option or response is persisted by this operation.
+- A real Anthropic provider adapter supports collection-wide read tools and on-demand set
+  documents. Configuration is server-side (`ANTHROPIC_API_KEY`, optional `KP_AI_MODEL`).
+  Transport/tool behavior is tested with injected responses, not a live paid model request.
+
+Parity disposition follows `v2-card-editor.md` §7: core editing, conversions/reverts, validation,
+preview and basic art metadata are implemented. Collector assistance is intentionally removed;
+art generation/prompt-building is deferred to its redesign. Real set-slot assignment and full
+set-fit diagnostics remain future set integration. Persistent chats and Git recent changes are
+Stage 3. This is not a claim that every old surrounding application page has been ported.
+
+Verification so far: 20 direct core tests, TypeScript and focused ESLint; headed browser
+acceptance for keyboard/focus, transitions, minimum preview sizes, both faces, transient/stale
+AI, navigation recovery, tabs, explicit create/save/soft-delete and external-save comparison.
+Original files are not saved by browser tests: mutations are confined to new fixture clones.
+Headed complete-editor timing: 30 dense-rule samples per layout, normal p95 **93.6 ms**,
+modal **42.8 ms**, transform **41.7 ms**. This includes form state updates and two animation
+frames after publication. Dense normal text initially exceeded the target: memoizing projection
+removed duplicate renders of the previous draft, memoizing card-picker options removed repeated
+React work, and settled warm updates now draw once with a bounded private text-metric cache.
+Newly loaded images/fonts still trigger a second draw. Canonical Node rendering is unchanged.
+
+Critic: **8.7/10**; UI 8.7, API 8.8, AI 8.5, simplicity 8.6, compactness 8.7.
+Final checks:
+
+- Fresh browser corpus passes: 50 cards / 57 faces, 26 clearing cases, dependent face fields,
+  dense growth/clearing, hybrid mana and P/T removal. Renderer-lab p95 is 44.5 ms or less.
+- Headed editor behavioral regression passes after memoization and the warm-draw change.
+- The font test was corrected to use CardConjurer's actual `{bold}` notation; `{b}` is a black
+  mana symbol. A fresh plain-rules baseline tests introduction of bold and italic glyphs.
+- The text-metric cache additionally keys alignment/baseline and bypasses loading fonts.
+- TypeScript, ESLint, 17 renderer unit tests and 20 direct core tests pass.
+- All 1,031 original collection files still match the SHA-256 baseline.
+- Corrected cold bold/italic and field-change regression passes; renderer-lab p95 34.1 ms.
+- Static export passes in 37.1 seconds (three fixture cards / four faces); API routes restore.
+
 
 ## 3. Workspace
 
-Pending editor acceptance. Persistent backend chats with bounded edit scope, shared drafts,
+Next stage: persistent backend chats with bounded edit scope, shared drafts,
 multiple editor/chat tabs, compact selection gathering, and collection browsing are the final stage.
