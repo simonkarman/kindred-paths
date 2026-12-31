@@ -12,6 +12,7 @@ import {
 } from '@kindred-paths/shared';
 import { IS_STATIC_EXPORT } from '@/lib/asset-path';
 import type { CardThreads } from '../editor/card-conversation';
+import { CreateCard } from '../editor/create-card';
 import { CardEditor } from '../editor/card-editor';
 import { PanelTabs } from '../editor/panel-tabs';
 import { EditorDialog } from '../editor/dialog';
@@ -22,6 +23,7 @@ import './workspace.css';
 import '../editor/editor.css';
 
 export function WorkspaceShell({ children, demo }: { children: React.ReactNode; demo?: string }) {
+  const [creating, setCreating] = useState(false);
   const [threads] = useState<CardThreads>(() => new Map());
   const pathname = usePathname(),
     params = useSearchParams(),
@@ -235,7 +237,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Drafts up to date'}
         </span>
         <div className="workspace-tools">
-          <button title="Create card" aria-label="Create" onClick={() => openEditor()}>
+          <button title="Create card" aria-label="Create" onClick={() => setCreating(true)}>
             <Plus size={16} /> <span>Create</span>
           </button>
           <button title="New chat" aria-label="New chat" onClick={newChat}>
@@ -325,7 +327,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
                   state={active}
                   onChange={(command) => model.change(active.card.cid, command)}
                   onSave={() => save(active.card.cid)}
-                  onNew={() => openEditor()}
+                  onNew={() => setCreating(true)}
                   onClone={() => openEditor(active.card.cid, true)}
                   onClose={() => close(active.card.cid)}
                   onCompare={() => void compare(active.card.cid)}
@@ -363,6 +365,10 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           )}
         </div>
       )}
+      {creating && <CreateCard close={() => setCreating(false)} create={async setup => {
+        await run({ type: 'editor.open', setup });
+        showEditor();
+      }} />}
       {closing && state?.drafts[closing.cid] && (
         <EditorDialog title="Unsaved card" onClose={() => setClosing(undefined)}>
           <p>

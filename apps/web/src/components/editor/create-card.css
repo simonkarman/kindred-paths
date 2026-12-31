@@ -1,0 +1,18 @@
+.editor-dialog:has(.card-setup) { width: min(540px, 94vw); }
+.card-setup p, .card-setup small { color: var(--color-muted); font-size: 13px; }
+.card-setup p { margin: 4px 0 20px; }
+.setup-layouts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.setup-layouts button, .setup-types button {
+  text-align: left; border: 1px solid var(--color-line); border-radius: 6px; padding: 14px;
+}
+.setup-layouts button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.setup-layouts svg { margin-bottom: 6px; color: var(--accent); }
+.card-setup button[aria-pressed]:hover { border-color: var(--color-muted); }
+.card-setup button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: #f0f6f8; }
+.card-setup fieldset { margin-top: 20px; }
+.card-setup legend { font-weight: 600; }
+.card-setup input { width: 100%; padding: 6px 0; border-bottom: 1px solid var(--color-line); }
+.setup-types { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 8px; }
+.setup-types button { padding: 5px 9px; font-size: 13px; }
+.card-setup .close-options button { display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+.card-setup .close-options { flex-direction: row; }

@@ -427,3 +427,20 @@ test('a late send preserves the next message and uses the model selected when En
   assert.equal(chat.model, 'claude-haiku-4-5');
   assert.equal(chat.messages[0].context?.model, 'claude-sonnet-4-6');
 });
+
+test('card setup seeds each face without saving and respects layout rules', async () => {
+  const state = await op({ type: 'editor.open', setup: { layout: 'transform', faces: [
+    { name: 'Shield', preset: 'Equipment' }, { name: 'Warden', preset: 'Human' },
+  ] } });
+  const draft = state.drafts[state.activeEditor!];
+  assert.deepEqual(draft.card.faces[0].subtypes, ['equipment']);
+  assert.equal(draft.card.faces[0].pt, undefined);
+  assert.deepEqual(draft.card.faces[1].subtypes, ['human']);
+  assert.deepEqual(draft.card.faces[1].pt, { power: 2, toughness: 2 });
+  assert.equal(draft.card.faces[1].manaCost, undefined);
+  assert.ok(draft.isNew);
+  assert.ok(!(await readVersionedCard(draft.card.cid)));
+  await assert.rejects(() => op({ type: 'editor.open', setup: { layout: 'adventure', faces: [
+    { name: '', preset: 'Creature' }, { name: '', preset: 'Equipment' },
+  ] } }), /Invalid type/);
+});

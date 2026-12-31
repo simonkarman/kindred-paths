@@ -1,6 +1,7 @@
 /** Workspace wire contract. State is stored by the backend; editor commands stay isomorphic. */
 import { z } from 'zod';
 import { ModelIdSchema, type ScryfallLookup } from './ai';
+import { CardSetupSchema } from './card-setup';
 import { CardIdSchema } from './card-id';
 import {
   updateDraft,
@@ -36,7 +37,7 @@ const id = z.string().uuid(),
   revision = z.number().int().nonnegative();
 export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
   z
-    .object({ type: z.literal('editor.open'), cid: CardIdSchema.optional(), clone: z.boolean().optional() })
+    .object({ type: z.literal('editor.open'), cid: CardIdSchema.optional(), clone: z.boolean().optional(), setup: CardSetupSchema.optional() })
     .strict(),
   z
     .object({

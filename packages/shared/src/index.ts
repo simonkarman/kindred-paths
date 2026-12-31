@@ -28,4 +28,5 @@ export * from './token-extracter';
 export * from './typography';
 export * from './editor';
 export * from './ai';
+export * from './card-setup';
 export * from './workspace';

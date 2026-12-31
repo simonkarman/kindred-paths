@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   Card,
+  cardFromSetup,
   WorkspaceCommandSchema,
   createDraft,
   cloneDraft,
@@ -192,7 +193,7 @@ export async function applyWorkspaceCommand(raw: WorkspaceCommand): Promise<Work
       case 'editor.open': {
         let draft = command.cid
           ? await ensureDraft(state, command.cid)
-          : createDraft(Card.new('normal').toJson());
+          : createDraft(command.setup ? cardFromSetup(command.setup) : Card.new('normal').toJson());
         if (command.clone) draft = cloneDraft(draft.card);
         state.drafts[draft.card.cid] = draft;
         editorVisible(state, draft.card.cid);

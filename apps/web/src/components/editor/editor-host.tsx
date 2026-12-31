@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Card,
+  cardFromSetup,
   canonical,
   rebaseDraft,
   changedProperties,
@@ -16,6 +17,7 @@ import {
   type DraftCommand,
 } from '@kindred-paths/shared';
 import type { CardThreads } from './card-conversation';
+import { CreateCard } from '../editor/create-card';
 import { CardEditor } from './card-editor';
 import { PanelTabs } from './panel-tabs';
 import { EditorDialog } from './dialog';
@@ -37,6 +39,7 @@ export async function editorRequest<T>(path: string, body?: unknown, signal?: Ab
   return value;
 }
 export function EditorHost({ cards }: { cards: { cid: string; name: string }[] }) {
+  const [creating, setCreating] = useState(false);
   const [threads] = useState<CardThreads>(() => new Map());
   const cardOptions = useMemo(() => cards.map(card => <option key={card.cid} value={card.cid}>{card.name}</option>), [cards]);
   const [drafts, setDrafts] = useState<DraftSession[]>([]),
@@ -187,6 +190,7 @@ export function EditorHost({ cards }: { cards: { cid: string; name: string }[] }
   };
   return (
     <main className="standalone-editor">
+      {creating && <CreateCard close={() => setCreating(false)} create={setup => { add(createDraft(cardFromSetup(setup))); }} />}
       <div className="standalone-toolbar">
         <div>
           <h1>Card editor</h1>
@@ -199,7 +203,7 @@ export function EditorHost({ cards }: { cards: { cid: string; name: string }[] }
             <option value="">Open a card…</option>
             {cardOptions}
           </select>
-          <button className="small-button" onClick={() => add(createDraft())}>
+          <button className="small-button" onClick={() => setCreating(true)}>
             New card
           </button>
         </div>
@@ -226,7 +230,7 @@ export function EditorHost({ cards }: { cards: { cid: string; name: string }[] }
                 .then(() => {})
                 .catch(() => {})
             }
-            onNew={() => add(createDraft())}
+            onNew={() => setCreating(true)}
             onClone={() => add(cloneDraft(draft.card))}
             onClose={() => close(active)}
             onCompare={() => void compare()}
