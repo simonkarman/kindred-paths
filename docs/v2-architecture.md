@@ -1,10 +1,8 @@
 # Kindred Paths v2 — Architecture & Refactor Plan
 
-> Implementation contract (2026-09-12): UI domain operations also exist as plain backend-callable functions.
-> Persistent workspace chats and their scope/history live on the backend. Editor-local AI requests are
-> transient by default and may return typed field patches or several text options for one field;
-> whole-card replacement is optional, not required. This supersedes whole-card-only or undecided
-> chat-persistence passages below. Saving card files remains explicit.
+> The editor stores completed per-card conversations separately from collection chats.
+> Both are accessible from Chats. Saving a card remains explicit.
+> See [the hosting proposal](v2-hosting.md) for a possible AWS migration.
 
 
 > Editor delivery (2026-09-15): browser rendering, the standalone editor, and the persistent

@@ -37,12 +37,14 @@ key, refresh or unset that variable before restarting. Keep credentials out of G
 Live prompts use Anthropic API credits. Requests can include selected cards, chat
 history, search results and design notes read by the assistant.
 
-- **Select for chat** shows checkboxes beside the cards. Select cards and press
-  **Done**. Use **Change cards** to revise an existing chat’s selection. Only
-  selected cards can be edited. The **?** button explains the available tools.
-- **New chat** opens the persistent composer. Select the main cards, then choose a
-  model next to Send. Each chat remembers its own selection. The request details
-  record the model used for new messages. Use Review and Apply to draft before Save.
+- Click **Select** in the gallery, then pick cards across searches. No conversation
+  is created until you click **Start chat**. It opens full screen. Use **Change cards**
+  to revise the selection and **Done** to confirm. Only selected cards can be edited.
+- Open **Chats** to find previous conversations, filter by Card or Collection, or
+  start a **New Chat** without choosing cards. Use Review and Apply to draft before Save.
+- Each first live message starts a small parallel title request to Haiku using up
+  to 600 characters from the prompt. Set `KP_TITLE_MODEL` to change the title model.
+  The sample demo and failed title requests use an excerpt. Manual renames win.
 - **Editor** has an independent model selector above the single-card prompt. Change
   can apply a validated edit straight to your draft. Options lets you choose a
   suggestion. Save writes both faces.
@@ -51,7 +53,7 @@ history, search results and design notes read by the assistant.
   account. The scripted tour uses fixed examples and has no model selector.
 
 In both composers, Enter sends and Cmd/Ctrl+Enter or Shift+Enter adds a line.
-Expand the chat for full screen. Escape returns to the previous view. While a reply
+Use the expand icon for full-screen card chat. Escape returns to the previous view. While a reply
 is pending you can type and choose a model for the next turn. Send unlocks when
 the current reply finishes.
 Kindred can display mana like `{2}{W}`, link to local cards with `[demo0001|Beacon Keeper]`
@@ -66,13 +68,19 @@ a search shortcut. Only the source panel shows what Kindred actually fetched.
   tag. Searches filter what you see. They never grant permission to edit extra cards.
 - A **draft** is the shared working copy of a card. Its baseline is the version it
   started from, updated on Save. **Recent changes** compares saved files with Git HEAD.
-- A **selection** belongs to a single collection chat. The chat uses saved cards
+- Starting a chat copies your **selection** into that chat. The chat uses saved cards
   unless you choose **Use current drafts**. It can research the rest of the collection.
 - **Workspace** means the tabs, drafts and collection chats remembered automatically
   for this collection. There is nothing to create or manage separately.
 - A **card conversation** follows the current draft and its baseline. Each request
   includes up to 12 earlier exchanges. Switching editor tabs keeps completed turns.
-  Reloading the page clears these conversations. Use **New chat** for a lasting thread.
+  Reopen a completed thread from **Chats → Card → Continue in editor** after reloading.
+  Old suggestions are read-only. Starting a new conversation keeps the old one.
+  Local transcripts live under `.workspace/`, outside the collection Git repository.
+
+**Create** opens a two-step wizard. Choose a layout, then a starting type and
+optional name for each face. Human starts as a 2/2 Creature — Human. Equipment
+starts as Artifact — Equipment. Create draft opens the editor. Save writes the file.
 
 The home page shows your cards. Use Sets to narrow the results or search directly.
 Click an image to open its editor with the index, live preview and fields. While

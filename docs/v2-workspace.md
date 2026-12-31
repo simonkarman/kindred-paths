@@ -1,10 +1,8 @@
 # Kindred Paths v2 — Workspace & AI interaction contract
 
-> Implementation contract (2026-09-12): UI domain operations also exist as plain backend-callable functions.
-> Persistent workspace chats and their scope/history live on the backend. Editor-local AI requests are
-> transient by default and may return typed field patches or several text options for one field;
-> whole-card replacement is optional, not required. This supersedes whole-card-only or undecided
-> chat-persistence passages below. Saving card files remains explicit.
+> The editor stores completed per-card conversations separately from collection chats.
+> Both are accessible from Chats. Saving a card remains explicit.
+> See [the hosting proposal](v2-hosting.md) for a possible AWS migration.
 
 
 Status: **implemented and verified on `v2-editor` (2026-09-15), critic 8.6/10.**
@@ -17,21 +15,14 @@ the product intent and describes the implemented protocol below.
 The collection/page, card editors, and AI conversations have independent lifetimes.
 Navigating between search results, card pages, and sets keeps drafts and chats available.
 
-- Card images and direct links open the editor. During selection, click an image
-  or checkbox to toggle membership in that chat. The logo returns to the gallery.
-- Editors and chats share minimal tabs at the top of their respective panels. The
-  active white tab joins the content below; inactive gray tabs sit apart from it.
-  Hide the whole strip when only one tab exists. New-chat/editor actions stay available.
-- Multiple card drafts and chats can stay open. There is **one current editor draft
-  per card** in the workspace, shared by all views. AI candidates are separate proposals.
-- New chats start in **gathering** mode: show grid checkboxes, selected thumbnails, and
-  a compact composer without an empty conversation panel. The first message captures
-  the selection. Afterward, **Change cards** explicitly restores checkboxes, with Done
-  and Cancel. Each chat retains its own cards and unfinished message.
-- Collapsed chat stays compact. Opening an editor and expanding chat are independent.
-  Expand either conversation to full screen. Escape closes the topmost dialog.
-- Mockups stay light, following the navy header, pale collection background, white
-  panels, thin borders, and restrained gold accents of the reference.
+- Click a card to open its editor. The logo returns to the gallery. Multiple editors
+  share one draft per card, with tabs for switching and a single-card composer.
+- Select toggles a temporary selection across gallery searches. Start chat creates
+  a full-screen collection chat with those IDs in one transaction. Change cards
+  reopens the picker. Done checks the scope revision. Cancel leaves it untouched.
+- Chats lists both kinds of conversations by activity. New Chat starts a collection
+  chat with no cards. The first message also starts a short title request. A manual
+  collection chat title takes precedence. Closing the view preserves the chat.
 - **Save is explicit.** Manual and accepted AI edits both create drafts. Keep full-card
   snapshot undo/redo and coalesce rapid typing. Closing a view must not silently discard
   an unsaved draft.
@@ -175,7 +166,7 @@ tag state and the appropriate chat selection/history entry.
 ## 7. Implementation boundaries
 
 The single-card composer sends the current draft, its baseline and up to 12 earlier
-exchanges from the page’s per-card conversation. Reloading clears those exchanges.
+exchanges from the active card conversation. Chats can restore a thread on reload.
 Collection chats persist and can opt into draft context. Both composers can use
 Scryfall search. Returned sources accompany the answer. The outgoing message
 captures its model before generation so the next model can change independently.
@@ -184,8 +175,10 @@ The local workspace is an atomically written JSON document in
 `KP_WORKSPACE_DIR/<collection-hash>/workspace.json` (default `.workspace/`), separate from
 card JSON and the disposable render cache. No database is required. Domain operations are
 plain Node-callable `getWorkspace`, `applyWorkspaceCommand`, `sendChatMessage`, and
-`getRecentChanges`; thin HTTP routes adapt them for the UI. Transient `requestEditorAI`
-remains independent and does not persist prompts/options. Static exports omit mutation UI.
-
-On compact screens an open editor collapses conversation history; expanding the conversation
-hides the editor panel while retaining its backend draft. The toolbar reopens the editors.
+`getRecentChanges`; thin HTTP routes adapt them for the UI. The editor route calls
+`askAboutCard`, which wraps the stateless `requestEditorAI` operation. It saves
+completed exchanges and sources in `card-threads/<thread-id>.json` beside
+`workspace.json`. An applied option is recorded separately from the draft command.
+Each append checks the card ID and turn count again after inference. Resuming a
+thread supplies its history without granting undo or apply controls on old turns.
+Static exports omit mutation UI.
