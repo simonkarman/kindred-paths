@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { Layout } from '@kindred-paths/shared';
-import { visible } from './state.mjs';
+import { digest } from './images.mjs';
+import { readCards, publicCards, printed } from './state.mjs';
 
 const renderPath = /^\/api\/render\/([a-z0-9]{8})\/([01])$/;
 const cardPath = /^\/card\/([a-z0-9]{8})\/?$/;
@@ -13,36 +13,40 @@ function reject(res, status = 404) {
 
 // Lambda dispatches one request per execution environment. Never proxy arbitrary
 // guest paths, headers, cookies, or query parameters into the editor.
-export function gateway({ auth, data, root, query, origin, loadKey, proxy }) {
-  async function guest(res, url) {
+export function gateway({ auth, data, root, query, origin, loadKey, proxy, images }) {
+  async function guest(req, res, url) {
     const path = url.pathname;
     if (path === '/gallery.js' || path === '/gallery.css') {
       const file = await readFile(new URL('.' + path, import.meta.url));
+      res.setHeader('Cache-Control', 'private, max-age=86400');
       return res.writeHead(200, { 'Content-Type': path.endsWith('js') ? 'text/javascript' : 'text/css' }).end(file);
     }
     const render = path.match(renderPath), link = path.match(cardPath);
     if (!render && !link && !['/', '/search', '/api/cards'].includes(path)) return reject(res);
-    if (path === '/api/cards' || link || render) {
-      await data.load();
-      const cards = await visible(root, query);
-      if (path === '/api/cards') {
-        return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(cards));
-      }
-      const card = cards.find(card => card.cid === (render ?? link)[1]);
+    await data.load();
+    const allowed = await publicCards(root, query);
+    if (render || link) {
+      const card = allowed.find(card => card.cid === (render ?? link)[1]);
       if (!card) return reject(res);
-      if (render) {
-        if (render[2] === '1' && !new Layout(card.layout).isDualRenderLayout()) return reject(res);
-        const thumb = url.searchParams.get('variant') === 'thumb';
-        const image = await proxy(path + (thumb ? '?variant=thumb' : ''));
-        if (!image.ok || !/^image\/(png|webp)$/.test(image.headers.get('content-type'))) return reject(res, 502);
-        return res.writeHead(200, { 'Content-Type': image.headers.get('content-type') }).end(Buffer.from(await image.arrayBuffer()));
-      }
+      if (render) return images.serve(req, res, card, Number(render[2]), url.searchParams.get('variant'));
     }
-    const html = await readFile(new URL('./public.html', import.meta.url));
+    const cards = allowed.map(printed);
+    if (path === '/api/cards') {
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(cards));
+    }
+    const html = await readFile(new URL('./public.html', import.meta.url), 'utf8');
+    const thumbs = await images.thumbnails(allowed);
+    // Escape the raw-text script terminator, even for an editor-supplied card name.
+    const json = JSON.stringify({ cards, thumbs }).replaceAll('<', '\\u003c');
+    const page = html.replaceAll('__RELEASE__', process.env.KP_RELEASE ?? 'local').replace('__CARDS__', () => json);
+    const etag = '"' + digest(page) + '"';
+    res.setHeader('Cache-Control', 'private, no-cache');
+    res.setHeader('ETag', etag);
+    if (req.headers['if-none-match'] === etag) return res.writeHead(304).end();
     return res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
-      'Content-Security-Policy': "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'",
-    }).end(html);
+      'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; object-src 'none'",
+    }).end(page);
   }
 
   async function handle(req, res) {
@@ -55,14 +59,20 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy }) {
     const write = req.method === 'POST';
     if (!write && req.method !== 'GET' && req.method !== 'HEAD') return reject(res, 405);
     if (!write && path.startsWith('/auth/')) return auth.route(req, res, url);
-    if (!write && ['/gallery.js', '/gallery.css'].includes(path)) return guest(res, url);
-    if (!await auth.authorized(req)) return write ? reject(res, 401) : guest(res, url);
+    if (!write && ['/gallery.js', '/gallery.css'].includes(path)) return guest(req, res, url);
+    if (!await auth.authorized(req)) return write ? reject(res, 401) : guest(req, res, url);
     if (write && (req.headers.origin !== origin || !/^application\/json\b/i.test(req.headers['content-type'] ?? ''))) {
       return reject(res, 403);
     }
     const asset = !write && (path.startsWith('/_next/static/') || path.startsWith('/api/renderer/assets/')
       || path === '/api/renderer/bootstrap');
     if (!asset) await data.load();
+    const image = !write && path.match(renderPath);
+    if (image && url.searchParams.get('force') !== 'true') {
+      const card = (await readCards(root)).find(card => card.cid === image[1]);
+      if (!card) return reject(res);
+      return images.serve(req, res, card, Number(image[2]), url.searchParams.get('variant'));
+    }
     if (ai.has(path)) await loadKey();
     const headers = {};
     for (const key of ['rsc', 'next-router-state-tree', 'next-router-prefetch', 'next-url', 'accept']) {

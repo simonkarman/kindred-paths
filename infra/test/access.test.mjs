@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { authentication } from '../runtime/auth.mjs';
+import { images } from '../runtime/images.mjs';
 import { gateway } from '../runtime/gateway.mjs';
 import { store, snapshot, visible } from '../runtime/state.mjs';
 
@@ -38,21 +39,31 @@ test('set scope is exact, excludes deleted cards and fails closed on malformed c
 test('guests cannot reach Next, AI, writes or out-of-scope images via any gallery URL', async t => {
   const root = await fixture(t);
   const calls = [];
+  const objects = new Map();
+  const client = {
+    async send({ input }) {
+      if (input.Body) { objects.set(input.Key, input.Body); return; }
+      if (!objects.has(input.Key)) throw Object.assign(new Error('miss'), { name: 'NoSuchKey' });
+      return { Body: { transformToByteArray: () => objects.get(input.Key) } };
+    },
+  };
+  const renders = images(client, 'bucket', '1', () => '', async (card, side) => {
+    calls.push([card.cid, side]);
+    return { thumb: Buffer.from('small'), preview: Buffer.from('preview'), png: Buffer.from('full') };
+  });
   const origin = 'https://test.invalid';
   const auth = authentication({ KP_POOL_ID: 'eu-west-1_sample', KP_CLIENT_ID: 'sample', KP_LOGIN: 'https://auth.invalid', KP_ORIGIN: origin });
   const server = createServer(gateway({
     auth, root, origin, query: 'set:HRB',
     data: { load() {}, invalidate() {} },
     loadKey: () => assert.fail('Unexpected key access'),
-    proxy: async (...args) => {
-      calls.push(args);
-      return new Response('png', { headers: { 'Content-Type': 'image/png' } });
-    },
+    images: renders,
+    proxy: () => assert.fail('Unexpected editor request'),
   }));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => server.close());
-  const get = (path, method = 'GET') => fetch('http://127.0.0.1:' + server.address().port + path, {
-    method, redirect: 'manual', headers: { cookie: '__Host-kp-session=fake', rsc: '1', origin },
+  const get = (path, method = 'GET', headers = {}) => fetch('http://127.0.0.1:' + server.address().port + path, {
+    method, redirect: 'manual', headers: { cookie: '__Host-kp-session=fake', rsc: '1', origin, ...headers },
   });
   const login = await get('/auth/login');
   assert.equal(login.status, 303);
@@ -63,8 +74,8 @@ test('guests cannot reach Next, AI, writes or out-of-scope images via any galler
   assert.equal(expired.headers.get('location'), origin + '/auth/retry');
   assert.equal((await get('/auth/retry')).status, 403);
   const page = await get('/');
-  assert.equal(page.headers.get('cache-control'), 'private, no-store');
-  assert.doesNotMatch(await page.text(), /HRB|LAB|secret|demo000/);
+  assert.equal(page.headers.get('cache-control'), 'private, no-cache');
+  assert.doesNotMatch(await page.text(), /set:hrb|LAB|secret|demo000[1-9]/i);
   for (const path of ['/sets', '/api/workspace', '/api/renderer/bootstrap', '/api/ai/models', '/api/editor/card/demo0002',
     '/card/demo0002', '/api/render/demo0002/0', '/api/render/demo0000/1', '/_next/data/cards.json']) {
     assert.equal((await get(path)).status, 404, path);
@@ -72,7 +83,25 @@ test('guests cannot reach Next, AI, writes or out-of-scope images via any galler
   for (const path of ['/api/editor/save', '/api/workspace/chat', '/api/editor/ai']) assert.equal((await get(path, 'POST')).status, 401);
   assert.deepEqual((await (await get('/api/cards?q=set:LAB')).json()).map(c => c.cid), ['demo0000']);
   assert.equal((await get('/api/render/demo0000/0?force=true&variant=thumb')).status, 200);
-  assert.deepEqual(calls, [['/api/render/demo0000/0?variant=thumb']]);
+  const picture = await get('/api/render/demo0000/0?variant=preview');
+  assert.equal(await picture.text(), 'preview');
+  const warm = await get('/');
+  assert.match(await warm.text(), /data:image\/webp;base64,c21hbGw=/);
+  const old = { 'if-none-match': warm.headers.get('etag') };
+  assert.equal((await get('/', 'GET', old)).status, 304);
+  const file = join(root, 'collection/cards/test--demo0000.json');
+  const card = (await visible(root, 'set:HRB'))[0];
+  card.faces[0].name = '</script><img src=x>';
+  await writeFile(file, JSON.stringify(card));
+  const edited = await get('/', 'GET', old);
+  assert.equal(edited.status, 200);
+  assert.doesNotMatch(await edited.text(), /<img src=x>|c21hbGw=/);
+  assert.equal((await get('/api/render/demo0000/0?variant=thumb')).status, 200);
+  assert.equal(calls.length, 2);
+  card.tags.set = 'lab';
+  await writeFile(file, JSON.stringify(card));
+  assert.equal((await get('/api/render/demo0000/0', 'GET', { 'if-none-match': picture.headers.get('etag') })).status, 404);
+  assert.doesNotMatch(await (await get('/')).text(), /demo0000|c21hbGw=/);
 });
 
 test('a concurrent write cannot overwrite another saved version or poison later reads', async t => {

@@ -41,7 +41,10 @@ export class PilotStack extends Stack {
     const data = new Bucket(this, 'PilotData', {
       versioned: true, removalPolicy: RemovalPolicy.RETAIN,
       encryption: BucketEncryption.S3_MANAGED, blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
-      enforceSSL: true, lifecycleRules: [{ noncurrentVersionExpiration: Duration.days(30) }],
+      enforceSSL: true, lifecycleRules: [
+        { noncurrentVersionExpiration: Duration.days(30) },
+        { prefix: 'renders/', expiration: Duration.days(30), noncurrentVersionExpiration: Duration.days(1) },
+      ],
     });
     const key = StringParameter.fromSecureStringParameterAttributes(this, 'AnthropicKey', {
       parameterName: '/' + config.prefix + '/pilot/anthropic',
@@ -53,6 +56,7 @@ export class PilotStack extends Stack {
       timeout: Duration.seconds(120), reservedConcurrentExecutions: 32,
       logGroup: new LogGroup(this, 'WebLogs', { retention: RetentionDays.ONE_WEEK }),
       environment: {
+        KP_RELEASE: props.imageTag,
         KP_ORIGIN: origin, KP_POOL_ID: pool.userPoolId, KP_CLIENT_ID: client.userPoolClientId,
         KP_LOGIN: domain.baseUrl(), KP_BUCKET: data.bucketName, KP_PUBLIC_QUERY: 'set:HRB',
         KP_AI_PARAMETER: key.parameterName, KP_HOSTED: '1',
@@ -61,6 +65,8 @@ export class PilotStack extends Stack {
     key.grantRead(fn);
     data.grantRead(fn, 'pilot.json');
     data.grantPut(fn, 'pilot.json');
+    data.grantRead(fn, 'renders/*');
+    data.grantPut(fn, 'renders/*');
     const url = fn.addFunctionUrl({ authType: FunctionUrlAuthType.AWS_IAM });
     // A PKCE challenge cookie is host-only. Move visitors to Route 53 before
     // they start sign-in, even from a bookmark on the distribution hostname.

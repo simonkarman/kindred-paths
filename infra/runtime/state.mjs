@@ -1,5 +1,6 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
+import { digest } from './images.mjs';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getCidFromFilename, SerializedCardSchema } from '@kindred-paths/shared';
 
@@ -41,14 +42,20 @@ async function restore(root, raw) {
 
 export function store(client, bucket, root, seed) {
   const key = { Bucket: bucket, Key: 'pilot.json' };
-  let etag, current;
+  let etag, current, assets;
+  function remember(raw) {
+    current = raw;
+    const files = Object.entries(JSON.parse(raw)).filter(([name]) =>
+      name.startsWith('collection/art/') || name.startsWith('collection/symbols/'));
+    assets = digest(JSON.stringify(files));
+  }
   async function load() {
     try {
       const result = await client.send(new GetObjectCommand({ ...key, IfNoneMatch: etag }));
       const raw = await result.Body.transformToString();
       etag = undefined;
       await restore(root, raw);
-      current = raw;
+      remember(raw);
       etag = result.ETag;
     } catch (error) {
       if (error.$metadata?.httpStatusCode === 304 && etag) return;
@@ -71,15 +78,12 @@ export function store(client, bucket, root, seed) {
     etag = undefined;
     const result = await client.send(new PutObjectCommand({ ...key, Body: raw, IfMatch: previous }));
     etag = result.ETag;
-    current = raw;
+    remember(raw);
   }
-  return { load, save, invalidate: () => { etag = undefined; } };
+  return { load, save, assets: () => assets, invalidate: () => { etag = undefined; } };
 }
 
-export async function visible(root, query = 'set:KMR') {
-  // Gallery searches use prefix matches. Access requires an exact set boundary.
-  const set = /^set:([a-z0-9_-]+)$/i.exec(query)?.[1]?.toLowerCase();
-  if (!set) return [];
+export async function readCards(root) {
   const cards = [];
   const seen = new Set();
   for (const file of (await readdir(join(root, 'collection/cards'))).sort()) {
@@ -92,13 +96,26 @@ export async function visible(root, query = 'set:KMR') {
       ...JSON.parse(await readFile(join(root, 'collection/cards', file), 'utf8')), cid,
     });
     if (!result.success) continue;
-    const card = result.data;
-    if (card.tags?.deleted || String(card.tags?.set ?? '').toLowerCase() !== set) continue;
-    // Do not serialize editorial tags, artwork paths, filenames, notes or workspace data.
-    cards.push({ ...card, tags: { set }, faces: card.faces.map(face => {
-      const { art: _art, ...printed } = face;
-      return printed;
-    }) });
+    cards.push(result.data);
   }
   return cards;
+}
+
+export async function publicCards(root, query = 'set:KMR') {
+  // Gallery searches use prefix matches. Access requires an exact set boundary.
+  const set = /^set:([a-z0-9_-]+)$/i.exec(query)?.[1]?.toLowerCase();
+  if (!set) return [];
+  return (await readCards(root)).filter(card => !card.tags?.deleted && typeof card.tags?.set === 'string' && card.tags.set.toLowerCase() === set);
+}
+
+export function printed(card) {
+  // Do not serialize editorial tags, artwork paths, filenames, notes or workspace data.
+  return { ...card, tags: { set: card.tags.set.toLowerCase() }, faces: card.faces.map(face => {
+    const { art: _art, ...fields } = face;
+    return fields;
+  }) };
+}
+
+export async function visible(root, query) {
+  return (await publicCards(root, query)).map(printed);
 }
