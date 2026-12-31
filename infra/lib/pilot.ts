@@ -6,7 +6,7 @@ import { Architecture, DockerImageCode, DockerImageFunction, FunctionUrlAuthType
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { AccountRecovery, OAuthScope, UserPool, UserPoolClient, CfnUserPoolGroup } from 'aws-cdk-lib/aws-cognito';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
-import { AllowedMethods, CachePolicy, Distribution,
+import { AllowedMethods, CachePolicy, Distribution, Function as EdgeFunction, FunctionCode, FunctionEventType,
   OriginRequestPolicy, SecurityPolicyProtocol, ViewerProtocolPolicy } from 'aws-cdk-lib/aws-cloudfront';
 import { FunctionUrlOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { ARecord, AaaaRecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
@@ -60,6 +60,28 @@ export class PilotStack extends Stack {
     data.grantRead(fn, 'pilot.json');
     data.grantPut(fn, 'pilot.json');
     const url = fn.addFunctionUrl({ authType: FunctionUrlAuthType.AWS_IAM });
+    // A PKCE challenge cookie is host-only. Move visitors to Route 53 before
+    // they start sign-in, even from a bookmark on the distribution hostname.
+    const canonical = new EdgeFunction(this, 'CanonicalHost', {
+      code: FunctionCode.fromInline(`
+function handler(event) {
+  var r = event.request;
+  if (r.headers.host.value === '${config.domainName}') return r;
+  if (r.method !== 'GET' && r.method !== 'HEAD') return { statusCode: 403 };
+  var path = r.uri;
+  // Never forward authorization responses or arbitrary query strings across hosts.
+  if (path.indexOf('/auth/') === 0) path = '/auth/login';
+  else if (path === '/' || path === '/search') {
+    var q = r.querystring.q;
+    if (q) path += '?q=' + q.value.replace(/#/g, '%23');
+  }
+  return { statusCode: 302, headers: {
+    location: { value: '${origin}' + path },
+    'cache-control': { value: 'no-store' },
+    'referrer-policy': { value: 'no-referrer' }
+  }};
+}`),
+    });
     const distribution = new Distribution(this, 'Distribution', {
       domainNames: [config.domainName],
       certificate: Certificate.fromCertificateArn(this, 'TLS', props.certificateArn),
@@ -67,6 +89,7 @@ export class PilotStack extends Stack {
       defaultBehavior: {
         origin: FunctionUrlOrigin.withOriginAccessControl(url, { readTimeout: Duration.seconds(120) }),
         allowedMethods: AllowedMethods.ALLOW_ALL,
+        functionAssociations: [{ function: canonical, eventType: FunctionEventType.VIEWER_REQUEST }],
         viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: CachePolicy.CACHING_DISABLED,
         originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,

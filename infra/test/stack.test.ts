@@ -20,7 +20,10 @@ test('private data, invite-only users, signed Lambda origin and uncached CloudFr
     VersioningConfiguration: { Status: 'Enabled' },
   });
   t.hasResourceProperties('AWS::CloudFront::Distribution', { DistributionConfig: {
-    DefaultCacheBehavior: { CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad' },
+    DefaultCacheBehavior: {
+      CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
+      FunctionAssociations: [{ EventType: 'viewer-request', FunctionARN: Match.anyValue() }],
+    },
     Origins: Match.arrayWith([Match.objectLike({ OriginAccessControlId: Match.anyValue() })]),
   } });
 });

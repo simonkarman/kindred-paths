@@ -39,6 +39,15 @@ export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId,
       res.setHeader('Clear-Site-Data', '"cache", "storage"');
       return go(login + '/logout?' + new URLSearchParams({ client_id: clientId, logout_uri: origin + '/' }), clear);
     }
+    if (url.pathname === '/auth/retry') {
+      return res.writeHead(403, { 'Content-Type': 'text/html; charset=utf-8' }).end(
+        '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">'
+        + '<title>Sign in · Kindred Paths</title><link rel="stylesheet" href="/gallery.css">'
+        + '<header><a href="/" class="brand">Kindred Paths</a></header><section class="retry">'
+        + '<h1>Sign in again</h1><p>This sign-in link has expired or was opened in another browser. '
+        + 'Start here using your invited editor account.</p><a href="/auth/login">Sign in</a> · <a href="/">Browse cards</a></section>',
+      );
+    }
     const [state, proof] = (read(req, 'login') ?? '').split('.');
     const code = url.searchParams.get('code');
     if (url.pathname === '/auth/callback' && code && proof && state && state === url.searchParams.get('state')) {
@@ -51,8 +60,8 @@ export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId,
         if (await editor(token)) return go(origin + '/', [clear[0], cookie('session', token, Math.min(3600, duration))]);
       }
     }
-    return res.writeHead(403, { 'Content-Type': 'text/html' })
-      .end('Editor access required. <a href="/auth/login">Try signing in again</a>');
+    if (url.pathname !== '/auth/callback') return res.writeHead(404).end();
+    return go(origin + '/auth/retry', [clear[0]]);
   }
 
   return { route, authorized: req => editor(read(req, 'session')) };

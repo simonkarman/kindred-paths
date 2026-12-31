@@ -1,4 +1,5 @@
 * { box-sizing: border-box }
+.retry { margin: 12vh auto; max-width: 440px; padding: 24px }
 body { margin: 0; color: #1c2326; font: 14px/1.5 system-ui, sans-serif }
 a, button { color: #215772; text-decoration: none }
 header, label, .brand, footer, button { display: flex; align-items: center; gap: 10px }
