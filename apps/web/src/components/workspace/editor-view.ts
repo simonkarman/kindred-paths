@@ -18,7 +18,8 @@ export function useEditorView(state?: Workspace) {
     if (view) try { sessionStorage.setItem(key, JSON.stringify(view)); } catch { /* In-memory only. */ }
   }, [view]);
   const ids = (view?.ids ?? state?.editors ?? []).filter(id => state?.drafts[id]);
-  const active = view?.active && ids.includes(view.active) ? view.active : ids.at(-1);
+  const preferred = view ? view.active : state?.activeEditor;
+  const active = preferred && ids.includes(preferred) ? preferred : ids.at(-1);
   const hidden = view?.hidden ?? true;
   const open = useCallback((cid: string) => setView(old => ({
     ids: [...new Set([...(old?.ids ?? []), cid])], active: cid, hidden: false,
