@@ -39,6 +39,9 @@ jobs:
       - name: Typecheck (all packages)
         run: npm run typecheck
 
+      - name: Test SDK and CLI
+        run: npm run test:sdk && npm run test:cli
+
       - name: Build apps/web (dynamic mode)
         run: npm run build -w @kindred-paths/web
 

@@ -17,11 +17,11 @@
     "demo:live": "npm run build:packages && node scripts/local-web.mjs --demo-live",
     "setup:chromium": "playwright install chromium --only-shell",
     "setup:cardconjurer": "node packages/renderer/scripts/setup.mjs",
-    "build:packages": "npm run build -w @kindred-paths/shared && npm run build -w @kindred-paths/renderer && npm run build -w @kindred-paths/sdk",
+    "build:packages": "npm run build -w @kindred-paths/shared && npm run build -w @kindred-paths/renderer && npm run build -w @kindred-paths/sdk && npm run build -w @kindred-paths/cli",
     "typecheck:web": "npm run typecheck -w @kindred-paths/web",
     "typecheck:renderer": "npm run typecheck -w @kindred-paths/renderer",
     "typecheck:shared": "npm run typecheck -w @kindred-paths/shared",
-    "typecheck": "npm run typecheck:shared && npm run typecheck:renderer && npm run typecheck:web && npm run typecheck:sdk",
+    "typecheck": "npm run typecheck:shared && npm run typecheck:renderer && npm run typecheck:web && npm run typecheck:sdk && npm run typecheck:cli",
     "lint": "eslint .",
     "lint:all": "npm run lint --workspaces",
     "generate-goldens": "npm run build:packages && node scripts/generate-goldens.mjs",
@@ -32,7 +32,10 @@
     "test:browser-renderer": "node scripts/test-browser-renderer.mjs",
     "dev:v1": "npm-run-all --parallel dev:shared dev:server dev:client dev:mcp",
     "typecheck:sdk": "npm run typecheck -w @kindred-paths/sdk",
-    "test:sdk": "npm test -w @kindred-paths/sdk"
+    "test:sdk": "npm test -w @kindred-paths/sdk",
+    "typecheck:cli": "npm run typecheck -w @kindred-paths/cli",
+    "test:cli": "npm test -w @kindred-paths/cli",
+    "kp": "node packages/cli/kp.mjs"
   },
   "repository": {
     "type": "git",
@@ -90,6 +93,10 @@
     "packages/sdk/**/*.{ts,mjs}": [
       "eslint --max-warnings=0",
       "node scripts/lint-staged-typecheck.mjs sdk"
+    ],
+    "packages/cli/**/*.{ts,mjs}": [
+      "eslint --max-warnings=0",
+      "node scripts/lint-staged-typecheck.mjs cli"
     ]
   },
   "workspaces": [
