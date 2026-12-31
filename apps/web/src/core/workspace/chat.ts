@@ -143,6 +143,7 @@ patches. If alternatives are requested, describe them and propose only the user'
         for (const action of result.actions) {
           if (action.type === 'create') {
             const card = requireValidCard({ ...action.card, cid: generateCardId() });
+            if (card.tags?.public !== undefined) throw new Error('Omit the public tag on new cards');
             if (card.tags?.deleted || card.faces.some((f) => ['New Card', 'Other Side'].includes(f.name)))
               throw new Error('New cards need names and must not be deleted');
             actions.push({

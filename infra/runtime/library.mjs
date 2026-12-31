@@ -6,7 +6,15 @@ import { canonical } from '@kindred-paths/shared';
 import { digest } from './images.mjs';
 
 // Immutable imports, addressed by checksum. The live object only contains subsequent edits.
-export const viewKey = (card, side) => digest(canonical([card, side]));
+// Visibility is checked on every request and never affects the printed face.
+export function viewKey(card, side) {
+  if (card.tags && Object.hasOwn(card.tags, 'public')) {
+    const tags = { ...card.tags };
+    delete tags.public;
+    card = { ...card, tags };
+  }
+  return digest(canonical([card, side]));
+}
 const hashPattern = /^[a-f0-9]{64}$/;
 export function library(client, Bucket, root) {
   let base, hash;

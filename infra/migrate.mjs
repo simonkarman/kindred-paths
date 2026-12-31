@@ -77,14 +77,14 @@ async function stageLibrary() {
   const bytes = gzipSync(JSON.stringify({ files, art, views, start }));
   const library = digest(bytes);
   await upload(s3, Bucket, 'library/bases/' + library, bytes);
-  await write('staged.json', { library, start, publicIds: scoped(cards, 'set:KMR').map(c => c.cid).sort() });
+  await write('staged.json', { library, start, publicIds: scoped(cards, 'public=true').map(c => c.cid).sort() });
   console.log('Private library verified', cards.length, Object.keys(views).length, bytes.length);
 }
 
 async function activate() {
   const { library, start, publicIds } = await json('staged.json');
   if (head() !== start || git(source, 'status', '--porcelain', '--', 'cards')) throw new Error('Collection has changed');
-  const current = scoped(await readCards(process.cwd()), 'set:KMR').map(c => c.cid).sort();
+  const current = scoped(await readCards(process.cwd()), 'public=true').map(c => c.cid).sort();
   if (publicIds.length !== 6 || JSON.stringify(publicIds) !== JSON.stringify(current)) throw new Error('Check publication scope');
   const bytes = Buffer.from(await (await get('library/bases/' + library)).Body.transformToByteArray());
   if (digest(bytes) !== library || JSON.parse(gunzipSync(bytes)).start !== start) throw new Error('Incorrect base');

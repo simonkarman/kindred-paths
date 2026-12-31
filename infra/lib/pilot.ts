@@ -60,7 +60,7 @@ export class PilotStack extends Stack {
       environment: {
         KP_RELEASE: props.imageTag,
         KP_ORIGIN: origin, KP_POOL_ID: pool.userPoolId, KP_CLIENT_ID: client.userPoolClientId,
-        KP_LOGIN: domain.baseUrl(), KP_BUCKET: data.bucketName, KP_PUBLIC_QUERY: 'set:HRB', KP_LIBRARY_QUERY: 'set:KMR',
+        KP_LOGIN: domain.baseUrl(), KP_BUCKET: data.bucketName, KP_PUBLIC_QUERY: 'set:HRB',
         KP_AI_PARAMETER: key.parameterName, KP_HOSTED: '1',
       },
     });

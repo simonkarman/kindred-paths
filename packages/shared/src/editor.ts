@@ -113,7 +113,7 @@ export function cloneDraft(card: SerializedCard): DraftSession {
     ...structuredClone(card),
     cid: generateCardId(),
     collectorNumber: card.collectorNumber + 1,
-    tags: { ...card.tags, ...Card.defaultTags(), deleted: undefined },
+    tags: { ...card.tags, ...Card.defaultTags(), deleted: undefined, public: undefined },
   });
 }
 export function savedDraft(s: DraftSession, card: SerializedCard, version: string): DraftSession {

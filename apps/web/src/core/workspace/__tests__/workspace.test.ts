@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { Card, isDraftDirty, type SerializedCard, type Workspace } from '@kindred-paths/shared';
+import { Card, cloneDraft, isDraftDirty, type SerializedCard, type Workspace } from '@kindred-paths/shared';
 import { applyWorkspaceCommand as op, getWorkspace, getRecentChanges } from '../operations';
 import { askAboutCard, listThreads, readThread, recordChoice } from '../../ai/card-threads';
 import { chatTitle } from '../../ai/chat-title';
@@ -304,6 +304,7 @@ test('cloning gets a fresh identity and closing a chat preserves its conversatio
   const id = await createChat();
   let s = await op({ type: 'editor.open', cid: cards[0].cid, clone: true });
   assert.notEqual(s.activeEditor, cards[0].cid);
+  assert.equal(cloneDraft({ ...cards[0], tags: { public: true } }).card.tags?.public, undefined);
   assert(s.drafts[s.activeEditor!].isNew);
   await sendChatMessage(request(id), async () => ({
     blocks: [{ type: 'card_link', cid: cards[2].cid }],

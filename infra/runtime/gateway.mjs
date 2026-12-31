@@ -26,7 +26,7 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
     const render = path.match(renderPath), link = path.match(cardPath);
     if (!render && !link && !['/', '/search', '/api/cards'].includes(path)) return reject(res);
     await data.load(true);
-    const allowed = scoped(await catalog(), data.library?.id() ? process.env.KP_LIBRARY_QUERY : query);
+    const allowed = scoped(await catalog(), data.library?.id() ? 'public=true' : query);
     if (render || link) {
       const card = allowed.find(card => card.cid === (render ?? link)[1]);
       if (!card) return reject(res);

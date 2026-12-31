@@ -127,12 +127,13 @@ export async function readCards(root) {
   return cards;
 }
 
-export async function publicCards(root, query = 'set:KMR') {
+export async function publicCards(root, query = 'public=true') {
   return scoped(await readCards(root), query);
 }
 
 export function scoped(cards, query) {
-  // Gallery searches use prefix matches. Access requires an exact set boundary.
+  if (query === 'public=true') return cards.filter(card => !card.tags?.deleted && card.tags?.public === true);
+  // Only the synthetic seed uses a set filter. Never apply the gallery search as an access policy.
   const set = /^set:([a-z0-9_-]+)$/i.exec(query)?.[1]?.toLowerCase();
   if (!set) return [];
   return cards.filter(card => !card.tags?.deleted && typeof card.tags?.set === 'string' && card.tags.set.toLowerCase() === set);
@@ -140,7 +141,7 @@ export function scoped(cards, query) {
 
 export function printed(card) {
   // Do not serialize editorial tags, artwork paths, filenames, notes or workspace data.
-  return { ...card, tags: { set: card.tags.set.toLowerCase() }, faces: card.faces.map(face => {
+  return { ...card, tags: typeof card.tags?.set === 'string' ? { set: card.tags.set.toLowerCase() } : {}, faces: card.faces.map(face => {
     const { art: _art, ...fields } = face;
     return fields;
   }) };

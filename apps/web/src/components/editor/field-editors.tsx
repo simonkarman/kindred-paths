@@ -266,7 +266,7 @@ export function TypesEditor({
     </>
   );
 }
-const reservedTag = (name: string) => name === 'createdAt' || name === 'deleted' || /^setting(?:-back)?$|^(?:fs|art)\//.test(name);
+const reservedTag = (name: string) => ['public', 'createdAt', 'deleted'].includes(name) || /^setting(?:-back)?$|^(?:fs|art)\//.test(name);
 export function TagsEditor({
   tags = {},
   onChange,
@@ -278,8 +278,18 @@ export function TagsEditor({
     [error, setError] = useState('');
   return (
     <div className="tags-editor">
+      <label className="public-tag">
+        <input type="checkbox" checked={tags.public === true} onChange={event => {
+          const next = { ...tags };
+          if (event.target.checked) next.public = true;
+          else delete next.public;
+          onChange(Object.keys(next).length ? next : undefined);
+        }} />
+        Show in public gallery
+        <small>Anyone can view this card after you save.</small>
+      </label>
       {Object.entries(tags)
-        .filter(([, v]) => v !== undefined)
+        .filter(([name, v]) => name !== 'public' && v !== undefined)
         .map(([name, value]) => (
           reservedTag(name) ? (
             <div className="managed-tag" key={name} title="Managed by Kindred Paths">

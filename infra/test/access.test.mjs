@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { authentication } from '../runtime/auth.mjs';
 import { images } from '../runtime/images.mjs';
 import { gateway } from '../runtime/gateway.mjs';
-import { store, snapshot, visible } from '../runtime/state.mjs';
+import { store, snapshot, visible, scoped, printed } from '../runtime/state.mjs';
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'kp-access-'));
@@ -32,8 +32,20 @@ test('set scope is exact, excludes deleted cards and fails closed on malformed c
   assert.deepEqual(list.map(c => c.cid), ['demo0000']);
   assert.deepEqual(list[0].tags, { set: 'hrb' });
   assert.doesNotMatch(JSON.stringify(list), /secret/);
-  assert.deepEqual((await visible(root)).map(c => c.cid), ['demo0004']);
+  assert.deepEqual(await visible(root), []);
   for (const rule of ['', '*', 'set:', 'set:hrb OR set:lab']) assert.deepEqual(await visible(root, rule), []);
+});
+
+test('the public gallery requires a literal boolean opt-in, independent of set and render cache', async () => {
+  const { viewKey } = await import('../runtime/library.mjs');
+  const card = { cid: 'demo0001', tags: { set: 'KMR' }, faces: [{ name: 'Test' }] };
+  const publish = tags => ({ ...card, tags: { public: true, ...tags } });
+  const withSet = publish(card.tags), other = publish({ set: 'LAB' }), noSet = publish({});
+  const allowed = scoped([card, withSet, other, noSet, publish({ deleted: true }),
+    ...[false, 'true', 'false', 1, '1'].map(value => publish({ public: value }))], 'public=true');
+  assert.deepEqual(allowed, [withSet, other, noSet]);
+  assert.deepEqual(allowed.map(c => printed(c).tags), [{ set: 'kmr' }, { set: 'lab' }, {}]);
+  assert.equal(viewKey(card, 0), viewKey(withSet, 0));
 });
 
 test('guests cannot reach Next, AI, writes or out-of-scope images via any gallery URL', async t => {

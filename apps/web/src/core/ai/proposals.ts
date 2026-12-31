@@ -10,7 +10,7 @@ export function proposeEdit(before: SerializedCard, edit: { card?: SerializedCar
   const after = edit.card ?? updateDraft(createDraft(before), { type: 'patch', patches }).card;
   if (after.cid !== before.cid) throw new Error('Keep the original card ID');
   for (const tag of new Set([...Object.keys(before.tags ?? {}), ...Object.keys(after.tags ?? {})])) {
-    if (/^(createdAt$|deleted$|art\/|fs\/)/.test(tag) && before.tags?.[tag] !== after.tags?.[tag])
+    if (/^(createdAt$|public$|deleted$|art\/|fs\/)/.test(tag) && before.tags?.[tag] !== after.tags?.[tag])
       throw new Error('Keep the managed tag ' + tag + ' unchanged');
   }
   if (after.faces.some((face, i) => face.art && face.art !== before.faces[i]?.art))

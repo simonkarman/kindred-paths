@@ -242,7 +242,7 @@ loyalty, supertype, givenColors, layout, rarity, collectorNumber, tags, art, set
 remove an optional property. Prefer narrow field patches for text requests. Do not replace unrelated fields.
 For an existing card redesign or a change to several interdependent fields, supply a complete card
 including the original cid INSTEAD of patches. Include every face and preserve all unrelated data.
-Keep each existing artwork reference. Never edit createdAt, deleted, art/* or fs/* tags. Do not invent artwork paths.
+Keep each existing artwork reference. Never edit public, createdAt, deleted, art/* or fs/* tags. Do not invent artwork paths.
 Card shape: {cid,layout,rarity,collectorNumber:positive integer,tags?,isToken?:true,faces:[{name,types,
 subtypes?,supertype?,manaCost?,rules?,pt?,loyalty?,art?,givenColors?}]}. Types are lowercase arrays.
 Mana costs are objects like {"generic":2,"white":1}. pt is {power:2,toughness:3}. Each rule has
