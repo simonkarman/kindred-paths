@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { SerializedCard } from '@kindred-paths/shared';
+import { Layout, type SerializedCard } from '@kindred-paths/shared';
 import { BrowserPreview, draftToRenderables, type Renderable, type SetMetadata, type PreviewResult } from '@kindred-paths/renderer/cardconjurer/browser';
 
 function PreviewFace({ value, index, label, paused, selected, nativeSize, onSelect }: {
@@ -80,11 +80,11 @@ export function LiveCardPreview({ card, activeFace, onFaceSelect, nativeSize }: 
     }
     return { values: [] as Renderable[], renderError: error };
   }, [card, context, contextKey, error]);
-  const count = ['modal', 'transform'].includes(card.layout) ? 2 : 1;
+  const count = new Layout(card.layout).isDualRenderLayout() ? 2 : 1;
   return <div className="w-full" data-live-preview>
     <div className="flex items-start justify-center gap-4">
       {Array.from({ length: count }, (_, i) => <PreviewFace key={`${card.cid}-${i}`} value={values[i]} index={i} paused={renderError}
-        nativeSize={nativeSize} selected={activeFace === i} onSelect={count > 1 && onFaceSelect ? () => onFaceSelect(i) : undefined}
+        nativeSize={nativeSize} selected={count === 1 || activeFace === i} onSelect={count > 1 && onFaceSelect ? () => onFaceSelect(i) : undefined}
         label={count === 2 ? i === 0 ? 'Front face' : 'Back face' : card.layout === 'adventure' ? 'Main face + adventure' : 'Card'} />)}
     </div>
     {renderError && <p role="alert" className="mt-3 text-sm text-amber-800">Preview paused: {renderError}. Your draft is still editable. <button className="underline" onClick={() => setRetry(r => r + 1)}>Retry preview</button></p>}

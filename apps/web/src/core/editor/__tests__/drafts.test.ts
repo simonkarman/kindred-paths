@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   Card,
+  Layout, changedProperties,
   createDraft,
   updateDraft,
   canonical,
@@ -169,4 +170,15 @@ test('new secondary-face revert uses its creation baseline and discloses depende
   s = updateDraft(s, { type: 'revert', property: 'types', face: 1 });
   assert.deepEqual(s.card.faces[1].types, original.types);
   assert(s.notice.some((n) => n.includes('pt')));
+});
+
+test('adventure edits belong to one render, while transform and modal cards have backs', () => {
+  for (const id of ['adventure', 'transform', 'modal'] as const) {
+    const layout = new Layout(id);
+    assert.equal(layout.isDualFaceLayout(), true);
+    assert.equal(layout.isDualRenderLayout(), id !== 'adventure');
+    const card = Card.new(id).toJson();
+    const draft = set(createDraft(card), 'name', 'Stand Watch', 1);
+    assert.deepEqual(changedProperties(card, draft.card), [id === 'adventure' ? 'Adventure · name' : 'Back · name']);
+  }
 });

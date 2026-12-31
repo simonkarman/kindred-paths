@@ -43,7 +43,7 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
         <Link href={href} aria-label={name} title="Open card page">{image}</Link>
         <button aria-label={`Edit ${name}`} onClick={edit}>
           <span>{name}</span>
-          <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? 'Back' : ''].filter(Boolean).join(' · ')}</small>
+          <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? new Layout(card.layout).faceLabel(face) : ''].filter(Boolean).join(' · ')}</small>
         </button>
       </div>
     );

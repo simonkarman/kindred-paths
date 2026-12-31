@@ -9,6 +9,7 @@
 //
 // Bound concurrent Chromium pages on a cold gallery. Cached thumbnails bypass this queue.
 
+import { Layout } from '@kindred-paths/shared';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { renderCachePaths } from '@kindred-paths/renderer/cache';
@@ -34,7 +35,7 @@ export async function renderCardFace(
 ): Promise<RenderCardFaceResult> {
   const card = await getCardByCid(cid);
   if (!card) return { status: 'card-not-found' };
-  if (!card.faces[faceIndex]) return { status: 'face-not-found' };
+  if (!card.faces[faceIndex] || (faceIndex > 0 && !new Layout(card.layout).isDualRenderLayout())) return { status: 'face-not-found' };
 
   const renderer = await getRenderer();
   const input = { ...card, __faceIndex: faceIndex };

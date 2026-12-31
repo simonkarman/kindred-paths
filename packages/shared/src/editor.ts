@@ -157,7 +157,7 @@ export function changedProperties(before: SerializedCard, after: SerializedCard)
     const wide = ['layout', 'rarity', 'collectorNumber', 'tags', 'artFocus'].includes(p);
     for (let f = 0; f < (wide ? 1 : Math.max(before.faces.length, after.faces.length)); f += 1) {
       if (canonical(propertyValue(before, p, f)) !== canonical(propertyValue(after, p, f)))
-        changes.push(wide ? p : `${f === 0 ? 'Front' : 'Back'} · ${p}`);
+        changes.push(wide ? p : `${new Layout(after.faces[f] ? after.layout : before.layout).faceLabel(f)} · ${p}`);
     }
   }
   return changes;

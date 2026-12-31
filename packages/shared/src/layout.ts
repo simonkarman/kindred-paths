@@ -31,6 +31,12 @@ export class Layout {
     return ['modal', 'transform'].includes(this.id);
   }
 
+  /** An adventure has two editable parts on one printed side. */
+  public faceLabel(index: number): string {
+    if (this.id === 'adventure') return index ? 'Adventure' : 'Main';
+    return index ? 'Back' : 'Front';
+  }
+
   public description(): string {
     return layoutDescriptions[this.id];
   }

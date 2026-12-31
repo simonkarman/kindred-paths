@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, Send, Sparkles, X, ZoomIn } from 'lucide-react';
 import {
   Card,
+  Layout,
   editorContextFeedback,
   type EditorContext,
   canonical,
@@ -99,6 +100,7 @@ export function CardEditor({
     current = useRef(state),
     faceScroll = useRef<Record<number, number>>({});
   current.current = state;
+  const layout = new Layout(state.card.layout);
   const activeFace = Math.min(face, state.card.faces.length - 1),
     f = state.card.faces[activeFace];
   const errors = useMemo(
@@ -432,13 +434,7 @@ export function CardEditor({
           {state.card.faces.map((item, i) => (
             <button key={i} aria-pressed={activeFace === i} onClick={() => switchFace(i)}>
               <span>
-                {i
-                  ? state.card.layout === 'adventure'
-                    ? 'Adventure'
-                    : 'Back'
-                  : state.card.layout === 'adventure'
-                    ? 'Main'
-                    : 'Front'}
+                {layout.faceLabel(i)}
               </span>
               {item.name || 'Untitled face'}
             </button>
@@ -906,7 +902,7 @@ export function CardEditor({
           )}
           {errors.map((e, i) => (
             <button key={i} onClick={() => focus(e.property, e.face ?? activeFace)}>
-              {e.face === undefined ? 'Card' : e.face ? 'Back' : 'Front'} · {e.message}
+              {e.face === undefined ? 'Card' : layout.faceLabel(e.face)} · {e.message}
             </button>
           ))}
         </div>
@@ -968,7 +964,7 @@ export function CardEditor({
                         {option.patches.map((patch, n) => (
                           <div className="ai-field-change" key={n}>
                             <span>
-                              {patch.face ? 'Back' : 'Front'} · {patch.property}
+                              {layout.faceLabel(patch.face ?? 0)} · {patch.property}
                             </span>
                             <pre>
                               {typeof patch.value === 'string'
@@ -998,7 +994,7 @@ export function CardEditor({
         <div className="ai-context">
           <span>
             <Sparkles size={12} /> This card · current draft ·{' '}
-            {state.card.faces.length > 1 ? 'both faces' : 'one face'}
+            {layout.isDualRenderLayout() ? 'both faces' : layout.id === 'adventure' ? 'main + adventure' : 'one face'}
           </span>
           <ModelPicker label="Editor model" value={model} disabled={aiBusy} onChange={setModel} />
         </div>

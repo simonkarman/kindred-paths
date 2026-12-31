@@ -126,9 +126,9 @@ export function CardDetailView({
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-2">
                     <h1 className="font-serif text-2xl font-semibold text-ink">{face.name}</h1>
-                    {isDual && (
+                    {faces.length > 1 && (
                       <span className="px-1 py-0.5 text-xs font-medium uppercase tracking-wide text-gold-600">
-                        {index === 0 ? 'Front' : 'Back'}
+                        {isDual ? (index ? 'Back' : 'Front') : (index ? 'Adventure' : 'Main')}
                       </span>
                     )}
                   </div>

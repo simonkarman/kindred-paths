@@ -1,4 +1,5 @@
 import {
+  Layout,
   editorProperties,
   cardLayouts,
   cardRarities,
@@ -23,7 +24,8 @@ export type EditorCommand = {
   disabled?: string;
 };
 export function editorCommands(state: DraftSession, face: number): EditorCommand[] {
-  const target = state.card.faces.length > 1 ? (face ? 'Back' : 'Front') : 'Card';
+  const layout = new Layout(state.card.layout);
+  const target = layout.isDualFaceLayout() ? layout.faceLabel(face) : 'Card';
   return [
     ...editorProperties.map((property) => ({
       id: `focus-${property}`,
@@ -50,7 +52,7 @@ export function editorCommands(state: DraftSession, face: number): EditorCommand
     })),
     ...state.card.faces.map((f, i) => ({
       id: `face-${i}`,
-      label: `Edit ${i ? 'back / secondary' : 'front / main'} rules · ${f.name}`,
+      label: `Edit ${layout.faceLabel(i).toLowerCase()} rules · ${f.name}`,
       action: { type: 'focus' as const, property: 'rules' as const, face: i },
     })),
     {
