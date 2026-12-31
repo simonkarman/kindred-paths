@@ -1,28 +1,24 @@
 'use client';
-import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
-import { ModelPicker } from '../model-picker';
+import { CardConversation, type CardThreads } from './card-conversation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, Send, Sparkles, X, ZoomIn } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, ZoomIn } from 'lucide-react';
 import {
   Card,
   Layout,
   editorContextFeedback,
   type EditorContext,
   canonical,
-  changedProperties,
   editorProperties,
   isDraftDirty,
   propertyValue,
   reminderFor,
   ruleVariants,
-  updateDraft,
   validateDraft,
   type DraftSession,
   type DraftCommand,
   type EditorProperty,
   type FieldPatch,
   type SerializableKeyword,
-  type EditorAIResult,
 } from '@kindred-paths/shared';
 import { LiveCardPreview } from '@/components/live-card-preview';
 import { EditorDialog } from './dialog';
@@ -50,6 +46,7 @@ const labels: Record<EditorProperty, string> = {
 };
 export type CardEditorProps = {
   state: DraftSession;
+  threads: CardThreads;
   onChange: (command: DraftCommand) => void;
   onSave: () => Promise<void>;
   onNew: () => void;
@@ -64,6 +61,7 @@ export type CardEditorProps = {
 
 export function CardEditor({
   state,
+  threads,
   onChange,
   onSave,
   onNew,
@@ -80,28 +78,16 @@ export function CardEditor({
     [commandQuery, setCommandQuery] = useState('');
   const [commandIndex, setCommandIndex] = useState(0),
     [dialogTarget, setDialogTarget] = useState('types'),
-    [appliedAt, setAppliedAt] = useState(-1),
     [autoPreview, setAutoPreview] = useState(true),
     [previewCard, setPreviewCard] = useState(state.card),
     [previewGeneration, setPreviewGeneration] = useState(0);
   const [keywords, setKeywords] = useState<SerializableKeyword[]>([]),
     [notice, setNotice] = useState(''),
     [focusedRule, setFocusedRule] = useState(0);
-  const [model, setModel] = useState<string>();
-  const [prompt, setPrompt] = useState(''),
-    [mode, setMode] = useState<'change' | 'options'>('change'),
-    [question, setQuestion] = useState(''),
-    [aiBusy, setAiBusy] = useState(false),
-    [aiError, setAiError] = useState(''),
-    [result, setResult] = useState<EditorAIResult>(),
-    [applied, setApplied] = useState<string>();
-  const aiController = useRef<AbortController | null>(null),
-    root = useRef<HTMLDivElement>(null),
+  const root = useRef<HTMLDivElement>(null),
     form = useRef<HTMLDivElement>(null),
     details = useRef<HTMLDetailsElement>(null),
-    current = useRef(state),
     faceScroll = useRef<Record<number, number>>({});
-  current.current = state;
   const layout = new Layout(state.card.layout);
   const activeFace = Math.min(face, state.card.faces.length - 1),
     f = state.card.faces[activeFace];
@@ -144,7 +130,6 @@ export function CardEditor({
       .catch(() => {});
     return () => {
       controller.abort();
-      aiController.current?.abort();
     };
   }, []);
   const set = (patch: FieldPatch, coalesce?: string) =>
@@ -324,64 +309,6 @@ export function CardEditor({
         )}
       </div>
     );
-  };
-  const submitAI = async () => {
-    if (!prompt.trim() || aiBusy) return;
-    const submitted = current.current,
-      controller = new AbortController();
-    aiController.current = controller;
-    setQuestion(prompt);
-    setPrompt('');
-    setResult(undefined);
-    setAiBusy(true);
-    setAiError('');
-    setApplied(undefined);
-    try {
-      const response = await fetch('/api/editor/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          card: submitted.card,
-          revision: submitted.revision,
-          face: activeFace,
-          model,
-          mode,
-          prompt,
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      if (controller.signal.aborted) return;
-      setResult(data);
-      if (mode === 'change' && data.options.length === 1 && current.current.revision === submitted.revision) {
-        const next = updateDraft(submitted, { type: 'patch', patches: data.options[0].patches });
-        setAppliedAt(next.revision);
-        setApplied(changedProperties(submitted.card, next.card).join(', '));
-        onChange({ type: 'patch', patches: data.options[0].patches });
-      }
-    } catch (e) {
-      if (!controller.signal.aborted) {
-        setAiError((e as Error).message);
-        setPrompt(currentText => currentText || prompt);
-      }
-    } finally {
-      if (aiController.current === controller) {
-        setAiBusy(false);
-        aiController.current = null;
-      }
-    }
-  };
-  const applyOption = (index: number) => {
-    if (!result || result.revision !== state.revision) {
-      setAiError('The draft changed. Regenerate suggestions against this version.');
-      return;
-    }
-    const patches = result.options[index].patches,
-      next = updateDraft(state, { type: 'patch', patches });
-    setAppliedAt(next.revision);
-    setApplied(changedProperties(state.card, next.card).join(', '));
-    onChange({ type: 'patch', patches });
   };
   return (
     <div
@@ -940,133 +867,7 @@ export function CardEditor({
           ) : null}
         </div>
       )}
-      <div className="editor-ai" data-field="ai">
-        {(aiBusy || result || aiError) && (
-          <div className="ai-results">
-            <div className="ai-result-heading">
-              <strong>You</strong>
-              {!aiBusy && <button
-                className="quiet-button"
-                aria-label="Dismiss AI suggestions"
-                onClick={() => {
-                  setResult(undefined);
-                  setAiError('');
-                  setApplied(undefined);
-                }}
-              >
-                <X size={14} />
-              </button>}
-            </div>
-            <p className="ai-question">{question}</p>
-            {aiBusy ? <Thinking /> : <strong className="ai-speaker">Kindred</strong>}
-            {aiError && <p role="alert">{aiError}</p>}
-            {result && (
-              <>
-                <KindredReply text={result.message} sources={result.sources} />
-                <ScryfallSources sources={result.sources} />
-                {applied ? (
-                  <p className="applied-message">
-                    Applied to draft · {applied}.{' '}
-                    <button
-                      className="text-button"
-                      disabled={state.revision !== appliedAt}
-                      onClick={() => runId('undo')}
-                    >
-                      Undo this suggestion
-                    </button>
-                  </p>
-                ) : (
-                  <>
-                    {result.revision !== state.revision && (
-                      <p className="conflict-message">
-                        This draft changed while these suggestions were being prepared. Regenerate to use your
-                        latest edits.
-                      </p>
-                    )}
-                    {result.options.map((option, i) => (
-                      <div className="ai-option" key={i}>
-                        <strong>{option.label}</strong>
-                        <KindredReply text={option.reason} />
-                        {option.patches.map((patch, n) => (
-                          <div className="ai-field-change" key={n}>
-                            <span>
-                              {layout.faceLabel(patch.face ?? 0)} · {patch.property}
-                            </span>
-                            <pre>
-                              {typeof patch.value === 'string'
-                                ? patch.value
-                                : (JSON.stringify(patch.value, null, 2) ?? '(removed)')}
-                            </pre>
-                          </div>
-                        ))}
-                        <button
-                          className="small-button"
-                          disabled={result.revision !== state.revision}
-                          onClick={() => applyOption(i)}
-                        >
-                          Use option {i + 1}
-                        </button>
-                      </div>
-                    ))}
-                  </>
-                )}
-                {result.documents.length > 0 && (
-                  <p className="field-help">Read: {result.documents.join(', ')}</p>
-                )}
-              </>
-            )}
-          </div>
-        )}
-        <div className="ai-context">
-          <span>
-            <Sparkles size={12} /> This card · current draft ·{' '}
-            {layout.isDualRenderLayout() ? 'both faces' : layout.id === 'adventure' ? 'main + adventure' : 'one face'}
-          </span>
-          <ToolHelp editor />
-          <ModelPicker label="Editor model" value={model} disabled={aiBusy} onChange={setModel} />
-        </div>
-        <div className="ai-composer">
-          <textarea
-            aria-label="Ask AI to change this card"
-            placeholder="Ask Kindred to refine this card…"
-            rows={1}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            title="Enter sends · ⌘/Ctrl + Enter adds a line"
-            onKeyDown={event => composerKey(event, submitAI, setPrompt)}
-          />
-          <select
-            aria-label="AI request mode"
-            value={mode}
-            onChange={(e) => setMode(e.target.value as typeof mode)}
-          >
-            <option value="change">Change</option>
-            <option value="options">Options</option>
-          </select>
-          {aiBusy ? (
-            <button
-              className="send-button"
-              aria-label="Cancel AI request"
-              onClick={() => {
-                aiController.current?.abort();
-                setPrompt(currentText => currentText || question);
-                setAiBusy(false);
-              }}
-            >
-              ×
-            </button>
-          ) : (
-            <button
-              className="send-button"
-              aria-label="Send to AI"
-              disabled={!prompt.trim()}
-              onClick={() => void submitAI()}
-            >
-              <Send size={16} />
-            </button>
-          )}
-        </div>
-      </div>
+      <CardConversation state={state} activeFace={activeFace} onChange={onChange} threads={threads} />
       {dialog === 'mana' && (
         <EditorDialog title="Mana cost" onClose={() => setDialog(null)}>
           <ManaEditor face={f} set={set} />

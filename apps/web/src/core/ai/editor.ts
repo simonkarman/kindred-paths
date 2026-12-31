@@ -22,6 +22,9 @@ export async function requestEditorAI(
     documents: string[] = [],
     sources: ScryfallLookup[] = [];
   if (!input.card.faces[input.face]) throw new OperationError('Active face does not exist');
+  if (input.baseline && input.baseline.cid !== input.card.cid)
+    throw new OperationError('The baseline must belong to this card.');
+  const changedFields = input.baseline ? changedProperties(input.baseline, input.card) : undefined;
   const initialErrors = validateDraft(input.card).map((e) => JSON.stringify(e));
   const availableDocuments = await listDesignDocuments(
     typeof input.card.tags?.set === 'string' ? input.card.tags.set : undefined,
@@ -36,7 +39,8 @@ export async function requestEditorAI(
         '\nReturn {message:string,options:[{label:string,reason:string,patches:FieldPatch[]}]}. ' +
         'For change mode, return one option; for options mode return 2-5 different suggestions. ' +
         'You may return no options to answer a question. Only this current draft is an existing-card edit target.',
-      prompt: JSON.stringify({ ...input, mainCardIds: [input.card.cid], availableDocuments, correction }),
+      prompt: JSON.stringify({ ...input, changedFields, validationIssues: validateDraft(input.card),
+        mainCardIds: [input.card.cid], availableDocuments, correction }),
       signal,
       documents,
       sources,

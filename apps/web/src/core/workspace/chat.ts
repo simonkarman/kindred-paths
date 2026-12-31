@@ -4,6 +4,7 @@ import {
   ChatRequestSchema,
   ChatResultSchema,
   generateCardId,
+  changedProperties,
   createDraft,
   updateDraft,
   requireValidCard,
@@ -46,6 +47,9 @@ export async function sendChatMessage(
         cid,
         card: input.useDrafts || !saved ? draft.card : saved.card,
         dirty: isDraftDirty(draft),
+        ...((input.useDrafts || !saved) && isDraftDirty(draft) ? {
+          baseline: draft.baseline, isNew: draft.isNew, changedFields: changedProperties(draft.baseline, draft.card),
+        } : {}),
         deleted: !!draft.card.tags?.deleted || !!saved?.card.tags?.deleted,
         staleDisk: draft.version !== (saved?.version ?? null),
         revision: draft.revision,

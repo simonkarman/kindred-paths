@@ -15,6 +15,7 @@ import {
   type DraftSession,
   type DraftCommand,
 } from '@kindred-paths/shared';
+import type { CardThreads } from './card-conversation';
 import { CardEditor } from './card-editor';
 import { PanelTabs } from './panel-tabs';
 import { EditorDialog } from './dialog';
@@ -36,6 +37,7 @@ export async function editorRequest<T>(path: string, body?: unknown, signal?: Ab
   return value;
 }
 export function EditorHost({ cards }: { cards: { cid: string; name: string }[] }) {
+  const [threads] = useState<CardThreads>(() => new Map());
   const cardOptions = useMemo(() => cards.map(card => <option key={card.cid} value={card.cid}>{card.name}</option>), [cards]);
   const [drafts, setDrafts] = useState<DraftSession[]>([]),
     [active, setActive] = useState(''),
@@ -215,7 +217,7 @@ export function EditorHost({ cards }: { cards: { cid: string; name: string }[] }
           onClose={close}
         />
         {draft ? (
-          <CardEditor
+          <CardEditor threads={threads}
             key={active}
             state={draft}
             onChange={change}

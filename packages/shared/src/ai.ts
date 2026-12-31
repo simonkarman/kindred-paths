@@ -10,6 +10,12 @@ export type ModelOptions = {
 export const EditorAIRequestSchema = z
   .object({
     card: DraftCardSchema,
+    baseline: DraftCardSchema.optional(),
+    isNew: z.boolean().optional(),
+    history: z.array(z.object({
+      question: z.string().max(8000), answer: z.string().max(12000),
+      applied: z.string().max(3000).optional(),
+    }).strict()).max(12).optional(),
     revision: z.number().int().nonnegative(),
     face: z.number().int().min(0).max(1),
     model: ModelIdSchema.optional(),

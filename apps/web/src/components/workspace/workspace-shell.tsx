@@ -11,6 +11,7 @@ import {
   type WorkspaceCommand,
 } from '@kindred-paths/shared';
 import { IS_STATIC_EXPORT } from '@/lib/asset-path';
+import type { CardThreads } from '../editor/card-conversation';
 import { CardEditor } from '../editor/card-editor';
 import { PanelTabs } from '../editor/panel-tabs';
 import { EditorDialog } from '../editor/dialog';
@@ -21,6 +22,7 @@ import './workspace.css';
 import '../editor/editor.css';
 
 export function WorkspaceShell({ children, demo }: { children: React.ReactNode; demo?: string }) {
+  const [threads] = useState<CardThreads>(() => new Map());
   const pathname = usePathname(),
     params = useSearchParams(),
     router = useRouter();
@@ -317,7 +319,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
                   onSelect={(id) => act({ type: 'panel.select', panel: 'editor', id })}
                   onClose={close}
                 />
-                <CardEditor
+                <CardEditor threads={threads}
                   key={active.card.cid}
                   faceRequest={faceRequest?.cid === active.card.cid ? faceRequest : undefined}
                   state={active}

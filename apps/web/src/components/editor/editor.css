@@ -1097,3 +1097,7 @@
 .oracle-sources p { white-space: pre-line; line-height: 1.55; }
 .oracle-sources a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .kindred-reply hr { border-color: var(--color-line); }
+.ai-context { flex-wrap: wrap; }
+.ai-context button:hover { color: var(--accent); }
+.card-turn + .card-turn { border-top: 1px solid var(--color-line); margin-top: 16px; padding-top: 14px; }
+.card-turn .ai-result-heading, .card-turn .ai-speaker { font-size: 12px; }

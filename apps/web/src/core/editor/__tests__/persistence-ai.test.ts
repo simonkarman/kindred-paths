@@ -262,3 +262,27 @@ test('Scryfall research returns both parts, attaches real sources and handles ou
     else process.env.ANTHROPIC_API_KEY = original;
   }
 });
+
+test('editor compares against the matching baseline and uses earlier turns without guessing from revisions', async () => {
+  const baseline = Card.new('adventure').toJson();
+  baseline.faces[1].rules = [
+    { variant: 'ability', content: 'Draw a card.' },
+    { variant: 'inline-reminder', content: 'Then exile this card.' },
+  ];
+  const draft = structuredClone(baseline);
+  draft.faces[0].pt = { power: 2, toughness: 3 };
+  const request = {
+    card: draft, baseline, revision: 1, mode: 'change' as const, face: 1, prompt: 'What changed?',
+    history: [{ question: 'Which spell?', answer: 'The adventure.' }],
+  };
+  await requestEditorAI(request, async input => {
+    const data = JSON.parse(input.prompt);
+    assert.deepEqual(data.history, request.history);
+    assert.deepEqual(data.changedFields, ['Main · pt']);
+    assert.equal(data.baseline.faces[0].pt.toughness, 2);
+    assert.equal(data.card.faces[0].pt.toughness, 3);
+    assert.match(input.system, /inline-reminder immediately after/);
+    return { message: 'Toughness increased by one.', options: [] };
+  });
+  await assert.rejects(requestEditorAI({ ...request, baseline: card }), /same|belong/);
+});

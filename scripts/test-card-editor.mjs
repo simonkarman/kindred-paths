@@ -120,7 +120,7 @@ try {
   await page.getByRole('textbox', { name: 'Card name', exact: true }).fill('Later Manual Name');
   assert.equal(await page.getByRole('button', { name: 'Undo this suggestion' }).isEnabled(), false);
   await page.getByRole('textbox', { name: 'Ask AI to change this card' }).fill('Wait then suggest');
-  await page.getByRole('button', { name: 'Regenerate AI response' }).click();
+  await page.getByRole('button', { name: 'Send to AI' }).click();
   const deadline = Date.now() + 10000;
   while (!hold && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10));
   assert(hold, 'AI request reached transport');
@@ -130,7 +130,7 @@ try {
   assert.equal(await page.getByRole('button', { name: 'Use option 1' }).isEnabled(), false);
   assert.equal((await draft()).faces[0].name, 'Newest Manual Name');
   await page.screenshot({ path: output + '/ai-conflict.png', fullPage: true });
-  await page.getByRole('button', { name: 'Dismiss AI suggestions' }).click();
+  await page.getByRole('button', { name: 'Hide card conversation' }).click();
   // SPA and full reload both recover drafts, never overwriting disk.
   await page.getByRole('link', { name: 'Collection ↗' }).click();
   await page.waitForURL('**/search');
