@@ -48,6 +48,19 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     [historyOpen, setHistoryOpen] = useState(false);
   const [recent, setRecent] = useState<RecentChanges>(),
     [recentOpen, setRecentOpen] = useState(false);
+  useEffect(() => {
+    if (!recentOpen) return;
+    const controller = new AbortController();
+    setRecent(undefined);
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]);
+    void editorRequest<RecentChanges>('/api/workspace/recent', undefined, signal)
+      .then(data => { if (!controller.signal.aborted) setRecent(data); })
+      .catch(() => {
+        if (!controller.signal.aborted) setRecent({ head: null, changes: [],
+          error: 'Could not load Git changes. Close this dialog and try again.' });
+      });
+    return () => controller.abort();
+  }, [recentOpen]);
   const [comparison, setComparison] = useState<{
     cid: string;
     draftRevision: number;
@@ -226,9 +239,6 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           <button aria-label="Recent changes" title="Recent changes"
             onClick={() => {
               setRecentOpen(true);
-              void editorRequest<RecentChanges>('/api/workspace/recent')
-                .then(setRecent)
-                .catch((e) => model.setError(e.message));
             }}
           >
             <History size={16} /> <span>Recent changes</span>
@@ -432,8 +442,8 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
       {recentOpen && (
         <EditorDialog title="Recent collection changes" wide onClose={() => setRecentOpen(false)}>
           <p>
-            Compared with Git HEAD{recent?.head ? ` · ${recent.head.slice(0, 8)}` : ''}. Revert loads a draft;
-            Save updates the card file.
+            Saved cards compared with the last commit{recent?.head ? ` · ${recent.head.slice(0, 8)}` : ''}.
+            Revert loads a draft. Save updates the card file.
           </p>
           {!recent && <p role="status">Reading Git…</p>}
           {recent?.error && <p role="alert">{recent.error}</p>}

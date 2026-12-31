@@ -268,6 +268,7 @@ test('discard and Git revert cannot bypass revision checks; discarded revisions 
     'Fixture baseline',
     '--no-gpg-sign',
   );
+  assert.deepEqual((await getRecentChanges()).changes, []);
   const saved = (await readVersionedCard(cards[0].cid))!;
   await saveCard({ card: { ...saved.card, rarity: 'rare' }, expectedVersion: saved.version });
   const recent = await getRecentChanges();
@@ -284,6 +285,17 @@ test('discard and Git revert cannot bypass revision checks; discarded revisions 
   });
   assert.equal(s.drafts[cards[0].cid].card.rarity, 'common');
   assert.equal((await readVersionedCard(cards[0].cid))?.card.rarity, 'rare');
+  const second = (await readVersionedCard(cards[1].cid))!;
+  second.card.faces[0].name = 'Lumière Sentinel';
+  await saveCard({ card: second.card, expectedVersion: second.version });
+  await git('add', 'cards');
+  const created = Card.new('normal').toJson();
+  created.faces[0].name = 'Untracked Sentinel';
+  await saveCard({ card: created, expectedVersion: null });
+  const changes = (await getRecentChanges()).changes;
+  assert.equal(changes.length, 3);
+  assert.equal(changes.find(c => c.cid === created.cid)?.status, 'created');
+  assert.equal(changes.find(c => c.cid === cards[1].cid)?.status, 'modified');
 });
 test('cloning gets a fresh identity and closing a chat preserves its conversation', async () => {
   const id = await createChat();
