@@ -13,3 +13,6 @@ packages/renderer/external/
 
 # Local persistent drafts and AI chats (never included in collection commits)
 /.workspace/
+
+/infra/cdk.out/
+/infra/cdk.context.json

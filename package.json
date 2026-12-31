@@ -29,7 +29,9 @@
     "test:sdk": "npm test -w @kindred-paths/sdk",
     "typecheck:cli": "npm run typecheck -w @kindred-paths/cli",
     "test:cli": "npm test -w @kindred-paths/cli",
-    "kp": "node packages/cli/kp.mjs"
+    "kp": "node packages/cli/kp.mjs",
+    "synth": "npm run synth -w @kindred-paths/infra",
+    "deploy": "bash scripts/deploy.sh"
   },
   "repository": {
     "type": "git",
@@ -90,6 +92,7 @@
   },
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "infra"
   ]
 }

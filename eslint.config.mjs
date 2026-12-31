@@ -6,6 +6,7 @@ import globals from 'globals';
 
 export const baseIgnores = globalIgnores([
   '**/node_modules/',
+  '**/cdk.out/',
   '**/dist/',
   '**/.next/',
   '**/.next-demo/',
