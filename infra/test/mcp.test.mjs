@@ -67,6 +67,25 @@ test('only signed-in editors can administer MCP keys, and every tool request che
     t.after(() => client.close());
     return client;
   };
+  // A stateless 2025 client can initialize and call tools in different Lambda instances.
+  for (const protocolVersion of ['2025-06-18', '2025-11-25']) {
+    const post = async (id, method, params) => {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { ...headers, accept: 'application/json, text/event-stream', 'content-type': 'application/json',
+          'mcp-protocol-version': protocolVersion },
+        body: JSON.stringify({ jsonrpc: '2.0', method, id, params }),
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
+      const raw = await response.text();
+      return JSON.parse(raw.match(/^data: (.*)$/m)?.[1] ?? raw);
+    };
+    const init = await post(1, 'initialize', { protocolVersion, capabilities: {}, clientInfo: { name: 'legacy', version: '1' } });
+    assert.equal(init.result.protocolVersion, protocolVersion);
+    const denied = await post(2, 'tools/call', { name: 'update_card', arguments: { card, version: 'v1' } });
+    assert.ok(denied.error || denied.result?.isError);
+  }
   const read = await connect(viewer.token);
   const call = (client, name, args) => client.callTool({ name, arguments: args });
   const value = async promise => JSON.parse((await promise).content[0].text);
@@ -76,8 +95,6 @@ test('only signed-in editors can administer MCP keys, and every tool request che
   assert.equal((await call(read, 'get_card_image', { cid: card.cid, face: 1 })).isError, true);
   assert.equal((await call(read, 'get_card_image', { cid: card.cid })).content[0].type, 'image');
   assert.equal((await call(read, 'validate_card', { card: { ...card, rarity: 'bad' } })).isError, true);
-  const denied = await call(read, 'update_card', { card, version: 'v1' }).catch(() => ({ isError: true }));
-  assert.equal(denied.isError, true);
   assert.equal(writes, 0);
   const editor = await (await manage({ ...create, name: 'Codex', role: 'editor' })).json();
   const write = await connect(editor.token);
