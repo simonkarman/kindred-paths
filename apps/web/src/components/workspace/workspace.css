@@ -75,9 +75,6 @@
   flex-direction: column;
   min-height: 0;
 }
-.workspace-chat.has-history {
-  height: min(390px, 45%);
-}
 .chat-surface {
   background: white;
   border-top: 1px solid var(--color-line);
@@ -492,9 +489,6 @@
   }
   .chat-history {
     padding: 8px 12px;
-  }
-  .workspace-chat.has-history {
-    height: 47%;
   }
   .proposal-comparison {
     grid-template-columns: 1fr;
