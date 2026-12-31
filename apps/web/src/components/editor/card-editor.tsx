@@ -1,4 +1,5 @@
 'use client';
+import { KindredReply, ToolHelp, Thinking, composerKey } from '../kindred-reply';
 import { ModelPicker } from '../model-picker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, Send, Sparkles, X, ZoomIn } from 'lucide-react';
@@ -89,6 +90,7 @@ export function CardEditor({
   const [model, setModel] = useState<string>();
   const [prompt, setPrompt] = useState(''),
     [mode, setMode] = useState<'change' | 'options'>('change'),
+    [question, setQuestion] = useState(''),
     [aiBusy, setAiBusy] = useState(false),
     [aiError, setAiError] = useState(''),
     [result, setResult] = useState<EditorAIResult>(),
@@ -328,6 +330,9 @@ export function CardEditor({
     const submitted = current.current,
       controller = new AbortController();
     aiController.current = controller;
+    setQuestion(prompt);
+    setPrompt('');
+    setResult(undefined);
     setAiBusy(true);
     setAiError('');
     setApplied(undefined);
@@ -356,7 +361,10 @@ export function CardEditor({
         onChange({ type: 'patch', patches: data.options[0].patches });
       }
     } catch (e) {
-      if (!controller.signal.aborted) setAiError((e as Error).message);
+      if (!controller.signal.aborted) {
+        setAiError((e as Error).message);
+        setPrompt(currentText => currentText || prompt);
+      }
     } finally {
       if (aiController.current === controller) {
         setAiBusy(false);
@@ -481,7 +489,7 @@ export function CardEditor({
             <p className="field-help">Preview paused · showing the last refreshed draft</p>
           )}
           <p className="preview-hint">
-            {state.card.faces.length > 1
+            {layout.id === 'adventure' ? 'Main and adventure share one image. Save includes both.' : layout.isDualRenderLayout()
               ? 'Both faces, one card. Save includes both.'
               : 'Your changes stay in this draft until Save.'}
           </p>
@@ -933,11 +941,11 @@ export function CardEditor({
         </div>
       )}
       <div className="editor-ai" data-field="ai">
-        {(result || aiError) && (
+        {(aiBusy || result || aiError) && (
           <div className="ai-results">
             <div className="ai-result-heading">
-              <strong>Kindred</strong>
-              <button
+              <strong>You</strong>
+              {!aiBusy && <button
                 className="quiet-button"
                 aria-label="Dismiss AI suggestions"
                 onClick={() => {
@@ -947,12 +955,14 @@ export function CardEditor({
                 }}
               >
                 <X size={14} />
-              </button>
+              </button>}
             </div>
+            <p className="ai-question">{question}</p>
+            {aiBusy ? <Thinking /> : <strong className="ai-speaker">Kindred</strong>}
             {aiError && <p role="alert">{aiError}</p>}
             {result && (
               <>
-                <p>{result.message}</p>
+                <KindredReply text={result.message} />
                 {applied ? (
                   <p className="applied-message">
                     Applied to draft · {applied}.{' '}
@@ -975,7 +985,7 @@ export function CardEditor({
                     {result.options.map((option, i) => (
                       <div className="ai-option" key={i}>
                         <strong>{option.label}</strong>
-                        <p>{option.reason}</p>
+                        <KindredReply text={option.reason} />
                         {option.patches.map((patch, n) => (
                           <div className="ai-field-change" key={n}>
                             <span>
@@ -1011,6 +1021,7 @@ export function CardEditor({
             <Sparkles size={12} /> This card · current draft ·{' '}
             {layout.isDualRenderLayout() ? 'both faces' : layout.id === 'adventure' ? 'main + adventure' : 'one face'}
           </span>
+          <ToolHelp editor />
           <ModelPicker label="Editor model" value={model} disabled={aiBusy} onChange={setModel} />
         </div>
         <div className="ai-composer">
@@ -1020,12 +1031,8 @@ export function CardEditor({
             rows={1}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                e.preventDefault();
-                void submitAI();
-              }
-            }}
+            title="Enter sends · ⌘/Ctrl + Enter adds a line"
+            onKeyDown={event => composerKey(event, submitAI, setPrompt)}
           />
           <select
             aria-label="AI request mode"
@@ -1041,6 +1048,7 @@ export function CardEditor({
               aria-label="Cancel AI request"
               onClick={() => {
                 aiController.current?.abort();
+                setPrompt(currentText => currentText || question);
                 setAiBusy(false);
               }}
             >
@@ -1049,7 +1057,7 @@ export function CardEditor({
           ) : (
             <button
               className="send-button"
-              aria-label={result ? 'Regenerate AI response' : 'Send to AI'}
+              aria-label="Send to AI"
               disabled={!prompt.trim()}
               onClick={() => void submitAI()}
             >

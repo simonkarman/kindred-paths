@@ -1,4 +1,5 @@
 'use client';
+import { KindredReply, ToolHelp, Thinking, composerKey } from '../kindred-reply';
 import { ModelPicker } from '../model-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Send, Plus, ChevronDown, ChevronUp, X } from 'lucide-react';
@@ -54,7 +55,7 @@ export function ChatPanel({
   openEditor,
 }: Props) {
   const [prompt, setPrompt] = useState(chat.prompt),
-    [sending, setSending] = useState(false),
+    [pendingMessage, setPendingMessage] = useState<{ id: string; text: string }>(),
     [useDrafts, setUseDrafts] = useState(false);
   const [collapsed, setCollapsed] = useState(false),
     [inspecting, setInspecting] = useState<ChatAction>();
@@ -62,11 +63,16 @@ export function ChatPanel({
     [title, setTitle] = useState(chat.title),
     [error, setError] = useState(''),
     [unsent, setUnsent] = useState('');
+  const sending = !!pendingMessage;
   const effectiveCollapsed = collapsed || compactWithEditor;
   const latestPrompt = useRef(prompt);
   latestPrompt.current = prompt;
   const promptDirty = useRef(false),
     history = useRef<HTMLDivElement>(null);
+  const changePrompt = (text: string) => {
+    promptDirty.current = true;
+    setPrompt(text);
+  };
   const backupKey = `kindred:chat-composer:${chat.id}`;
   useEffect(() => {
     try {
@@ -128,7 +134,7 @@ export function ChatPanel({
   }, [chat.prompt]);
   useEffect(() => {
     history.current?.scrollTo({ top: history.current.scrollHeight });
-  }, [chat.messages.length, chat.busy, effectiveCollapsed]);
+  }, [chat.messages.length, chat.busy, sending, effectiveCollapsed]);
   useEffect(() => {
     if (!promptDirty.current) return;
     const timer = setTimeout(() => {
@@ -150,10 +156,12 @@ export function ChatPanel({
   const submit = async () => {
     if (!prompt.trim() || chat.busy || sending || (gathering && chat.messages.some((m) => m.role === 'user')))
       return;
-    setSending(true);
+    setCollapsed(false);
+    if (compactWithEditor) onFocusConversation();
     setError('');
     const text = prompt,
       requestId = crypto.randomUUID();
+    setPendingMessage({ id: requestId, text });
     try {
       if (gathering) await onDone();
       try {
@@ -203,11 +211,11 @@ export function ChatPanel({
         }
       }
     } finally {
-      setSending(false);
+      setPendingMessage(undefined);
     }
   };
   const ids = gathering ? selection : chat.cardIds;
-  const hasConversation = chat.messages.some((m) => m.role === 'user');
+  const hasConversation = sending || chat.messages.some((m) => m.role === 'user');
   const status = (action: ChatAction) => {
     if (action.status !== 'applied') return action.status;
     const draft = workspace.drafts[action.cid];
@@ -233,6 +241,7 @@ export function ChatPanel({
           <button className="chat-title" onClick={() => setRenaming(true)} aria-label="Rename chat">
             {chat.title}
           </button>
+          <ToolHelp />
           <span className="muted" aria-live="polite">{ids.length} selected</span>
           {gathering ? (
             <>
@@ -280,10 +289,7 @@ export function ChatPanel({
                 <div className="message-content">
                   {message.blocks.map((block, i) =>
                     block.type === 'text' ? (
-                      <p key={i}>{message.role === 'assistant'
-                        ? block.text.split(/(\*\*[^*\n]+\*\*)/g).map((part, n) =>
-                          n % 2 ? <strong key={n}>{part.slice(2, -2)}</strong> : part)
-                        : block.text}</p>
+                      message.role === 'assistant' ? <KindredReply key={i} text={block.text} /> : <p key={i}>{block.text}</p>
                     ) : (
                       <CardReference
                         key={i}
@@ -325,7 +331,7 @@ export function ChatPanel({
                           </span>
                           <span className="action-status">{status(action)}</span>
                         </div>
-                        <p>{action.reason}</p>
+                        <KindredReply text={action.reason} />
                         {action.warning && action.status === 'conflict' && (
                           <p role="alert">{action.warning}</p>
                         )}
@@ -405,11 +411,13 @@ export function ChatPanel({
                 </div>
               </article>
             ))}
-            {(chat.busy || sending) && (
-              <p role="status" className="chat-thinking">
-                Kindred is thinking… You can keep browsing or use another chat.
-              </p>
+            {pendingMessage && !chat.messages.some(message => message.id === pendingMessage.id) && (
+              <article className="chat-message user">
+                <span className="message-speaker">You</span>
+                <div className="message-content"><p>{pendingMessage.text}</p></div>
+              </article>
             )}
+            {(chat.busy || sending) && <Thinking />}
           </div>
         )}
         <div className="chat-composer-row">
@@ -465,21 +473,14 @@ export function ChatPanel({
                   if (promptDirty.current) act({ type: 'chat.prompt', chatId: chat.id, prompt });
                 }}
                 value={prompt}
-                onChange={(e) => {
-                  promptDirty.current = true;
-                  setPrompt(e.target.value);
-                }}
+                onChange={event => changePrompt(event.target.value)}
                 placeholder={
                   ids.length
                     ? `Ask about ${ids.length === 1 ? 'this card' : `these ${ids.length} cards`}…`
                     : 'Ask about the collection, or create a card…'
                 }
-                onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                    e.preventDefault();
-                    void submit();
-                  }
-                }}
+                title="Enter sends · ⌘/Ctrl + Enter adds a line"
+                onKeyDown={event => composerKey(event, submit, changePrompt)}
               />
               <ModelPicker label="Chat model" value={chat.model} disabled={!!chat.busy || sending}
                 onChange={model => act({ type: 'chat.model', chatId: chat.id, model: model ?? null })} />
@@ -525,7 +526,7 @@ export function ChatPanel({
       </div>
       {inspecting && (
         <EditorDialog title="Review proposed change" wide onClose={() => setInspecting(undefined)}>
-          <p>{inspecting.reason}</p>
+          <KindredReply text={inspecting.reason} />
           <div className="proposal-comparison">
             {inspecting.before && (
               <div>

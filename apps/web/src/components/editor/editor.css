@@ -1065,3 +1065,29 @@
   .close-options { flex-direction: column; }
   .close-options > button.discard { order: 1; margin: 0; }
 }
+
+.kindred-reply {
+  max-width: 76ch;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.kindred-reply + .kindred-reply, .kindred-reply > * + * { margin-top: 8px; }
+.kindred-reply ul, .kindred-reply ol { padding-left: 1.45em; list-style: disc; }
+.kindred-reply ol { list-style: decimal; }
+.kindred-reply li + li { margin-top: 5px; }
+.kindred-reply li::marker { color: var(--accent); }
+.kindred-reply h4 { font-weight: 600; color: var(--accent); }
+.kindred-reply h4:not(:first-child) { margin-top: 18px; }
+.kindred-reply a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.kindred-reply code { background: var(--color-canvas); padding: 1px 3px; }
+.kindred-help { color: var(--accent); padding: 2px; }
+.ai-context .kindred-help { margin-right: auto; }
+.ai-context { align-items: center; }
+.ai-results { max-height: min(32dvh, 300px); font-size: 13px; }
+.ai-result-heading { color: var(--color-muted); }
+.ai-question { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 12px; max-width: 76ch; }
+.ai-speaker { color: #94712d; display: block; margin-bottom: 4px; }
+.kindred-thinking { display: flex; align-items: center; gap: 7px; color: var(--accent); font-size: 13px; padding: 4px 0; }
+.ai-composer textarea, .chat-input-row textarea { field-sizing: content; }

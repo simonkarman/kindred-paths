@@ -125,7 +125,7 @@ cost/mana, P/T/stats, back/secondary, and reminder/autofill.
 | Tab / Shift+Tab | Move between editing targets in a stable order |
 | Enter / Space | Activate focused values, menu items and buttons; respect text-input editing semantics |
 | Escape | Close the nearest popup/menu or expanded inspection and restore trigger focus; never discard the card draft |
-| Cmd/Ctrl+Enter in AI input | Submit the request; plain Enter remains available for multiline prompts |
+| Enter in either AI input | Send the message. Cmd/Ctrl+Enter or Shift+Enter inserts a new line |
 
 Examples of searchable commands:
 
