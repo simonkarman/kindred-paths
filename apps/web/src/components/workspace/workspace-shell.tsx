@@ -55,13 +55,24 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     version: string;
   }>();
   const chat = state?.chats.find((c) => c.id === state.activeChat && !c.closed);
+  // Keep the first chat selection responsive while its writes are serialized.
+  type Toggle = { chatId: string; cid: string; selected: boolean };
+  const [pendingToggles, setPendingToggles] = useState<Toggle[]>([]);
   const [pickedNames, setPickedNames] = useState<Record<string, string>>({});
   const [finished, setFinished] = useState<string[]>([]);
   const started = !!chat?.messages.some((m) => m.role === 'user');
   const gathering = !!chat && ((!started && !finished.includes(chat.id)) || editingSelection?.chatId === chat.id);
-  const selectedIds =
-    editingSelection && editingSelection.chatId === chat?.id ? editingSelection.ids : (chat?.cardIds ?? []);
-  const selectionKey = JSON.stringify(selectedIds);
+  const selecting = !!chat && pendingToggles.some(toggle => toggle.chatId === chat.id);
+  const selectedIds = useMemo(() => {
+    if (editingSelection && editingSelection.chatId === chat?.id) return editingSelection.ids;
+    const ids = new Set(chat?.cardIds);
+    for (const toggle of pendingToggles) {
+      if (toggle.chatId !== chat?.id) continue;
+      if (toggle.selected) ids.add(toggle.cid);
+      else ids.delete(toggle.cid);
+    }
+    return [...ids];
+  }, [chat?.id, chat?.cardIds, editingSelection, pendingToggles]);
   const runAndRefresh = useCallback(
     async (command: WorkspaceCommand) => {
       const next = await run(command);
@@ -95,14 +106,16 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     [run, showEditor],
   );
   const newChat = useCallback(() => {
-    setEditingSelection(undefined);
-    act({ type: 'chat.create' });
-  }, [act]);
-  const chooseCards = useCallback(() => {
     if (window.matchMedia('(max-width: 760px)').matches) setEditorHidden(true);
     if (!browsing && !pathname.startsWith('/card/')) router.push(lastSearch);
-    if (!chat) newChat();
-    else if (!gathering)
+    setEditingSelection(undefined);
+    act({ type: 'chat.create' });
+  }, [act, browsing, pathname, router, lastSearch]);
+  const chooseCards = useCallback(() => {
+    if (!chat) return newChat();
+    if (window.matchMedia('(max-width: 760px)').matches) setEditorHidden(true);
+    if (!browsing && !pathname.startsWith('/card/')) router.push(lastSearch);
+    if (!gathering)
       setEditingSelection({ chatId: chat.id, ids: [...chat.cardIds], revision: chat.scopeRevision });
   }, [chat, gathering, newChat, browsing, pathname, router, lastSearch]);
   const toggleSelection = useCallback(
@@ -114,9 +127,15 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
         setEditingSelection(
           (s) => s && { ...s, ids: s.ids.includes(cid) ? s.ids.filter((id) => id !== cid) : [...s.ids, cid] },
         );
-      else act({ type: 'chat.toggle', chatId: active.id, cid, selected: !active.cardIds.includes(cid) });
+      else {
+        const toggle = { chatId: active.id, cid, selected: !selectedIds.includes(cid) };
+        setPendingToggles(items => [...items, toggle]);
+        void run({ type: 'chat.toggle', ...toggle }).catch(() => {}).finally(() => {
+          setPendingToggles(items => items.filter(item => item !== toggle));
+        });
+      }
     },
-    [current, editingSelection, act],
+    [current, editingSelection, run, selectedIds],
   );
   const collectionActions = useMemo(
     () =>
@@ -126,11 +145,11 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           openEditor,
           chooseCards,
           gathering,
-          selectedIds: JSON.parse(selectionKey) as string[],
+          selectedIds,
           toggleSelection,
         }
         : null,
-    [enabled, isolated, activeEditor, openEditor, chooseCards, gathering, selectionKey, toggleSelection],
+    [enabled, isolated, activeEditor, openEditor, chooseCards, gathering, selectedIds, toggleSelection],
   );
   const doneSelection = async () => {
     if (editingSelection && editingSelection.chatId === chat?.id) {
@@ -311,8 +330,10 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
               compactWithEditor={compact && hasEditor}
               onFocusConversation={() => setEditorHidden(true)}
               selection={selectedIds}
+              onNewChat={newChat}
               onChangeCards={chooseCards}
               pickedNames={pickedNames}
+              selecting={selecting}
               onClear={() => {
                 if (editingSelection?.chatId === chat.id) setEditingSelection({ ...editingSelection, ids: [] });
                 else act({ type: 'chat.scope', chatId: chat.id, cardIds: [], expectedScopeRevision: chat.scopeRevision });

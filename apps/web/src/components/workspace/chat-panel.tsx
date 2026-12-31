@@ -25,6 +25,8 @@ type Props = {
   gathering: boolean;
   selection: string[];
   onChangeCards: () => void;
+  onNewChat: () => void;
+  selecting: boolean;
   compactWithEditor: boolean;
   onFocusConversation: () => void;
   onDone: () => Promise<void>;
@@ -43,6 +45,8 @@ export function ChatPanel({
   gathering,
   selection,
   onChangeCards,
+  onNewChat,
+  selecting,
   compactWithEditor,
   onFocusConversation,
   onDone,
@@ -133,7 +137,13 @@ export function ChatPanel({
     if (!promptDirty.current) setPrompt(chat.prompt);
   }, [chat.prompt]);
   useEffect(() => {
-    history.current?.scrollTo({ top: history.current.scrollHeight });
+    const panel = history.current;
+    if (!panel) return;
+    const last = panel.lastElementChild;
+    // Show the start of a long reply, including the first card preview.
+    if (last instanceof HTMLElement && last.matches('.assistant') && last.offsetHeight > panel.clientHeight)
+      panel.scrollTop += last.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8;
+    else panel.scrollTop = panel.scrollHeight;
   }, [chat.messages.length, chat.busy, sending, effectiveCollapsed]);
   useEffect(() => {
     if (!promptDirty.current) return;
@@ -153,8 +163,14 @@ export function ChatPanel({
     }, 250);
     return () => clearTimeout(timer);
   }, [prompt, chat.id, run, backupKey]);
+  // A fast Enter immediately after Done must wait for that exact scope write.
+  const committing = useRef<Promise<void> | null>(null);
+  const commitSelection = () => {
+    committing.current ??= onDone().finally(() => { committing.current = null; });
+    return committing.current;
+  };
   const submit = async () => {
-    if (!prompt.trim() || chat.busy || sending || (gathering && chat.messages.some((m) => m.role === 'user')))
+    if (!prompt.trim() || chat.busy || sending)
       return;
     setCollapsed(false);
     if (compactWithEditor) onFocusConversation();
@@ -163,7 +179,7 @@ export function ChatPanel({
       requestId = crypto.randomUUID();
     setPendingMessage({ id: requestId, text });
     try {
-      if (gathering) await onDone();
+      if (gathering) await commitSelection();
       try {
         sessionStorage.setItem(backupKey + ':pending', JSON.stringify({ id: requestId, text }));
         sessionStorage.setItem(backupKey, text);
@@ -246,20 +262,20 @@ export function ChatPanel({
           {gathering ? (
             <>
               <span className="gathering-label">Tick cards above to include them in this chat</span>
-              {!!ids.length && <button onClick={onClear}>Clear all</button>}
+              {!!ids.length && <button disabled={selecting} onClick={onClear}>Clear all</button>}
               <button
                 className="selection-done"
-                onClick={() => void onDone().catch((e) => setError(e.message))}
+                onClick={() => void commitSelection().catch((e) => setError(e.message))}
               >
                 Done
               </button>
               {onCancel && <button onClick={onCancel}>Cancel</button>}
             </>
           ) : (
-            <button className="selection-done" onClick={onChangeCards}>Change cards</button>
+            <button className="selection-done" disabled={selecting} onClick={() => { setCollapsed(false); onChangeCards(); }}>Change cards</button>
           )}
           <span className="chat-heading-spacer" />
-          <button onClick={() => act({ type: 'chat.create' })} aria-label="New chat">
+          <button onClick={onNewChat} aria-label="New chat">
             <Plus size={15} />
           </button>
           {hasConversation && (
@@ -302,7 +318,7 @@ export function ChatPanel({
                   {message.context && (
                     <details className="request-context">
                       <summary>
-                        {message.context.model && [message.context.model, ' · ']}{message.context.cardIds.length} main cards ·{' '}
+                        {message.context.model && [message.context.model, ' · ']}{message.context.cardIds.length} main {message.context.cardIds.length === 1 ? 'card' : 'cards'} ·{' '}
                         {message.context.useDrafts ? 'current drafts' : 'saved versions'}
                         {message.context.query ? ' · search included as reference' : ''}
                       </summary>
@@ -420,7 +436,7 @@ export function ChatPanel({
             {(chat.busy || sending) && <Thinking />}
           </div>
         )}
-        <div className="chat-composer-row">
+        <div className="chat-composer-row" hidden={collapsed && !gathering}>
           <div className="main-card-strip" aria-label="Main cards">
             {ids.map((cid) => {
               const draft = workspace.drafts[cid];
@@ -458,7 +474,7 @@ export function ChatPanel({
           </div>
           <div className="chat-composer">
             <div className="composer-context">
-              <span>{gathering ? 'Choose cards · Done to finish' : 'Main cards stay with this chat'}</span>
+              <span>{gathering ? 'Done or send to confirm selection' : 'Main cards stay with this chat'}</span>
               <span title={query}>
                 {query
                   ? `Search: ${query} · only used when you refer to it`
@@ -487,7 +503,7 @@ export function ChatPanel({
               <button
                 className="chat-send"
                 aria-label="Send message"
-                disabled={!prompt.trim() || !!chat.busy || sending || (gathering && hasConversation)}
+                disabled={!prompt.trim() || !!chat.busy || sending}
                 onClick={() => void submit()}
               >
                 <Send size={17} />

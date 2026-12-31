@@ -357,11 +357,6 @@
   font-weight: 600;
   color: #0f365d;
 }
-.chat-thinking {
-  font-size: 12px;
-  color: #8091a7;
-  margin-left: 87px;
-}
 .workspace-error {
   font-size: 12px;
   padding: 8px 20px;
@@ -465,7 +460,7 @@
 .card-edit-action:hover, .detail-edit:hover { background: var(--accent); color: white; }
 .card-selection {
   position: absolute;
-  top: 9px;
+  top: 16%;
   left: 9px;
   width: 23px;
   height: 23px;
@@ -516,10 +511,10 @@
     gap: 10px;
   }
   .composer-context {
-    font-size: 9px;
+    font-size: 10px;
   }
   .composer-context span:last-child {
-    max-width: 65%;
+    display: none;
   }
   .main-card {
     width: 34px;
@@ -529,14 +524,10 @@
     max-width: 28%;
   }
   .chat-message {
-    grid-template-columns: 50px minmax(0, 1fr);
-    gap: 8px;
+    display: block;
   }
   .chat-history {
     padding: 8px 12px;
-  }
-  .card-edit-action {
-    opacity: 1;
   }
   .workspace-chat.has-history {
     height: 47%;
@@ -652,7 +643,6 @@
 .index-row button { flex: 1; text-align: left; min-width: 0; padding: 13px 0; font-size: 13px; font-weight: 500; }
 .index-row span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .index-row small { display: block; margin-top: 3px; font-size: 12px; color: var(--color-muted); font-weight: 400; }
-@media (pointer: coarse) { .card-edit-action { opacity: 1; } }
 
 @media (max-width: 1240px) {
   .workspace-tools button[title="Recent changes"] span, .workspace-tools button[title="Chat history"] span { display: none; }
@@ -687,4 +677,23 @@
   .chat-composer-row { gap: 5px; }
   .main-card-strip { max-width: 78px; }
   .chat-input-row { gap: 6px; padding-left: 8px; }
+}
+.chat-composer-row[hidden] { display: none; }
+.chat-heading button:disabled { opacity: .6; }
+.chat-heading .editor-dialog button { display: inline-flex; }
+@media (min-width: 761px) {
+  .chat-history .kindred-reply { max-width: 94ch; }
+  .message-content:has(> .chat-card-image:first-child:only-of-type) {
+    position: relative;
+    min-height: 100px;
+    padding-left: 88px;
+  }
+  .message-content > .chat-card-image:first-child:only-of-type {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}
+@media (max-width: 760px) {
+  .message-speaker { display: block; margin-bottom: 4px; }
 }

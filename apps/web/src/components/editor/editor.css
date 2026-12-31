@@ -596,12 +596,12 @@
   color: var(--color-muted);
   margin-bottom: 8px;
 }
-.ai-context span:first-child {
+.ai-context > span:first-child {
   display: flex;
   gap: 5px;
   align-items: center;
 }
-.ai-context span:last-child {
+.ai-context > span:last-child {
   color: var(--color-muted);
 }
 .ai-composer {
@@ -967,7 +967,7 @@
   .editor-ai {
     padding: 8px 12px 10px;
   }
-  .ai-context span:last-child {
+  .ai-context > span:last-child {
     display: none;
   }
   .face-switcher {

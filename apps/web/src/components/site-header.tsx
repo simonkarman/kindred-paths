@@ -73,7 +73,7 @@ export function SiteHeader({ demo, actions }: { demo?: string; actions?: React.R
         {pending ? <LoaderCircle className="animate-spin" size={16} /> : <Search size={16} />}
         <input ref={inputRef} type="search" aria-label="Search cards" value={value}
           onChange={e => onChange(e.target.value)} onKeyDown={onKeyDown}
-          placeholder="Search cards, e.g. set:kmr is:art" />
+          placeholder="Search cards" title="Try set:kmr is:art · ⌘/Ctrl + F" />
       </div>
       <Link className="cards-link" href="/search">Cards</Link>
       <Link href="/sets">Sets</Link>

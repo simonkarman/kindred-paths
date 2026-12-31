@@ -41,8 +41,7 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
       <div className="index-row" data-picked={selected} aria-current={workspace.activeEditor === card.cid}>
         {selection}
         <Link href={href} aria-label={name} title="Open card page">{image}</Link>
-        <button aria-label={workspace.gathering ? `Toggle ${name}` : `Edit ${name}`}
-          onClick={workspace.gathering ? () => workspace.toggleSelection(card.cid, name) : edit}>
+        <button aria-label={`Edit ${name}`} onClick={edit}>
           <span>{name}</span>
           <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? new Layout(card.layout).faceLabel(face) : ''].filter(Boolean).join(' · ')}</small>
         </button>
