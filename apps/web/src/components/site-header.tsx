@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle, Search } from 'lucide-react';
-import { useSearchShortcut } from './use-search-shortcut';
+import { SearchInput } from './search-input';
 import { McpKeys } from './mcp-keys';
 import { Logo } from './logo';
 import { SocialLinks } from './social-links';
@@ -13,56 +13,53 @@ const DEBOUNCE_MS = 350;
 
 export function SiteHeader({ demo, actions, onHome }: { demo?: string; actions?: React.ReactNode; onHome?: () => void }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const inputRef = useRef<HTMLInputElement>(null);
-  useSearchShortcut(inputRef);
-
-  const [value, setValue] = useState(searchParams.get('q') ?? '');
+  const pathname = usePathname();
+  const query = useSearchParams().get('q') ?? '';
+  const [value, setValue] = useState(query);
+  const [composing, setComposing] = useState(false);
   const [pending, setPending] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Tracks the last committed (navigated-to) query, so we can tell whether a change is
-  // "meaningful" (would actually alter the search) vs. incidental (e.g. the trailing space
-  // the Cmd/Ctrl+F shortcut appends), which shouldn't spin up the spinner/debounce.
-  const lastQueryRef = useRef(searchParams.get('q')?.trim() ?? '');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const previous = useRef({ pathname, query });
+  const submitted = useRef<string | null>(null);
 
-  // Keep the input in sync if the URL's query changes from elsewhere (e.g. back/forward nav).
+  // A navigation can finish after more keystrokes. Acknowledge our own URL
+  // without writing the trimmed or outdated query back into the native input.
   useEffect(() => {
-    setValue(searchParams.get('q') ?? '');
-    lastQueryRef.current = searchParams.get('q')?.trim() ?? '';
-  }, [searchParams]);
-
-  // A queued search must never navigate away from a newly opened card.
-  useEffect(() => {
-    setPending(false);
-    return () => clearTimeout(debounceRef.current ?? undefined);
-  }, [searchParams]);
-
-  const navigate = (query: string) => {
-    const trimmed = query.trim();
-    lastQueryRef.current = trimmed;
-    const search = trimmed ? `?q=${encodeURIComponent(trimmed)}` : '';
-    router.push(`/search${search}`);
-    setPending(false);
-  };
-
-  const onChange = (next: string) => {
-    setValue(next);
-    if (next.trim() === lastQueryRef.current) {
-      // Only whitespace changed (e.g. the shortcut's trailing space) — nothing to search yet.
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      setPending(false);
+    if (previous.current.pathname === pathname && previous.current.query === query) return;
+    previous.current = { pathname, query };
+    if (submitted.current === query && (pathname === '/' || pathname === '/search')) {
+      submitted.current = null;
       return;
     }
-    setPending(true);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => navigate(next), DEBOUNCE_MS);
+    submitted.current = null;
+    clearTimeout(timer.current);
+    setPending(false);
+    setValue(query);
+  }, [pathname, query]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const navigate = (next: string) => {
+    clearTimeout(timer.current);
+    setPending(false);
+    const trimmed = next.trim();
+    const search = trimmed ? '?q=' + encodeURIComponent(trimmed) : '';
+    if (window.location.pathname === '/' || window.location.pathname === '/search') {
+      if ((new URLSearchParams(location.search).get('q') ?? '') === trimmed) return;
+      submitted.current = trimmed;
+      // The gallery already has the cards. Update useSearchParams locally.
+      window.history.pushState(null, '', location.pathname + search);
+    } else {
+      submitted.current = trimmed;
+      router.push('/search' + search);
+    }
   };
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      navigate(value);
-    }
+  const onChange = (next: string, composingNow = composing) => {
+    setValue(next);
+    clearTimeout(timer.current);
+    const changed = !composingNow && next.trim() !== (submitted.current ?? query);
+    setPending(changed);
+    if (changed) timer.current = setTimeout(() => navigate(next), DEBOUNCE_MS);
   };
 
   return (
@@ -72,9 +69,8 @@ export function SiteHeader({ demo, actions, onHome }: { demo?: string; actions?:
       </Link>
       <div className="site-search">
         {pending ? <LoaderCircle className="animate-spin" size={16} /> : <Search size={16} />}
-        <input ref={inputRef} type="search" aria-label="Search cards" value={value}
-          onChange={e => onChange(e.target.value)} onKeyDown={onKeyDown}
-          placeholder="Search cards" title="Try set:kmr is:art · ⌘/Ctrl + F" />
+        <SearchInput value={value} onChange={onChange} onSubmit={() => navigate(value)}
+          onComposing={(active, next) => { setComposing(active); onChange(next, active); }} />
       </div>
       <Link href="/sets">Sets</Link>
       {actions}

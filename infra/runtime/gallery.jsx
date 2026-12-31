@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Search, X, RotateCw } from 'lucide-react';
 import { Layout, filterCardsBasedOnSearchWithFaces } from '@kindred-paths/shared';
+import { SearchInput } from '../../apps/web/src/components/search-input';
 import { Logo } from '../../apps/web/src/components/logo';
 
 const { cards, thumbs } = JSON.parse(document.getElementById('catalog').textContent);
@@ -63,11 +64,10 @@ function Gallery() {
   return <>
     <header>
       <a href="/" className="brand"><Logo/><span>Kindred Paths</span></a>
-      <label><Search size={17}/><input aria-label="Search cards" type="search" placeholder="Search cards"
-        value={search} onChange={event => {
-          filter(event.target.value);
-          history.replaceState(null, '', address(event.target.value));
-        }}/></label>
+      <div className="guest-search"><Search size={17}/><SearchInput value={search} onChange={value => {
+        filter(value);
+        history.replaceState(null, '', address(value));
+      }} /></div>
       <a href="/auth/login">Sign in</a>
     </header>
     <main>

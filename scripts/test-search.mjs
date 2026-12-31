@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const origin = process.env.KP_TEST_ORIGIN ?? 'http://127.0.0.1:4682';
+if (new URL(origin).hostname !== '127.0.0.1') throw new Error('Use an isolated local gallery');
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1380, height: 860 } });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  // The caret tests only need the list, no server-side renders.
+  await page.route('**/api/render/**', route => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="14"/>',
+  }));
+  await page.goto(origin + '/sets');
+  const input = page.getByRole('searchbox', { name: 'Search cards' });
+  await page.getByRole('link', { name: /Public cards/ }).click();
+  await page.waitForURL(/is%3Apublic/i);
+  await page.locator('.result-tools').waitFor();
+  assert.equal(await input.inputValue(), 'is:public');
+  const mirror = page.locator('.query-colors');
+  const check = async (value, caret) => {
+    await page.waitForTimeout(510);
+    assert.equal(await input.inputValue(), value);
+    assert.equal(await mirror.textContent(), value);
+    assert.deepEqual(await input.evaluate(i => [i.selectionStart, i.selectionEnd]), [caret, caret]);
+    assert.equal(new URL(page.url()).searchParams.get('q') ?? '', value.trim());
+  };
+  const query = 'set:KR   (t:"artifact" or c:u) ';
+  await input.fill(query);
+  await check(query, query.length);
+  await input.evaluate(i => i.setSelectionRange(5, 5));
+  await input.press('M');
+  const corrected = query.replace('KR', 'KMR');
+  await check(corrected, 6);
+  assert.equal(await mirror.locator('.filter-value').count(), 3);
+  assert.equal(await mirror.locator('.invalid').count(), 0);
+  await input.evaluate(i => i.setSelectionRange(4, 7));
+  await input.pressSequentially('LAB', { delay: 75 });
+  await check(corrected.replace('KMR', 'LAB'), 7);
+  await input.press('Control+f');
+  await input.pressSequentially('r:nope');
+  await input.press('Enter');
+  await page.waitForURL(url => url.searchParams.get('q')?.endsWith('r:nope'));
+  assert.equal(await mirror.locator('.invalid').textContent(), 'nope');
+  await page.goBack();
+  await page.waitForFunction(() => document.querySelector('input[type=search]')?.value.startsWith('set:LAB') &&
+    !document.querySelector('input[type=search]').value.includes('nope'));
+  const long = 'set:KMR '.repeat(24) + 'is:public';
+  await input.fill(long);
+  await check(long, long.length);
+  const left = await input.evaluate(i => i.scrollLeft);
+  assert.ok(left > 0);
+  assert.ok(Math.abs(left - await mirror.evaluate(i => i.scrollLeft)) <= 2);
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await check('', 0);
+  assert.deepEqual(errors, []);
+  console.log('Search caret, highlights, history, scrolling and public collection passed');
+} finally { await browser.close(); }
