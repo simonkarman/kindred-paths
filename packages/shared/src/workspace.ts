@@ -65,7 +65,7 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
       keepDraft: z.boolean(),
     })
     .strict(),
-  z.object({ type: z.literal('chat.create') }).strict(),
+  z.object({ type: z.literal('chat.create'), cardIds: z.array(CardIdSchema).max(100).optional() }).strict(),
   z.object({ type: z.literal('chat.close'), chatId: id }).strict(),
   z.object({ type: z.literal('chat.reopen'), chatId: id }).strict(),
   z
@@ -176,6 +176,8 @@ export type ChatMessage = {
   error?: string;
 };
 export type WorkspaceChat = {
+  createdAt?: string;
+  namedByUser?: boolean;
   model?: string;
   id: string;
   title: string;

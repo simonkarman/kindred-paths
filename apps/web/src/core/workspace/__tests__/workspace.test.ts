@@ -444,3 +444,23 @@ test('card setup seeds each face without saving and respects layout rules', asyn
     { name: '', preset: 'Creature' }, { name: '', preset: 'Equipment' },
   ] } }), /Invalid type/);
 });
+
+test('chat creation captures selection atomically and names the first exchange only', async () => {
+  const state = await op({ type: 'chat.create', cardIds: [cards[0].cid, cards[1].cid] });
+  const chat = state.chats[0];
+  assert.equal(chat.title, 'New Chat');
+  assert.equal(chat.cardIds.length, 2);
+  const answer = async () => ({ blocks: [{ type: 'text', text: 'OK' }], actions: [] });
+  const first = await sendChatMessage(request(chat.id, 'Compare two sentinels'), answer);
+  assert.equal(first.chats[0].title, 'Compare two sentinels');
+  const second = await sendChatMessage(request(chat.id, 'Follow up'), answer);
+  assert.equal(second.chats[0].title, first.chats[0].title);
+  const other = await createChat();
+  const renamed = await sendChatMessage(request(other), async () => {
+    await op({ type: 'chat.title', chatId: other, title: 'My title' });
+    return answer();
+  });
+  assert.equal(renamed.chats.at(-1)?.title, 'My title');
+  await assert.rejects(() => op({ type: 'chat.create', cardIds: ['missing1'] }), /not found/);
+  assert.equal((await getWorkspace()).chats.length, 2);
+});

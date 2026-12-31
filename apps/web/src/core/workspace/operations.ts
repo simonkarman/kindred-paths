@@ -64,6 +64,16 @@ export async function ensureDraft(state: Workspace, cid: string): Promise<DraftS
   }
   return state.drafts[cid];
 }
+async function selectedCards(state: Workspace, cardIds: string[]) {
+  const ids = [...new Set(cardIds)];
+  for (const cid of ids)
+    if (
+      (await ensureDraft(state, cid)).card.tags?.deleted ||
+      (await readVersionedCard(cid))?.card.tags?.deleted
+    )
+      throw new OperationError('Restore deleted cards before attaching them');
+  return ids;
+}
 function dropUnpersisted(state: Workspace, cid: string): void {
   delete state.drafts[cid];
   delete state.origins[cid];
@@ -261,8 +271,9 @@ export async function applyWorkspaceCommand(raw: WorkspaceCommand): Promise<Work
       case 'chat.create': {
         const chat: WorkspaceChat = {
           id: randomUUID(),
-          title: `Chat ${state.chats.length + 1}`,
-          cardIds: [],
+          title: 'New Chat',
+          createdAt: new Date().toISOString(),
+          cardIds: await selectedCards(state, command.cardIds ?? []),
           scopeRevision: 0,
           prompt: '',
           messages: [],
@@ -308,19 +319,14 @@ export async function applyWorkspaceCommand(raw: WorkspaceCommand): Promise<Work
         chatById(state, command.chatId).prompt = command.prompt;
         break;
       case 'chat.title':
+        chatById(state, command.chatId).namedByUser = true;
         chatById(state, command.chatId).title = command.title;
         break;
       case 'chat.scope': {
         const chat = chatById(state, command.chatId);
         if (chat.scopeRevision !== command.expectedScopeRevision)
           throw new OperationError('This chat selection changed. Reload it before replacing it.', 409);
-        const ids = [...new Set(command.cardIds)];
-        for (const cid of ids)
-          if (
-            (await ensureDraft(state, cid)).card.tags?.deleted ||
-            (await readVersionedCard(cid))?.card.tags?.deleted
-          )
-            throw new OperationError('Restore deleted cards before attaching them');
+        const ids = await selectedCards(state, command.cardIds);
         if (canonical(chat.cardIds) !== canonical(ids) && chat.messages.length)
           contextEvent(
             chat,

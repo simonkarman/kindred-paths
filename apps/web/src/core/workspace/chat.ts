@@ -1,3 +1,4 @@
+import { chatTitle } from '../ai/chat-title';
 import { randomUUID } from 'node:crypto';
 import {
   type ScryfallLookup,
@@ -66,6 +67,7 @@ export async function sendChatMessage(
       query: input.query,
       useDrafts: input.useDrafts,
     };
+    const first = !chat.namedByUser && !chat.messages.some(m => m.role === 'user');
     chat.messages.push({
       id: input.requestId,
       role: 'user',
@@ -78,7 +80,7 @@ export async function sendChatMessage(
     if (chat.prompt.trim() === input.prompt || chat.prompt === input.previousPrompt) chat.prompt = '';
     chat.busy = { requestId: input.requestId, started: Date.now(), pid: process.pid };
     return {
-      duplicate: false as const,
+      duplicate: false as const, first,
       state,
       cards,
       context,
@@ -89,6 +91,7 @@ export async function sendChatMessage(
     };
   });
   if (prepared.duplicate) return prepared.state;
+  const naming = prepared.first ? chatTitle(input.prompt, provider === anthropicProvider, requestSignal) : undefined;
   const documents: string[] = [];
   const sources: ScryfallLookup[] = [];
   try {
@@ -199,6 +202,7 @@ patches. If alternatives are requested, describe them and propose only the user'
     }
     if (!result) throw new OperationError('AI proposals did not pass validation. No draft changed.', 422);
     if (requestSignal.aborted) throw new OperationError('Request cancelled', 499);
+    const title = await naming;
     return workspaceTransaction(async (state) => {
       const chat = chatById(state, input.chatId);
       if (chat.busy?.requestId !== input.requestId) throw new OperationError('Request was superseded', 409);
@@ -219,6 +223,7 @@ patches. If alternatives are requested, describe them and propose only the user'
               'The selection, draft or saved card changed during this request. Ask again with current context.';
           }
         }
+      if (title && !chat.namedByUser) chat.title = title;
       chat.actions.push(...actions);
       chat.messages.push({
         id: randomUUID(),
@@ -234,9 +239,11 @@ patches. If alternatives are requested, describe them and propose only the user'
       return state;
     });
   } catch (error) {
+    const title = await naming;
     return workspaceTransaction((state) => {
       const chat = chatById(state, input.chatId),
         message = chat.messages.find((m) => m.id === input.requestId);
+      if (title && !chat.namedByUser) chat.title = title;
       if (message) {
         message.status = 'failed';
         message.error = (error as Error).message;
