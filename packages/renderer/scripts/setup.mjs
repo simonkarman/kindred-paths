@@ -10,21 +10,11 @@
 //
 // Idempotent: no-op on cache hit (same SHA already checked out).
 //
-// Requires the renderer package to be built first (`pnpm --filter @kindred-paths/renderer
-// build`, or `pnpm build:packages`), since it reads the pin from the compiled dist/ output.
-//
-// Usage:
-//   pnpm build:packages && pnpm setup:cardconjurer   # from repo root
-//   node packages/renderer/scripts/setup.mjs
-//
-// Path rewriting note: the Node bridge (../src/cardconjurer/hosts/node-handle.ts)
-// intercepts CC's requests for `/local_art/*` and `/img/setSymbols/official/custom/*`
-// and reads directly from `KP_COLLECTION_PATH/{art,symbols}` — so we do NOT need to
-// create symlinks or copy art/symbols into the CC clone. That's a Docker-container
-// concern for the interactive CC UI, which we don't run in the Node bridge.
+// Run npm run build:packages && npm run setup:cardconjurer from the root.
+// The browser and server share the asset loader in cardconjurer/assets.ts.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,6 +42,8 @@ function tryRunCapture(cmd, args, opts = {}) {
 }
 
 function currentHeadSha(dir) {
+  // git -C walks up to the application repository for an ordinary subdirectory.
+  if (!existsSync(join(dir, '.git'))) return null;
   const r = tryRunCapture('git', ['-C', dir, 'rev-parse', 'HEAD']);
   return r.ok ? r.out.trim() : null;
 }
@@ -74,9 +66,9 @@ function initialClone(dir, repoUrl, sha) {
   run('git', ['-C', dir, 'checkout', '--quiet', '--detach', sha]);
 }
 
-function updateExistingToSha(dir, sha) {
-  run('git', ['-C', dir, 'fetch', '--depth', '1', '--filter=blob:none', 'origin', sha]);
-  run('git', ['-C', dir, 'checkout', '--quiet', 'FETCH_HEAD']);
+function updateExistingToSha(dir, sha, repo) {
+  run('git', ['-C', dir, 'fetch', '--depth', '1', '--filter=blob:none', repo, sha]);
+  run('git', ['-C', dir, 'checkout', '--quiet', '--detach', sha]);
 }
 
 function main() {
@@ -92,7 +84,6 @@ function main() {
 
   if (isNonEmptyDir(TARGET)) {
     const head = currentHeadSha(TARGET);
-    if (head) run('git', ['-C', TARGET, 'remote', 'set-url', 'origin', repo]);
     if (head === sha) {
       console.log('setup:cardconjurer: already at pinned SHA. No-op.');
       return;
@@ -100,15 +91,14 @@ function main() {
     if (head) {
       console.log(`setup:cardconjurer: existing clone at ${head.slice(0, 8)}, updating to pin.`);
       try {
-        updateExistingToSha(TARGET, sha);
+        updateExistingToSha(TARGET, sha, repo);
         console.log('setup:cardconjurer: updated to pinned SHA.');
         return;
       } catch (err) {
         throw new Error(`Existing Card Conjurer checkout could not be updated; left it intact: ${err.message}`);
       }
     } else {
-      console.log('setup:cardconjurer: existing directory has no git metadata; wiping and re-cloning.');
-      rmSync(TARGET, { recursive: true, force: true });
+      throw new Error('Expected a Card Conjurer checkout. Left the existing directory untouched: ' + TARGET);
     }
   }
 
