@@ -128,6 +128,14 @@ try {
   await page.screenshot({ path: output + '/dirty-draft-conflict.png', fullPage: true });
   await page.getByRole('button', { name: 'Use current drafts', exact: true }).click();
   await page.getByRole('button', { name: 'Send message' }).click();
+  await page.getByRole('button', { name: 'Full screen chat', exact: true }).click();
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Review proposed change' });
+  await review.waitFor();
+  await page.keyboard.press('Escape');
+  await review.waitFor({ state: 'hidden' });
+  // Escape in a nested review must leave the conversation open.
+  await page.getByRole('button', { name: 'Exit full screen' }).click();
   await page.getByRole('button', { name: 'Apply to draft', exact: true }).click();
   await page.getByText('Applied · unsaved', { exact: true }).waitFor();
   const after = await state();
