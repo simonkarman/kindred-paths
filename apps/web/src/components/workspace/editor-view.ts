@@ -29,7 +29,7 @@ export function useEditorView(state?: Workspace) {
   return {
     active, ids, hidden, drafts, open, close,
     hide: () => setView({ ids, active, hidden: true }),
-    show: () => setView({ ids, active, hidden: false }),
+    show: (cid: string) => setView({ ids, active: cid, hidden: false }),
     clear: () => setView(blank),
   };
 }

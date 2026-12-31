@@ -1,11 +1,12 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { CollapseEditors, EditorDrawer, EditorRail } from './editor-drawer';
 import { CardDiffDialog } from './card-diff-dialog';
 import { PublishPanel, useCollectionGit } from './collection-git';
 import { useEditorView } from './editor-view';
 import { SiteHeader } from '../site-header';
-import { MessagesSquare, Plus, History, LayoutGrid, PanelRightOpen, ListX } from 'lucide-react';
+import { MessagesSquare, MessageSquarePlus, Plus, History, ListX } from 'lucide-react';
 import {
   isDraftDirty,
   type DraftSession,
@@ -201,7 +202,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
             <Plus size={16} /> <span>Create</span>
           </button>
           {browsing && !selection && !hasEditor && <button title="New Chat" aria-label="New Chat" disabled={selecting}
-            onClick={() => void startChat([])}><Plus size={14} /><span>New Chat</span></button>}
+            onClick={() => void startChat([])}><MessageSquarePlus size={15} /><span>New Chat</span></button>}
           <button aria-label="Recent changes" title={git.label} className={git.label === 'No changes' ? 'git-clean' : undefined}
             onClick={() => {
               setRecentOpen(true);
@@ -212,20 +213,6 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           <button aria-label="Chats" title="Chat history" onClick={() => router.push('/chats')}><MessagesSquare size={16} /><span>Chats</span></button>
           {!!view.drafts.length && <button aria-label="Other drafts" title="Other drafts" onClick={() => setDraftsOpen(true)}>
             Drafts {view.drafts.length}
-          </button>}
-          {!!view.ids.length && <button
-            onClick={() => {
-              if (hasEditor) view.hide();
-              else { view.show(); showEditor(); }
-            }}
-            title={hasEditor ? 'Full gallery · keep editors open' : 'Show editors'}
-            aria-label={hasEditor ? 'Hide editors' : 'Show editors'}>
-            {hasEditor ? <LayoutGrid size={15} /> : <PanelRightOpen size={15} />}
-            <span>{hasEditor ? 'Gallery' : 'Editors ' + view.ids.length}</span>
-          </button>}
-          {hasEditor && <button aria-label="Close all editors" title="Close all editors · keep drafts"
-            onClick={() => void run({ type: 'editors.dismiss', ids: view.ids }).then(view.clear).catch(() => {})}>
-            <ListX size={17} />
           </button>}
         </div>
       </>)} />
@@ -302,20 +289,32 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
                 {children}
               </ChatDirectoryContext.Provider>
             </div>
-            {hasEditor && active && state && (
-              <aside className="workspace-editor" aria-label="Card editors">
-                <PanelTabs
-                  label="Open editors"
-                  tabs={view.ids.map((cid) => ({
-                    id: cid,
-                    title: state.drafts[cid].card.faces[0].name || 'Untitled',
-                    dirty: isDraftDirty(state.drafts[cid]),
-                  }))}
-                  active={active.card.cid}
-                  onSelect={view.open}
-                  onClose={close}
-                />
+            {!hasEditor && !selection && !chat && active && state && (
+              <EditorRail drafts={view.ids.map(id => state.drafts[id])} active={active.card.cid}
+                show={cid => { view.show(cid); showEditor(); }} />
+            )}
+            {browsing && active && state && (
+              <EditorDrawer open={hasEditor}>
+                {view.ids.length > 1 && <div className="editor-strip">
+                  <CollapseEditors hide={view.hide} />
+                  <PanelTabs
+                    label="Open editors"
+                    tabs={view.ids.map((cid) => ({
+                      id: cid,
+                      title: state.drafts[cid].card.faces[0].name || 'Untitled',
+                      dirty: isDraftDirty(state.drafts[cid]),
+                    }))}
+                    active={active.card.cid}
+                    onSelect={view.open}
+                    onClose={close}
+                  />
+                  <button className="close-editors" aria-label="Close all editors" title="Close all editors · keep drafts"
+                    onClick={() => void run({ type: 'editors.dismiss', ids: view.ids }).then(view.clear).catch(() => {})}>
+                    <ListX size={16} /><span>Close all</span>
+                  </button>
+                </div>}
                 <CardEditor threads={threads}
+                  leadingAction={view.ids.length === 1 && <CollapseEditors hide={view.hide} />}
                   key={active.card.cid}
                   faceRequest={faceRequest?.cid === active.card.cid ? faceRequest : undefined}
                   state={active}
@@ -328,7 +327,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
                   saving={saving}
                   saveError={model.error}
                 />
-              </aside>
+              </EditorDrawer>
             )}
           </div>
           {chat && state && (

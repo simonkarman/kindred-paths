@@ -1204,7 +1204,9 @@
   border: 1px solid var(--color-line);
 }
 @container card-editor (max-width: 480px) {
-  .editor-heading { flex-wrap: wrap; }
-  .editor-heading-actions { margin-left: auto; }
-  .editor-heading-actions .save-button { padding-inline: 12px; }
+  .card-editor .editor-heading { flex-wrap: wrap; padding: 8px; gap: 4px; }
+  .editor-identity { font-size: 11px; gap: 6px; }
+  .editor-heading-actions { margin-left: auto; gap: 2px; }
+  .editor-heading-actions .command-trigger { padding-inline: 3px; }
+  .editor-heading-actions .save-button { padding-inline: 9px; }
 }

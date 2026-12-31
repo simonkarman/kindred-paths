@@ -22,7 +22,7 @@ const steps: Step[] = [
   {
     title: 'Edit both faces',
     text: 'Open Tide Reader from the gallery or index. Press ⌘I to switch sides. Edit the back and watch the live preview. Press ⌘K and type “enlarge” for a closer look.',
-    tip: 'Copy the ID or card link beside the save status. Gallery hides your tabs. Editors brings them back. Close all keeps unsaved work in Drafts.',
+    tip: 'Copy the ID or card link beside the save status. Slide the editor away with the panel icon. Choose a thumbnail on the right to return. Close all beside the tabs keeps unsaved work in Drafts.',
     links: [search, ['Transform', '/search?q=layout%3Atransform'], ['Modal', '/search?q=layout%3Amodal'], ['Adventure', '/search?q=layout%3Aadventure']],
   },
   {

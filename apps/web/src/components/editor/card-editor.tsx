@@ -48,6 +48,7 @@ const labels: Record<EditorProperty, string> = {
 export type CardEditorProps = {
   state: DraftSession;
   threads: CardThreads;
+  leadingAction?: React.ReactNode;
   onChange: (command: DraftCommand) => void;
   onSave: () => Promise<void>;
   onNew: () => void;
@@ -63,6 +64,7 @@ export type CardEditorProps = {
 export function CardEditor({
   state,
   threads,
+  leadingAction,
   onChange,
   onSave,
   onNew,
@@ -293,7 +295,7 @@ export function CardEditor({
   };
   useEffect(() => {
     const handleCommand = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (event.defaultPrevented || root.current?.closest('[inert]') || document.querySelector('dialog[open]')) return;
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.isComposing) return;
       const key = event.key.toLowerCase();
       if (key === 'i' && layout.isDualFaceLayout()) {
@@ -355,6 +357,7 @@ export function CardEditor({
     >
       <header className="editor-heading">
         <div className="editor-identity">
+          {leadingAction}
           <span className={`dirty-dot ${dirty ? '' : 'saved'}`} />
           <span role="status">{saving ? 'Saving…' : state.isNew ? 'New card · Unsaved' : dirty ? 'Unsaved draft' : 'Saved'}</span>
           <button className="copy-card" aria-label="Copy card ID" title={'Copy card ID · ' + state.card.cid} onClick={() => void copy('id')}>

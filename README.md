@@ -88,9 +88,11 @@ starts as Artifact — Equipment. Create draft opens the editor. Save writes the
 The home page shows your cards. Use Sets to narrow the results or search directly.
 Click an image to open its editor with the index, live preview and fields. While
 choosing cards for chat, a click toggles membership instead. Click the logo to return
-to the gallery. **Gallery** hides your editor tabs. **Editors** brings them back.
-Middle-click closes a single tab and asks before discarding changes. **Close all
-editors** keeps unsaved cards available under **Drafts**.
+to the gallery. Use the panel icon at the left of the editor to slide it away.
+The right rail reopens the editor or jumps to a specific card. Its thumbnails
+show saved images, with dots marking unsaved work. New cards use a draft icon.
+Middle-click closes a single tab and asks before discarding changes. With multiple
+tabs, **Close all** on the tab strip keeps unsaved cards available under **Drafts**.
 
 - Use Cmd/Ctrl+K to search commands such as Clone, Refresh preview or Enlarge preview.
   Cmd/Ctrl+I switches faces. Cmd/Ctrl+J focuses the card chat. The **?** button beside Commands lists shortcuts. Drag a rule by its grip or focus it and press ↑ or ↓.
