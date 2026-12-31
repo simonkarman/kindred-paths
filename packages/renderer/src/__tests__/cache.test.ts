@@ -1,6 +1,6 @@
 // Unit tests for the withCache decorator (../cache.ts). Uses a mock inner Renderer (no
-// real CC boot) and a tmp dir per test file run. Run via `pnpm -F @kindred-paths/renderer
-// test` (which builds first, then runs node's built-in test runner against dist/).
+// real CC boot) and a tmp dir per test file run. Run via `npm test -w @kindred-paths/renderer`
+// (which builds first, then runs node's built-in test runner against dist/).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

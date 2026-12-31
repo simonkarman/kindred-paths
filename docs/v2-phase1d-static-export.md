@@ -112,7 +112,7 @@ Transient staging directories also `.gitignore`d: `apps/web/out/`,
 ### 5.4 Export command
 
 ```
-pnpm --filter web export:static -- \
+npm run export:static -w @kindred-paths/web -- \
   [--query "<search DSL>"] \
   [--base-path /<subpath>] \
   [--out apps/web/generated/site]
@@ -164,10 +164,10 @@ cross-platform, idempotent. Behavior:
 - If dir exists and HEAD SHA == pinned SHA → no-op.
 - If dir exists but different SHA → fetch pinned SHA shallowly (`git fetch --depth 1 origin <sha>`), `git checkout FETCH_HEAD`.
 - If dir does not exist → `git init` + `git remote add origin https://github.com/joshbirnholz/cardconjurer.git` + `git fetch --depth 1 origin <sha>` + `git checkout FETCH_HEAD`. This is the shallow-clone-of-a-specific-commit dance that avoids downloading the entire multi-GB CC history.
-- After checkout: ensure `local_art` symlink → `../../../../collection/art` and `img/setSymbols/official/custom` symlink → `../../../../../../collection/symbols` (mirroring v1's two Docker `-v` mounts). Skip if already present.
+- The shared asset loader reads collection art and symbols directly.
 - Print pinned SHA + display string on completion.
 
-Wired to root `package.json` as `pnpm setup:cardconjurer`.
+Wired to root `package.json` as `npm run setup:cardconjurer`.
 
 ### 6.3 Config update
 
@@ -175,7 +175,7 @@ Wired to root `package.json` as `pnpm setup:cardconjurer`.
 `packages/renderer/external/cardconjurer`. The old v1 `server/.cardconjurer/` path
 is no longer referenced anywhere in v2 code — this keeps v2 code free of v1
 paths. On a machine that only has the v1 clone, running
-`pnpm setup:cardconjurer` once produces the v2 clone (or the user can set
+`npm run setup:cardconjurer` once produces the v2 clone (or the user can set
 `KP_CARDCONJURER_PATH` explicitly to reuse an existing clone).
 
 ### 6.4 Root .gitignore
@@ -229,15 +229,15 @@ Committed into the collection repo working copy at `collection/.github/workflows
 - Steps:
   1. Checkout collection → `./collection`.
   2. Checkout `simonkarman/kindred-paths` at ref `v2` → `./kindred-paths`.
-  3. Setup pnpm + Node 20 with lockfile cache.
+  3. Setup npm + Node 22 with lockfile cache.
   4. Restore GitHub Actions cache for CardConjurer clone, keyed on pinned SHA
      (extracted from `pin.ts` in a small script step).
   5. Restore GitHub Actions cache for render cache (`.cache/renders`), keyed on
      card JSON hash + art hash + kindred-paths git SHA; restore-keys for partial
      hits so an incremental change re-renders only affected cards.
-  6. `pnpm install --frozen-lockfile` in kindred-paths.
-  7. `pnpm setup:cardconjurer` (no-op on cache hit).
-  8. `pnpm --filter web export:static -- --query "${{ inputs.query }}" --base-path "${{ inputs.base_path }}"`.
+  6. `npm ci` in kindred-paths.
+  7. `npm run build:packages && npm run setup:cardconjurer && npm run setup:chromium`.
+  8. `npm run export:static -w @kindred-paths/web -- --query "${{ inputs.query }}" --base-path "${{ inputs.base_path }}"`.
   9. Save caches, upload `kindred-paths/apps/web/generated/site` as Pages
      artifact, deploy.
 
@@ -252,16 +252,16 @@ touching only a few cards are 1–5 minutes.
 
 ## 9. Acceptance criteria
 
-1. `pnpm --filter web dev` behaves identically to today from the user's
+1. `npm run dev` behaves identically to today from the user's
    perspective (dynamic mode unchanged).
-2. `pnpm setup:cardconjurer` on a clean machine (no Docker, no v1 server ever
+2. `npm run setup:cardconjurer` on a clean machine (no Docker, no v1 server ever
    booted) produces a working CC clone at the pinned SHA.
-3. The Node renderer produces byte-identical output to the golden set from that
-   clean-machine clone (validated via existing `pnpm test:golden`).
-4. `pnpm --filter web export:static` (no args) → fully working static site of
+3. The Chromium renderer produces byte-identical output to the golden set from that
+   clean-machine clone (validated via existing `npm run test:golden`).
+4. `npm run export:static -w @kindred-paths/web` (no args) → fully working static site of
    the entire visible collection at `apps/web/generated/site/`.
-5. `pnpm --filter web export:static -- --query "set:shx"` → filtered subset only.
-6. `pnpm --filter web export:static -- --base-path /foo` → site correctly
+5. `npm run export:static -w @kindred-paths/web -- --query "set:shx"` → filtered subset only.
+6. `npm run export:static -w @kindred-paths/web -- --base-path /foo` → site correctly
    serves from `/foo/` sub-path.
 7. `apps/web/generated/` wiped fresh at start of every run — no leftovers.
 8. `npx serve apps/web/generated/site` serves a fully functional read-only site.

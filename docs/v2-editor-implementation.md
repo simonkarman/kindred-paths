@@ -1,10 +1,21 @@
 # V2 editor implementation record
 
-Branch: `v2-editor`. Delivery order: browser renderer, standalone editor, workspace.
-Each stage is reviewed independently and must score at least 8.5/10 before its commit
-and the start of the next stage. All three stages are complete and accepted.
-Browser renderer: `bee94fe` (8.7/10). Standalone editor: `d384033` (8.7/10).
-Workspace: the final stage commit on this branch (8.6/10). This record tracks verification evidence.
+## Current editor
+
+On `v2-editor`, selecting a card opens a thumbnail index beside the active face
+and its fields. Searching for the back name selects the back face. A display-sized
+canvas smooths small text while the renderer lab exposes the original pixels.
+Saved PNGs and static exports use the shared browser driver in pinned Chromium.
+
+The earlier Node baseline has been superseded. On macOS, the new renderer matched
+V1 in 12 sampled text regions. Golden Angel retains the translucent V2 frame,
+Golden Plains has slightly different label positions, and V2 keeps square PNG corners.
+The whole-image regression and independent V1 text checks run in `npm run test:golden`.
+
+## Earlier implementation notes
+
+The following measurements and review scores describe the original three stages
+(`bee94fe`, `d384033`, `0878680`) before the index and Chromium changes.
 
 The collection is protected throughout this work. Browser/dev sessions and mutation tests
 use `/private/tmp/kindred-v2-editor-fixture`; a SHA-256 baseline covers all original card,
@@ -62,16 +73,16 @@ Verification:
 Reproducible commands (start the web server against a copied fixture first):
 
 ```sh
-pnpm build:packages
-KP_COLLECTION_PATH=/private/tmp/kindred-v2-editor-fixture KP_CACHE_DIR=/private/tmp/kp-v2-editor-cache pnpm dev:web --hostname 127.0.0.1 --port 4205
-pnpm --filter @kindred-paths/renderer test
-pnpm test:core
-KP_TEST_URL=http://127.0.0.1:4205 pnpm test:browser-renderer
+npm run build:packages
+KP_COLLECTION_PATH=/private/tmp/kindred-v2-editor-fixture KP_CACHE_DIR=/private/tmp/kp-v2-editor-cache npm run dev:web -- --hostname 127.0.0.1 --port 4205
+npm test -w @kindred-paths/renderer
+npm run test:core
+KP_TEST_URL=http://127.0.0.1:4205 npm run test:browser-renderer
 KP_TEST_URL=http://127.0.0.1:4205 node scripts/test-preview-recovery.mjs
-KP_COLLECTION_PATH=/private/tmp/kindred-v2-editor-fixture KP_NODE_BASELINE=/private/tmp/kp-node-before node scripts/test-node-renderer-regression.mjs
+npm run test:golden
 ```
 
-Canonical regression requires the pre-change PNG baseline and the matching `KP_RENDER_DATE`.
+The current canonical regression runs pinned Chromium with the stored collection PNGs and a fixed render date.
 Browser integration writes screenshots/results to `/private/tmp/kp-browser-renderer` by default.
 Cold startup/layout rebuilds are outside the sub-100ms warm-edit target. Measurements describe
 this machine and browser; they are not a guarantee for every device.
@@ -126,7 +137,7 @@ modal **42.8 ms**, transform **41.7 ms**. This includes form state updates and t
 frames after publication. Dense normal text initially exceeded the target: memoizing projection
 removed duplicate renders of the previous draft, memoizing card-picker options removed repeated
 React work, and settled warm updates now draw once with a bounded private text-metric cache.
-Newly loaded images/fonts still trigger a second draw. Canonical Node rendering is unchanged.
+Newly loaded images/fonts still trigger a second draw. This measurement predates the move to canonical Chromium rendering.
 
 Critic: **8.7/10**; UI 8.7, API 8.8, AI 8.5, simplicity 8.6, compactness 8.7.
 Final checks:

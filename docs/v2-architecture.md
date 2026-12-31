@@ -11,12 +11,10 @@
 > workspace are implemented on `v2-editor`. See [implementation and review findings](v2-editor-implementation.md)
 > for shipped scope, validation, critic scores, and the remaining set/art integration boundaries.
 
-Status: **settled; spiking on the `v2` branch.** This document is the source of truth for the
-v2 refactor — decisions, target architecture, and phased roadmap. Phase 0 (mechanism) and
-Phase 0.5 (performance) are done and passed (see `spike/renderer/`). The renderer architecture
-is settled (pluggable; canonical server-side render + on-disk cache; interactive browser mode
-as an editing accelerator). Next spikes: 0.8 (CardConjurer-in-Node), 0.6 (interactive patch),
-0.7 (hidden/scaling/cross-talk).
+**Current implementation on v2-editor.** Use npm workspaces and the
+[setup commands](../README.md#v2-editor). The collection index and active-face editor
+share a persistent workspace. Pinned Chromium produces the canonical PNGs. The early
+experiments below document how the renderer evolved.
 
 ---
 
@@ -103,7 +101,7 @@ entirely in the **presentation and rendering layers**, plus features that are no
 
 | Keep (evolve) | Replace | Trim entirely |
 |---|---|---|
-| `shared` domain model (Card/CardFace/Layout) | Render *pipeline*: Docker+Playwright driving → pluggable server renderer (CC-in-Node or headless) + interactive browser accelerator | Table tab, Text tab, Statistics tab |
+| `shared` domain model (Card/CardFace/Layout) | Render *pipeline*: Docker+Playwright driving → pluggable server renderer (pinned Chromium) + interactive browser accelerator | Table tab, Text tab, Statistics tab |
 | Search DSL (`filter-definitions`, `filter-query-handler`, `card-filterer`) | Card editor → compact, live, multi-instance, snapshot undo/redo, dockable AI panel | Strategy (client + server + MCP + shared aggregator/bucket/color-weights) |
 | `collection/` JSON format | Set page blueprint DSL → search-query cells | Inspire-me page (→ in-app assistant / harness) |
 | On-disk PNG cache (`.cache`, content-hash + thumbnails) | Render orchestration/cache → renderer-agnostic render API | Collection git sync UI (→ git CLI / harness); card-level Recent changes remains useful (§7) |
@@ -162,7 +160,7 @@ harness changes are needed.
 
 Goldens are stored per-renderer under `collection/goldens/<renderer-name>/<cid>.png` (see §10),
 so a second registered renderer automatically gets its own goldens subtree the first time
-`pnpm generate-goldens` runs.
+`npm run generate-goldens` runs.
 
 ### The CardConjurer driving mechanism
 CardConjurer is just JavaScript drawing to a `<canvas>`. Instead of screenshotting it through a
@@ -330,37 +328,23 @@ cheap patch suffices vs. when a full re-render is needed.
 - **Populated by the server**, not by browser uploads — the interactive layer stays purely an
   editing accelerator.
 
-### CardConjurer server-side execution (Phase 0.8 decides)
-The server `Renderer` runs CardConjurer without a user browser.
+### CardConjurer server-side execution
 
-1. **CC-in-Node — PROVEN, feasible AND fast (Phase 0.8, `spike/renderer/cc-node-*`).**
-   CardConjurer's *draw path is almost entirely DOM-free* (verified: `drawFrames()`/`drawText()`
-   touch no DOM; `drawCard()` reads 2 checkboxes; `writeText()` reads 3 elements — the app's 318
-   `document.` refs live in UI/event code). The spike runs CC's **real** code (`main-1.js` +
-   `autoFrame.js` + `creator-23.js` + the dynamically-loaded frame pack) unmodified in a Node `vm`
-   sandbox via **`@napi-rs/canvas`** (Skia) + a generic DOM shim + registered fonts + filesystem
-   image loading — a **correct card, no browser, no Docker** (155 frame images loaded, 0 failures).
-   Because the shim is generic (not CC-logic), a CC pull's new frames keep working → high reuse of
-   CC's own code.
-   **A real bug was found and fixed here, not just measured:** CardConjurer wires
-   `image.onload = drawFrames` on every frame/mask image and `drawFrames()` calls `drawCard()`,
-   so a naive drive triggers **~26-39 redundant full composites per render** — ~8.4s in Node
-   (~1.8s in a browser, same redundancy, faster canvas) — and, because those composites land
-   *asynchronously*, capturing the canvas via a fixed sleep is a **race**: the frame was **always
-   missing** server-side and **sometimes** missing in the browser. The fix: suppress
-   `drawFrames`/`drawCard` during the build, wait for the **real** completion signal (each image's
-   `decode()` promise in Node; CardConjurer's own `ImageLoadTracker`/`FontLoadTracker` — the same
-   primitive its bulk-export uses — in the browser), then do exactly **one** guaranteed-complete
-   composite. Result: **~1.0s full render in Node** (build+decode ~80ms, composite ~290ms, PNG
-   encode ~650ms), **~0.5-0.9s in the browser**, and the frame is now **always present** (verified
-   across repeated renders in both hosts). This technique — suppress, await real completion, single
-   composite — is required for the Phase 1b render module, not an optimization to defer.
-2. **Warm headless browser (fallback).** Runs the *same* driving code (incl. the fix above) in a
-   warm headless browser (Playwright, no Docker, CC served statically). Comparable speed to
-   CC-in-Node now that the redundant-composite bug is fixed; the speed argument for preferring it
-   over CC-in-Node no longer holds. Phase 1 should still compare fidelity on the golden corpus.
+The registered renderer in `packages/renderer/src/cardconjurer/chromium.ts` launches
+Playwright Chromium on demand. A browser process is reused across renders, with a
+fresh isolated page per face and a 30-second idle timeout. Dynamic renders allow
+three concurrent pages by default. Local request interception supplies the same
+Card Conjurer scripts, fonts, symbols and artwork as the editor.
 
-Either way Docker is gone, and the mechanism sits behind the `Renderer` interface.
+The server loads a browser bundle of the live preview driver. It waits for the
+actual image loads, font families and final draw before encoding the 2010 × 2814
+canvas. Missing tracked fonts fail the render. The editor retains the previous
+preview on failure and offers a retry. The small on-screen canvas is resampled at
+the display's pixel density. The diagnostics page exposes the native canvas.
+
+The earlier Node canvas experiment remains useful for benchmarking. Its lighter
+lettering rules it out as a fallback for saved images. Static exports, golden
+tests and the render API all use the Chromium renderer.
 
 ### Two more bugs found and fixed in the browser accelerator (dashboard/harness)
 Building an interactive dashboard to demo the renderer (`spike/renderer/dashboard.html`,
@@ -394,15 +378,13 @@ CC is **pinned** to a commit in both `server/card-conjurer.sh` and
 change — a CC pin bump, a fix in our CC driver, a font swap — goes through the same
 executable flow:
 
-1. Make the change (update both CC pins, or edit driver code).
-2. `pnpm generate-goldens` — regenerates `collection/goldens/<renderer>/` for every registered
-   renderer (wipes each renderer dir first, then rewrites PNGs for every `tag:golden` card).
-3. `cd collection && git diff -- goldens/` — visually review each pixel change.
-4. If diffs are intended improvements (e.g. new/updated CC frames rendering as expected), commit
-   both the code change and the new PNGs together in a linked PR. If diffs are regressions, fix
-   the code, re-run `generate-goldens`, re-check.
-5. During iteration on a single card, use the surgical flag: `pnpm generate-goldens --card <cid>`
-   overwrites only that one PNG; `pnpm test:golden --card <cid>` diffs only that one card.
+1. Update both pins or edit the driver. After a pin change, build the packages and repeat setup.
+2. Run `npm run test:golden` and inspect the side-by-side results in `collection/goldens/report.html`.
+3. Resolve unexpected differences before replacing PNGs. For intentional changes use
+   `npm run generate-goldens -- --card <cid>` to limit the update to a single card.
+   A full regeneration replaces the renderer's entire baseline directory.
+4. Retest, review the changed paths and keep collection PNGs in a separate commit.
+   The V1 text measurements in `scripts/v1-typography.mjs` stay fixed across image updates.
 
 The golden suite (Phase 1a) is the compatibility gate: it validates v1↔v2 parity *and* CC version
 bumps *and* driver changes. See §11 Phase 1a for the full command semantics.
@@ -411,8 +393,7 @@ bumps *and* driver changes. See §11 Phase 1a for the full command semantics.
 - **Removes:** Docker, the Playwright+Docker *driving* pipeline (`server/src/card-conjurer.ts`
   as-is), the boot-time coupling to a running CC container, `.cache/previews`, and the 3–7s
   per-edit latency.
-- **Keeps (reworked):** a server render path — now pluggable and browser-free (CC-in-Node) or
-  warm-headless — and the on-disk PNG cache `.cache/renders` (content-hash + thumbnails),
+- **Keeps (reworked):** a server render path — now using pinned Chromium — and the on-disk PNG cache `.cache/renders` (content-hash + thumbnails),
   served as static files.
 
 ### Print / PDF
@@ -428,7 +409,7 @@ calling pure node ops under `src/core/` (see §6 and §10):
 
 - **Card CRUD, search, verify** → `src/core/ops/` (see §6), called from route handlers.
 - **Render API** → `GET /api/render/:cid/:face` behind the `@kindred-paths/renderer` interface:
-  content-hash cache lookup → render on miss (CC-in-Node or headless) → persist PNG + thumbnail
+  content-hash cache lookup → render on miss (pinned Chromium) → persist PNG + thumbnail
   to `KP_CACHE_DIR` → serve. Cache dir is also served as static files. (This is v1's `render.ts`
   reworked: renderer-agnostic, no Docker, no boot-time coupling.)
   - The cache itself is **not** inside any specific renderer — it's a decorator,
@@ -486,7 +467,7 @@ browser:                 CardConjurer iframe render + overlay;
 - **`apps/web/src/core/`** is Node-only (filesystem ops over `collection/`, plus AI handlers).
   Consumed **only** by `apps/web`'s route handlers — never imported by CLI or MCP directly.
 - **`sdk`** is the only way anything outside `apps/web` reaches core ops. CLI and MCP are HTTP
-  clients; local dev requires `pnpm dev` (or a remote `KP_SERVER_URL`).
+  clients; local dev requires `npm run dev` (or a remote `KP_SERVER_URL`).
 - **In-app editing** operates on **in-memory card state**; persistence goes through
   `POST /api/cards/:cid` (which calls into `src/core/ops/`).
 
@@ -590,12 +571,12 @@ Anchor on the preserved core rather than two parallel worlds.
 
 ### Target layout (locked)
 
-pnpm workspaces, `packages/` for libraries, `apps/` for deployables, all packages scoped
+npm workspaces, `packages/` for libraries, `apps/` for deployables, all packages scoped
 `@kindred-paths/*`.
 
 ```
 kindred-paths/
-├── pnpm-workspace.yaml
+├── package-lock.json
 ├── package.json                        workspace scripts (dev, build, test, lint)
 ├── .opencode/skills/kp.md              OpenCode skill (replaces MCP as OC's front door)
 ├── docs/
@@ -643,20 +624,20 @@ collection/goldens/<renderer-name>/<cid>.png   golden PNGs, one per card per reg
 
 | Decision | Choice |
 |---|---|
-| Package manager | pnpm workspaces (no Turborepo yet — add later if CI slow) |
+| Package manager | npm workspaces (no Turborepo yet — add later if CI slow) |
 | Package granularity | 5 packages + 1 app |
 | Renderer | Interface + one impl (CardConjurer); pluggable for future impls |
 | CardConjurer location | `packages/renderer/external/cardconjurer/`, pinned SHA, gitignored |
 | Core code home | `apps/web/src/core/` — folded into web (one consumer today) |
-| CLI → server | HTTP-only via SDK. Requires running server (local `pnpm dev` or remote `KP_SERVER_URL`) |
+| CLI → server | HTTP-only via SDK. Requires running server (local `npm run dev` or remote `KP_SERVER_URL`) |
 | MCP fate | Kept as thin wrapper — `packages/mcp/` uses the same SDK as CLI |
 | SDK style | Hand-written, ~10 typed functions, imports `shared` for types |
 | Package naming | `@kindred-paths/*` scope; CLI bin = `kp` |
 | Convention | `packages/` for libraries, `apps/` for deployables |
 | Collection dir | External, addressed by `KP_COLLECTION_PATH`; works with git repo OR plain dir OR empty/nonexistent; first-run wizard offers clone-existing / start-fresh / point-elsewhere |
 | Goldens location | `collection/goldens/<renderer-name>/<cid>.png` — inside the existing collection repo. No separate goldens repo, no new env var. Cards are marked `tags: { golden: true }`. Git handles diff/history/audit. See §11 Phase 1a for command semantics |
-| Dev orchestration | `pnpm dev` starts `apps/web`; CLI + MCP hit `http://localhost:3000` |
-| Hosting | Static export supported for read-only publishing (Phase 1d) via `pnpm --filter web export:static` + GitHub Pages. Dynamic hosting still deferred — no `CollectionSource`/`RenderCache` interfaces upfront, no auth scaffolding. Add when actually hosting dynamically |
+| Dev orchestration | `npm run dev` starts `apps/web`; CLI + MCP hit `http://localhost:3000` |
+| Hosting | Static export supported for read-only publishing (Phase 1d) via `npm run export:static -w @kindred-paths/web` + GitHub Pages. Dynamic hosting still deferred — no `CollectionSource`/`RenderCache` interfaces upfront, no auth scaffolding. Add when actually hosting dynamically |
 | Spike code | Keep under `spike/` until Phase 1c completes, then delete |
 
 ### Critical convention
@@ -724,8 +705,8 @@ becomes untestable without Next — enforce by lint rule or code review.
   populated `collection/goldens/cardconjurer/` committed to the collection repo. Prerequisite:
   v1 is functional (it is today). This is the only phase that needs v1 alive; all subsequent
   golden regeneration runs use v2's renderer.
-- **Phase 1a — Golden diff harness (test-first).** Ship `pnpm generate-goldens` and
-  `pnpm test:golden` in the v2 workspace. Both **discover renderers from the
+- **Phase 1a — Golden diff harness (test-first).** Ship `npm run generate-goldens` and
+  `npm run test:golden` in the v2 workspace. Both **discover renderers from the
   `packages/renderer/src/index.ts` registry** and iterate over all of them (today just
   `cardconjurer`; future renderers auto-included). Both accept `--renderer <name>` and
   `--card <cid>` (repeatable or comma-separated) scope flags:
@@ -744,12 +725,12 @@ becomes untestable without Next — enforce by lint rule or code review.
       overview filtered to golden cards. The v2 overview page (Phase 1c) must accept the same
       URL query so this bookmark keeps working.
   Emits an HTML report grouped by renderer. Zero v1 dependency at runtime. Also scaffolds the
-  minimal v2 workspace (`pnpm-workspace.yaml`, `packages/shared/` port, `packages/renderer/`
+  minimal v2 workspace (`package-lock.json`, `packages/shared/` port, `packages/renderer/`
   with interface + registry + cardconjurer node bridge, empty `apps/web/` skeleton). Gates
   both the server renderer and the interactive accelerator, and every CC version bump. See §4
   CardConjurer update workflow for the executable regen/diff/PR flow.
 - **Phase 1b — Renderer(s) to parity.** Behind the `Renderer` interface: the **server renderer**
-  (CC-in-Node or headless, per 0.8) with the **content-hash cache + thumbnails** (landed early,
+  (pinned Chromium) with the **content-hash cache + thumbnails** (landed early,
   as `withCache` in `packages/renderer/src/cache.js` — see §5 for the design), and the
   **interactive browser accelerator**. Port v1's `card-conjurer.ts` sequence faithfully (fonts
   wait + forced redraw, last-character commit, Edit Bounds, planeswalker geometry, all layouts),
@@ -760,11 +741,11 @@ becomes untestable without Next — enforce by lint rule or code review.
   preview vs PNG encode — only where the golden diff stays green. Plus the wide card overview
   (search box, instant renders from the cache, sort).
 - **Phase 1d — Static read-only export (published to GitHub Pages).** Ship
-  `pnpm --filter web export:static -- [--query <search-DSL>] [--base-path /<subpath>]`
+  `npm run export:static -w @kindred-paths/web -- [--query <search-DSL>] [--base-path /<subpath>]`
   that produces a fully static, deployable snapshot of the read-only app at
   `apps/web/generated/site/`. Also relocate the CardConjurer clone from v1's
   `server/.cardconjurer/` to the pinned `packages/renderer/external/cardconjurer/`
-  (created by `pnpm setup:cardconjurer` — shallow blobless clone of the pinned SHA,
+  (created by `npm run setup:cardconjurer` — shallow blobless clone of the pinned SHA,
   Docker-free) and validate byte-identical goldens against it. Establish the design
   contract every subsequent phase must follow: `NEXT_PUBLIC_KP_STATIC` flag,
   `<DynamicOnly>` gate for interactive UI, server-component-baked data (no client
@@ -803,7 +784,7 @@ becomes untestable without Next — enforce by lint rule or code review.
   a frame-less canvas. The robust signal is CardConjurer's **own** completion primitive
   (`ImageLoadTracker`/`FontLoadTracker` in the browser; each image's `decode()` promise in Node),
   combined with suppressing intermediate composites and doing one guaranteed-complete pass. See
-  §4 and `spike/renderer/cc-node-results.md`. Fallback (warm Playwright page) not needed.
+  §4 and `spike/renderer/cc-node-results.md`. The canonical renderer now uses Chromium.
 - **Renderer maturity & parity (the real risk).** The mature v1 renderer has **no** JSON→PNG
   tests; the spike is a proof of mechanism with known gaps (minimal `autoFrame`-only driver
   missing v1's hard-won steps for other layouts). The font-fallback and missing-frame bugs found
@@ -816,19 +797,11 @@ becomes untestable without Next — enforce by lint rule or code review.
   changes (~1s) and PNG encode (~150ms, off the interactive path). Most of the original 2–4s was
   CC's 500ms debounce + scaffolding, all removed by the warm/direct-draw model (§4). Residual: CC's
   intrinsic draw cost drifts up as upstream adds features; mitigated by pinning + the two-layer model.
-- **CC-in-Node feasibility (Phase 0.8) — RESOLVED.** Runs CardConjurer's draw path
-  (+ `autoFrame.js`) unmodified in a Node shim; found and fixed a redundant-composite race
-  (see §4) bringing full renders to ~1.0s. Fallback (warm headless browser) remains available but
-  is no longer needed for speed reasons.
-- **Browser preview fidelity (pixelation + font tofu) — RESOLVED.** The interactive dashboard
-  demo surfaced a downscaled preview backing store (pixelated on retina displays) and an
-  intermittent font-load race producing missing-glyph boxes. Both fixed (native-resolution blit;
-  redraw-after-fonts-ready) and covered by regression checks. See §4 and
-  `spike/renderer/dashboard-verify.mjs`.
-- **Renderer fidelity (Skia vs Chromium).** A Node canvas (`@napi-rs/canvas`, Skia) may not be
-  pixel-identical to the browser CC (fonts/AA). Mitigation: goldens are generated by the *canonical*
-  renderer (self-consistent); the interactive browser preview and server canonical are both CC, so
-  they should stay close; the golden tolerance absorbs sub-perceptual diffs.
+- **Renderer fidelity.** The Node canvas passed the earlier baseline but lost
+  11–16% of dark pixels in four rules-text samples. The golden test checks title,
+  type and rules coverage separately against V1 collection commit `7c4c314`, with
+  2% tolerance per region. Pixelmatch still checks the full face for layout and
+  image changes. Preserve both checks when changing fonts or browser versions.
 - **`localStorage` cross-talk in the pool (Phase 0.7) — MEASURED, low risk.** 16 same-origin warm
   instances each rendered their own distinct card with <0.7% cross-talk (no wrong-card bleed). We
   still set frame-affecting settings explicitly per render as a belt-and-braces measure.
@@ -838,7 +811,7 @@ becomes untestable without Next — enforce by lint rule or code review.
   off-screen / `visibility:hidden` / `display:none` render correctly; off-screen is the safe default).
 - **CardConjurer update coupling.** Adopting a newer CC may need code changes (accepted, not
   zero-touch). Mitigation: pin CC; the golden-image suite is the compatibility gate (bless intended
-  changes, fix regressions). The CC-in-Node path maximizes reuse of CC's own code to minimize this.
+  changes, fix regressions). The shared driver maximizes reuse of CC's own code to minimize this.
 - **Overlay compositing performance** on large sets. Mitigation: offscreen canvas; cache
   rendered PNGs client-side keyed by a content hash (reuse the existing `hash`).
 - **v2 app location** — new `web/` workspace (recommended) vs. evolving `client/` in place.
@@ -860,7 +833,7 @@ this section is the normative summary.
 ### 13.1 Command
 
 ```
-pnpm --filter web export:static -- [--query "<search-DSL>"] [--base-path /<subpath>]
+npm run export:static -w @kindred-paths/web -- [--query "<search-DSL>"] [--base-path /<subpath>]
 ```
 
 - `--query` filters cards using the same search DSL the header/overview use. Empty = every
@@ -899,7 +872,7 @@ breaks" the export.
 - Clone target: `packages/renderer/external/cardconjurer/` (gitignored).
 - Pinned SHA: `packages/renderer/src/cardconjurer/pin.js` exports
   `CARDCONJURER_PIN = { sha, display, repo }`.
-- Bootstrap: `pnpm setup:cardconjurer` (root script) → runs
+- Bootstrap: `npm run setup:cardconjurer` (root script) → runs
   `packages/renderer/scripts/setup.mjs`. Cross-platform Node, idempotent, uses a
   **blobless partial clone** (`--filter=blob:none --depth 1`) to avoid downloading
   CC's multi-GB history.

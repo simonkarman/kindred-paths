@@ -1,7 +1,33 @@
 # Kindred Paths
 A tool for managing a collection of custom Magic the Gathering cards. Created by [Simon Karman](https://simonkarman.nl).
 
-## Features
+## V2 editor
+
+Use Node.js 22 LTS and npm from the repository root. The editor reads the local
+`collection/` checkout. Set `KP_COLLECTION_PATH` to an absolute path for another checkout.
+Use a copy when experimenting with saves. Drafts persist separately from saved cards.
+
+```sh
+npm ci
+npm run build:packages
+npm run setup:cardconjurer
+npm run setup:chromium
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). Pick a set and edit a card to see
+the index, live preview and fields. Use Inspect for a larger view. The initial
+Card Conjurer checkout takes several GB. Repeat setup after changing the pins.
+
+The server uses pinned Playwright Chromium for saved renders, thumbnails and
+static exports. The live preview runs in your browser. Use Chromium for close
+visual comparison. Docker is only needed for V1.
+
+Run `npm run test:golden` with the collection and its golden images available.
+Review `collection/goldens/report.html` before updating any reference images.
+The test also checks text weight against independent V1 samples.
+
+## V1 features
 - **Card Management**: Add, edit, and delete Magic the Gathering cards from your collection.
 - **View Rendered Cards**: View rendered Magic the Gathering cards in your collection with details like name, type, mana cost, artwork, and more.
 - **Card AI Suggestions**: Get AI-generated text suggestions for things such as card names (via Anthropic).
@@ -11,7 +37,7 @@ A tool for managing a collection of custom Magic the Gathering cards. Created by
 
 ![Kindred Paths](./kindred-paths.png)
 
-## Prerequisites
+## V1 prerequisites
 Make sure you have the following tools installed on your system:
 - **Git** — should be available by default, otherwise recommended to install from [git-scm](https://git-scm.com/downloads).
 - **Node.js and npm** — Recommended to install from [nvm](https://github.com/nvm-sh/nvm) to install: `nvm install --lts` and `nvm use --lts`.
@@ -20,7 +46,7 @@ Make sure you have the following tools installed on your system:
 
 > Note: If you want to use AI suggestions, you will also need an API key for [Anthropic](https://www.anthropic.com/) and/or [Leonardo AI](https://leonardo.ai/). These require a paid subscription.
 
-## Getting Started
+## Getting started with V1
 You can start the server and client in development mode. Run these commands in your terminal in the **root directory** of the repository:
 
 ```bash
@@ -36,7 +62,7 @@ git clone https://github.com/simonkarman/kindred-paths-collection.git collection
 
 # Install and start the application (port 4100)
 npm install
-npm run dev
+npm run dev:v1
 ```
 
 You can now open the application in your browser on https://localhost:4100.
