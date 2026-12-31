@@ -508,5 +508,10 @@ export function ChatPanel({
       )}
     </section>
   );
-  return <ChatScreen title={chat.title} close={close} collection>{panel}</ChatScreen>;
+  const exit = () => {
+    // Escape can unmount the textarea before blur or the debounced save.
+    if (promptDirty.current) act({ type: 'chat.prompt', chatId: chat.id, prompt: latestPrompt.current });
+    close();
+  };
+  return <ChatScreen title={chat.title} close={exit} collection>{panel}</ChatScreen>;
 }

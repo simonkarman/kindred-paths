@@ -25,7 +25,8 @@ export function ChatScreen({ title, children, close, collection }: {
     event.preventDefault();
     close();
   }} onClick={event => {
-    if ((event.target as Element).closest('a[href^="/"]') && !event.metaKey && !event.ctrlKey) close();
+    // A collection chat is part of the URL. Closing it here would replace the link's destination.
+    if (!collection && (event.target as Element).closest('a[href^="/"]') && !event.metaKey && !event.ctrlKey) close();
   }}>
     <header>
       <strong>{title}</strong>
