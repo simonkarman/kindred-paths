@@ -20,6 +20,7 @@ export function WorkspaceCardImage({ cid, draft }: { cid: string; draft?: DraftS
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      width={488} height={684}
       src={`/api/render/${cid}/0?variant=thumb&v=${draft?.version ?? ''}`}
       alt={draft?.card.faces[0].name ?? `Card ${cid}`}
     />

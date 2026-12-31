@@ -58,6 +58,7 @@ export function ChatPanel({
     [title, setTitle] = useState(chat.title),
     [error, setError] = useState(''),
     [unsent, setUnsent] = useState('');
+  const effectiveCollapsed = collapsed || compactWithEditor;
   const latestPrompt = useRef(prompt);
   latestPrompt.current = prompt;
   const promptDirty = useRef(false),
@@ -123,7 +124,7 @@ export function ChatPanel({
   }, [chat.prompt]);
   useEffect(() => {
     history.current?.scrollTo({ top: history.current.scrollHeight });
-  }, [chat.messages.length, chat.busy]);
+  }, [chat.messages.length, chat.busy, effectiveCollapsed]);
   useEffect(() => {
     if (!promptDirty.current) return;
     const timer = setTimeout(() => {
@@ -201,7 +202,6 @@ export function ChatPanel({
       setSending(false);
     }
   };
-  const effectiveCollapsed = collapsed || compactWithEditor;
   const ids = gathering ? selection : chat.cardIds;
   const hasConversation = chat.messages.some((m) => m.role === 'user');
   const status = (action: ChatAction) => {
@@ -277,7 +277,10 @@ export function ChatPanel({
                 <div className="message-content">
                   {message.blocks.map((block, i) =>
                     block.type === 'text' ? (
-                      <p key={i}>{block.text}</p>
+                      <p key={i}>{message.role === 'assistant'
+                        ? block.text.split(/(\*\*[^*\n]+\*\*)/g).map((part, n) =>
+                          n % 2 ? <strong key={n}>{part.slice(2, -2)}</strong> : part)
+                        : block.text}</p>
                     ) : (
                       <CardReference
                         key={i}

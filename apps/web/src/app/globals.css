@@ -108,5 +108,5 @@ button:not(:disabled) { cursor: pointer; }
 .model-picker button { color: #8c561c; }
 @media (max-width: 760px) {
   .model-picker select { max-width: 100px; }
-  .chat-input-row .model-picker select { max-width: 78px; }
+  .chat-input-row .model-picker select { max-width: 105px; }
 }

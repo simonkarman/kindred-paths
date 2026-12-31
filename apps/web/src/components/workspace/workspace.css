@@ -569,7 +569,7 @@
     opacity: 1;
   }
   .workspace-chat.has-history {
-    height: 36%;
+    height: 47%;
   }
   .proposal-comparison {
     grid-template-columns: 1fr;
