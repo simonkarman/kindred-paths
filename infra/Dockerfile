@@ -1,5 +1,6 @@
 FROM pilot-base
 WORKDIR /app
+COPY infra/extra-frames/ /opt/cc/
 COPY . .
 ENV HUSKY=0 NEXT_PUBLIC_KP_HOSTED=1 KP_CARDCONJURER_PATH=/opt/cc
 RUN npm ci --no-fund --no-audit && npm run build \

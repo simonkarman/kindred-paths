@@ -633,6 +633,9 @@ export async function driveRender(renderable: Renderable, ctx: CCContext): Promi
     // then add the icon, then set useAutoFrame=false so the trailing autoFrame call below
     // doesn't run twice.
     sandbox.autoFrame();
+    // autoFrame starts an asynchronous pack load. Let it finish before replacing
+    // availableFrames with the basic-land overlays or it can overwrite the picker.
+    await ctx.settle?.();
     useAutoFrame = false;
 
     // Note: v1 passes 'Lands' (the option LABEL); the corresponding VALUE (which becomes

@@ -14,6 +14,10 @@ case "${1:-}" in
   app)
     : "${BASE_IMAGE:?Set BASE_IMAGE to the immutable pilot base image URI}"
     git archive HEAD -- eslint.config.mjs package.json package-lock.json apps/web packages scripts/demo infra/package.json infra/runtime infra/Dockerfile | tar -xf - -C "$stage"
+    # The original pilot base omits the textless basic land pack.
+    pin=$(sed -n "s/.*sha: '\([^']*\)'.*/\1/p" "$stage/packages/renderer/src/cardconjurer/pin.ts")
+    mkdir -p "$stage/infra/extra-frames"
+    git -C packages/renderer/external/cardconjurer archive "$pin" -- img/frames/textless/2022 | tar -xf - -C "$stage/infra/extra-frames"
     sed -i.bak "s|^FROM pilot-base$|FROM $BASE_IMAGE|" "$stage/infra/Dockerfile"
     ;;
   *) echo 'Usage: bash scripts/build-cloud.sh base|app' >&2; exit 1 ;;
