@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { LoaderCircle, Search } from 'lucide-react';
 import { useSearchShortcut } from './use-search-shortcut';
+import { McpKeys } from './mcp-keys';
 import { Logo } from './logo';
 import { SocialLinks } from './social-links';
 
@@ -80,7 +81,7 @@ export function SiteHeader({ demo, actions, onHome }: { demo?: string; actions?:
       {demo ? (
         <a href="/tour" target="_top" className="demo-link text-xs text-navy-700">{demo === 'sample' ? 'Demo · Samples' : 'Demo · Live AI'}</a>
       ) : process.env.NEXT_PUBLIC_KP_HOSTED === '1' ? (
-        <a href="/auth/logout">Sign out</a>
+        <><McpKeys /><a href="/auth/logout">Sign out</a></>
       ) : <SocialLinks className="hidden xl:flex" />}
     </header>
   );
