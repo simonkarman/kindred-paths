@@ -2,12 +2,12 @@
   "name": "@kindred-paths/renderer",
   "version": "0.0.0",
   "private": true,
-  "description": "Pluggable Renderer interface + implementations. Today: cardconjurer (node bridge over the proven Phase 0.8 spike). Future impls register themselves in src/index.ts.",
+  "description": "Card Conjurer in Chromium for live previews and canonical card renders.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && esbuild src/cardconjurer/browser.ts --bundle --platform=browser --global-name=Kindred --outfile=dist/cardconjurer/preview-bundle.js",
     "clean": "rm -rf dist",
     "test": "npm run build && node --test 'dist/__tests__/**/*.test.js'",
     "lint": "eslint .",
@@ -45,15 +45,25 @@
     "./cardconjurer/set-metadata": {
       "types": "./dist/cardconjurer/set-metadata.d.ts",
       "default": "./dist/cardconjurer/set-metadata.js"
+    },
+    "./cardconjurer/assets": {
+      "types": "./dist/cardconjurer/assets.d.ts",
+      "default": "./dist/cardconjurer/assets.js"
+    },
+    "./cardconjurer/chromium": {
+      "types": "./dist/cardconjurer/chromium.d.ts",
+      "default": "./dist/cardconjurer/chromium.js"
     }
   },
   "dependencies": {
     "@kindred-paths/shared": "*",
     "@napi-rs/canvas": "^0.1.60",
+    "playwright": "1.53.2",
     "sharp": "^0.35.3"
   },
   "devDependencies": {
     "@types/node": "^20",
+    "esbuild": "0.25.11",
     "typescript": "^5"
   }
 }

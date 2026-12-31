@@ -171,7 +171,7 @@ for (const [rendererName, factory] of rendererEntries) {
         writeFileSync(outPath, png);
         const kb = (png.length / 1024).toFixed(0);
         const s = ((Date.now() - rt0) / 1000).toFixed(1);
-        const t = timings ? ` build=${timings.buildMs}ms composite=${timings.compositeMs}ms encode=${timings.encodeMs}ms` : '';
+        const t = timings ? ` total=${Math.round(timings.totalMs)}ms` : '';
         console.log(`ok (${kb}KB, ${s}s)${t}`);
         totalCaptured += 1;
       } catch (e) {
@@ -180,6 +180,7 @@ for (const [rendererName, factory] of rendererEntries) {
       }
     }
   }
+  await renderer.close?.();
 }
 
 const totalS = ((Date.now() - startTs) / 1000).toFixed(1);

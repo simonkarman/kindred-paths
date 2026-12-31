@@ -28,6 +28,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
+import { checkTypography } from './v1-typography.mjs';
 
 import { renderers } from '../packages/renderer/dist/index.js';
 
@@ -49,8 +50,7 @@ if (!process.env.KP_RENDER_DATE) process.env.KP_RENDER_DATE = '2026-07-31';
 
 // Per-pixel diff tolerance (pixelmatch threshold 0..1, higher = more lenient). Overall
 // PASS/FAIL threshold is the fraction of differing pixels; anything above MAX_DIFF_RATIO
-// counts as a mismatch. Values chosen to absorb sub-perceptual anti-aliasing drift between
-// Skia (@napi-rs/canvas) and Chromium (v1) — see docs §12 "Renderer fidelity (Skia vs Chromium)".
+// counts as a mismatch. Typography has a separate V1 reference in v1-typography.mjs.
 const PIXELMATCH_THRESHOLD = 0.1;
 const MAX_DIFF_RATIO = 0.005; // 0.5% of pixels may differ before we fail a card
 
@@ -123,7 +123,7 @@ function renderableFaces(card) {
 
 // ---- diff -----------------------------------------------------------------------------------
 
-function diffPngs(actualBuf, goldenBuf) {
+function diffPngs(actualBuf, goldenBuf, typographyCid) {
   const a = PNG.sync.read(actualBuf);
   const g = PNG.sync.read(goldenBuf);
   if (a.width !== g.width || a.height !== g.height) {
@@ -137,9 +137,11 @@ function diffPngs(actualBuf, goldenBuf) {
   const diffPixels = pixelmatch(a.data, g.data, diff.data, a.width, a.height, { threshold: PIXELMATCH_THRESHOLD });
   const totalPixels = a.width * a.height;
   const ratio = diffPixels / totalPixels;
+  const issues = typographyCid ? checkTypography(typographyCid, a) : [];
   return {
-    match: ratio <= MAX_DIFF_RATIO,
-    reason: `${diffPixels}/${totalPixels} px differ (${(ratio * 100).toFixed(3)}%, threshold ${(MAX_DIFF_RATIO * 100).toFixed(3)}%)`,
+    match: ratio <= MAX_DIFF_RATIO && !issues.length,
+    reason: issues.length ? issues.join(', ')
+      : `${diffPixels}/${totalPixels} px differ (${(ratio * 100).toFixed(3)}%, threshold ${(MAX_DIFF_RATIO * 100).toFixed(3)}%)`,
     diffPng: PNG.sync.write(diff), diffPixels, totalPixels, ratio,
   };
 }
@@ -216,7 +218,7 @@ for (const [rendererName, factory] of rendererEntries) {
       const goldenBuf = readFileSync(goldenPath);
       let diff;
       try {
-        diff = diffPngs(actual, goldenBuf);
+        diff = diffPngs(actual, goldenBuf, rendererName === 'cardconjurer' && faceIndex === 0 ? cid : null);
       } catch (e) {
         console.log(`DIFF ERROR: ${e.message}`);
         results[rendererName].push({ cid, faceIndex, name: face0Name, status: 'error', reason: e.message });
@@ -253,6 +255,7 @@ for (const [rendererName, factory] of rendererEntries) {
       }
     }
   }
+  await renderer.close?.();
 }
 
 // ---- HTML report ---------------------------------------------------------------------------

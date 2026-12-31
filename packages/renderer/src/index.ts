@@ -4,7 +4,7 @@
 // renderers by iterating this map. Adding a future renderer:
 //   1. Implement the Renderer interface (see ./interface.ts).
 //   2. Add one line here: `<name>: factory`.
-//   3. Run `pnpm generate-goldens` — a new `collection/goldens/renderers/<name>/` subtree
+//   3. Run `npm run generate-goldens` — a new `collection/goldens/renderers/<name>/` subtree
 //      appears automatically. No harness changes needed.
 //
 // Each entry is a *factory* (async function returning a Renderer) so a renderer's expensive
@@ -12,7 +12,7 @@
 // per harness run, and only if the renderer is actually selected via --renderer.
 
 import type { Renderer } from './interface.js';
-import { createCardconjurerNodeRenderer } from './cardconjurer/node.js';
+import { createChromiumRenderer } from './cardconjurer/chromium.js';
 
 export { withCache, computeCacheKey, renderCachePaths } from './cache.js';
 export type { Renderer, RenderResult, RenderOptions, RenderInput, RenderTimings } from './interface.js';
@@ -22,5 +22,5 @@ export type { Renderer, RenderResult, RenderOptions, RenderInput, RenderTimings 
  * Names are filesystem-safe ([a-z0-9-]+) and become the goldens subdirectory name.
  */
 export const renderers: Record<string, () => Promise<Renderer>> = {
-  cardconjurer: createCardconjurerNodeRenderer,
+  cardconjurer: createChromiumRenderer,
 };

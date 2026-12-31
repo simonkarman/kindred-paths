@@ -179,7 +179,7 @@ export function withCache(
     return { ...result, timings: { ...result.timings, cacheHit: false } };
   }
 
-  return { name: inner.name, version: rendererVersion, render };
+  return { name: inner.name, version: rendererVersion, render, close: inner.close?.bind(inner) };
 }
 
 /** Renders `pngBuffer` down to a WebP thumbnail at `path`, per `{ width, height, quality }`. */

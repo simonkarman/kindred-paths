@@ -16,18 +16,10 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 process.env.KP_COLLECTION_PATH ??= join(REPO_ROOT, 'collection');
 process.env.KP_CACHE_DIR ??= join(REPO_ROOT, '.cache');
 // KP_CARDCONJURER_PATH (Phase 1d): the v2 pinned clone lives at
-// packages/renderer/external/cardconjurer/, created by `pnpm setup:cardconjurer`.
+// packages/renderer/external/cardconjurer/, created by `npm run setup:cardconjurer`.
 // If you get a "CardConjurer not found" error at render time, run that command first.
 // Explicit env var wins.
 process.env.KP_CARDCONJURER_PATH ??= join(REPO_ROOT, 'packages/renderer/external/cardconjurer');
-// The render pipeline (core/render/render-card-face.ts) offloads its heavy SVG rasterization
-// (sharp) and PNG encode (@napi-rs/canvas) work onto libuv's threadpool, whose default size
-// is only 4 OS threads — raising the render concurrency semaphore (KP_RENDER_CONCURRENCY)
-// without also raising this would just queue more work behind the same 4 threads, not add
-// real parallelism. Must be set before any native module (sharp/@napi-rs/canvas) is first
-// imported, same as the KP_* paths above.
-process.env.UV_THREADPOOLSIZE ??= '8';
-
 // Static export mode (Phase 1d): set by scripts/export-static.mjs. See
 // docs/v2-phase1d-static-export.md. When true we layer `output: 'export'` +
 // friends and inject NEXT_PUBLIC_KP_STATIC / NEXT_PUBLIC_KP_BASE_PATH so the
@@ -41,10 +33,8 @@ const BASE_PATH = RAW_BASE_PATH
   : '';
 
 const nextConfig: NextConfig = {
-  // The renderer pipeline (CardConjurer-in-Node) pulls in native node addons
-  // (@napi-rs/canvas) and sharp — these must run as real node modules, not get
-  // bundled by webpack.
-  serverExternalPackages: ['@napi-rs/canvas', '@napi-rs/canvas-darwin-arm64', 'sharp', '@kindred-paths/renderer'],
+  // Playwright and native image libraries need their on-disk modules at runtime.
+  serverExternalPackages: ['playwright', 'playwright-core', '@napi-rs/canvas', '@napi-rs/canvas-darwin-arm64', 'sharp', '@kindred-paths/renderer'],
   // @kindred-paths/shared is a CJS workspace package (built to dist/, "type": "commonjs").
   // Without this, importing it from a Client Component fails under webpack's Fast Refresh
   // transform with a "Cannot use 'import.meta' outside a module" parse error — Next only
@@ -54,7 +44,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@kindred-paths/shared'],
   webpack: (config) => {
     // transpilePackages (and serverExternalPackages) match against the RESOLVED path via a
-    // regex requiring a literal `node_modules` segment. pnpm workspace packages are
+    // regex requiring a literal `node_modules` segment. npm workspace packages are
     // *symlinked* into node_modules (apps/web/node_modules/@kindred-paths/shared ->
     // ../../../packages/shared); webpack's default `resolve.symlinks: true` follows that
     // link to the real path (packages/shared/dist/index.js), which has NO `node_modules`
@@ -65,7 +55,7 @@ const nextConfig: NextConfig = {
     // location, matching transpilePackages' regex correctly.
     config.resolve.symlinks = false;
     // Treat workspace builds as source, not immutable installed dependencies. Otherwise
-    // Next's persistent cache can serve an old renderer after pnpm build + a dev restart.
+    // Next's persistent cache can serve an old renderer after npm run build:packages + a dev restart.
     config.snapshot.managedPaths = [];
 
     return config;

@@ -70,5 +70,6 @@ export type Renderer = {
    * which always passes `skipCache: true`) can omit it.
    */
   version?: string;
+  close?(): Promise<void>;
   render(renderable: RenderInput, options?: RenderOptions): Promise<RenderResult>;
 };

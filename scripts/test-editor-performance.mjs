@@ -1,4 +1,4 @@
-import { chromium } from '../server/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { writeFile } from 'node:fs/promises';
 const base = process.env.KP_TEST_URL ?? 'http://127.0.0.1:4205';

@@ -162,9 +162,16 @@ export class BrowserPreview {
             await sandbox.drawText();
             const loadedNewImages = sandbox.kpImages.size > 0;
             // Newly used fonts (italic, small caps, mana) must finish before the final draw.
-            await sandbox.FontLoadTracker.waitForAll();
+            const loaded = await sandbox.FontLoadTracker.waitForAll();
+            // The font API resolves with no matches when the stylesheet omits a family.
+            // Never publish the browser's fallback glyphs as a finished preview or PNG.
+            const missing = loaded?.findIndex((faces: FontFace[]) => faces.length === 0);
+            if (missing >= 0) throw new Error('Missing card font: ' + [...sandbox.FontLoadTracker.fonts][missing]);
             // CC tracks base families but not every italic/bold extension actually used by canvas.
             await sandbox.document.fonts.ready;
+            for (const face of sandbox.document.fonts) {
+              if (face.status === 'error') throw new Error('Card font failed to load: ' + face.family);
+            }
             await host.ctx.settle?.();
             // PW cost overlays use text on a separate canvas. Rebind after fonts are ready,
             // because drawText alone cannot repair an overlay drawn with a fallback font.

@@ -149,10 +149,10 @@ async function main() {
 
   // ─── 3. Render (with cache) and copy into generated/renders/ ────────────────
   console.log('[3/8] rendering / cache-hitting each face');
-  const { createCardconjurerNodeRenderer } = await import('@kindred-paths/renderer/cardconjurer/node');
+  const { createChromiumRenderer } = await import('@kindred-paths/renderer/cardconjurer/chromium');
   const { withCache, renderCachePaths } = await import('@kindred-paths/renderer/cache');
 
-  const bareRenderer = await createCardconjurerNodeRenderer();
+  const bareRenderer = await createChromiumRenderer();
   const cacheDir = process.env.KP_CACHE_DIR;
   const renderer = withCache(bareRenderer, { cacheDir });
 
@@ -197,6 +197,8 @@ async function main() {
       console.log(`[3/8]   ${renderedCount}/${faceJobs.length} (cache hits: ${cacheHits}, ${elapsed}s elapsed)`);
     }
   }
+
+  await renderer.close?.();
 
   // ─── 4. Stage renders into public/renders/ for Next to pick up ──────────────
   console.log('[4/8] staging renders into public/renders/');

@@ -1,6 +1,6 @@
 // Production adapter integration tests. Run against the dev server with a TEMPORARY collection.
 // KP_TEST_URL=http://127.0.0.1:4205 node scripts/test-browser-renderer.mjs
-import { chromium } from '../server/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { PNG } from 'pngjs';
 import { writeFileSync } from 'node:fs';

@@ -39,8 +39,6 @@ jobs:
       - name: Typecheck (all packages)
         run: npm run typecheck
 
-      - run: npm run test:core
-
       - name: Build apps/web (dynamic mode)
         run: npm run build -w @kindred-paths/web
 
@@ -155,6 +153,12 @@ jobs:
       - name: Setup CardConjurer
         working-directory: kindred-paths
         run: npm run setup:cardconjurer
+
+      - name: Verify core and install the pinned Chromium
+        working-directory: kindred-paths
+        run: |
+          npm run test:core
+          npm run setup:chromium
 
       - name: Run goldens
         working-directory: kindred-paths
