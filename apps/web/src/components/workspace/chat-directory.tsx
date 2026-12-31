@@ -5,6 +5,7 @@ import { useChatList } from './chat-list';
 import { ChevronRight, Plus } from 'lucide-react';
 import type { Workspace } from '@kindred-paths/shared';
 import type { CardThread } from '@/core/ai/card-threads';
+import { SuggestionDiff } from '../suggestion-diff';
 import { ChatScreen } from '../chat-screen';
 import { KindredReply, ScryfallSources } from '../kindred-reply';
 import { editorRequest } from '../editor/editor-host';
@@ -72,7 +73,7 @@ export function ChatDirectory() {
           {result.options.map((option, i) => <details key={i}>
             <summary>{option.label}{chosen === i ? ' · Applied to draft' : ''}</summary>
             <KindredReply text={option.reason} />
-            {option.patches.map((patch, j) => <div className="ai-field-change" key={j}>
+            {result.before && option.after ? <SuggestionDiff before={result.before} after={option.after} /> : option.patches.map((patch, j) => <div className="ai-field-change" key={j}>
               <span>{patch.property}</span>
               <pre>{typeof patch.value === 'string' ? patch.value : JSON.stringify(patch.value, null, 2) ?? '(removed)'}</pre>
             </div>)}

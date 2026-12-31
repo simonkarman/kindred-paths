@@ -286,3 +286,47 @@ test('editor compares against the matching baseline and uses earlier turns witho
   });
   await assert.rejects(requestEditorAI({ ...request, baseline: card }), /same|belong/);
 });
+
+test('small edits are immediate, complete redesigns and multi-field changes require review', async () => {
+  const request = { card, face: 0, revision: 3, mode: 'change' as const, prompt: 'Redesign' };
+  const full = { ...card, rarity: card.rarity === 'rare' ? 'common' : 'rare' };
+  const patches = [{ property: 'name', value: 'Harbor Guide' }];
+  const suggest = (edit: object) => requestEditorAI(request, async () => ({
+    message: 'A new concept', options: [{ label: 'New concept', reason: '', ...edit }],
+  }));
+  const quick = await suggest({ patches });
+  assert.equal(quick.options[0].quick, true);
+  assert.equal(quick.options[0].after?.faces[0].name, 'Harbor Guide');
+  const redesign = await suggest({ card: full });
+  assert.equal(redesign.options[0].quick, false);
+  assert.equal(redesign.before?.rarity, card.rarity);
+  assert.equal(redesign.options[0].after?.rarity, full.rarity);
+  const multiple = await suggest({ patches: [...patches, { property: 'rarity', value: full.rarity }] });
+  assert.equal(multiple.options[0].quick, false);
+  await assert.rejects(suggest({ card: full, patches }), /did not pass/);
+  await assert.rejects(suggest({ card: { ...full, cid: 'othercid' } }), /did not pass/);
+});
+
+test('reject changes to managed metadata and return the failed candidate for one correction', async () => {
+  const original = { ...card, tags: { createdAt: '2026', 'art/focus': 'top' } };
+  const request = { card: original, face: 0, revision: 4, mode: 'change' as const, prompt: 'Rename it' };
+  let attempts = 0;
+  const result = await requestEditorAI(request, async ({ prompt }) => {
+    attempts += 1;
+    const { correction } = JSON.parse(prompt);
+    if (attempts === 2) {
+      assert.match(correction.problem, /createdAt/);
+      assert.match(correction.rejected, /Rejected design/);
+    }
+    const after = structuredClone(original);
+    after.faces[0].name = correction ? 'Harbor Scout' : 'Rejected design';
+    if (!correction) after.tags.createdAt = 'tomorrow';
+    return { message: 'A name', options: [{ label: 'Scout', reason: '', card: after }] };
+  });
+  assert.equal(attempts, 2);
+  assert.equal(result.options[0].after?.faces[0].name, 'Harbor Scout');
+  assert.equal(JSON.stringify(result).includes('Rejected design'), false);
+  await assert.rejects(requestEditorAI(request, async () => ({
+    message: 'Remove', options: [{ label: 'Remove', reason: '', patches: [{ property: 'tags', value: { deleted: true } }] }],
+  })), /did not pass/);
+});

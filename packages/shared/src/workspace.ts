@@ -126,14 +126,15 @@ export const ChatResultSchema = z
             .object({
               type: z.literal('edit'),
               cid: CardIdSchema,
-              patches: z.array(FieldPatchSchema).min(1).max(40),
+              patches: z.array(FieldPatchSchema).min(1).max(40).optional(),
+              card: DraftCardSchema.strict().optional(),
               reason: z.string().max(2000),
             })
             .strict(),
           z
             .object({
               type: z.literal('create'),
-              card: DraftCardSchema.omit({ cid: true }),
+              card: DraftCardSchema.omit({ cid: true }).strict(),
               reason: z.string().max(2000),
             })
             .strict(),

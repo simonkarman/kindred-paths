@@ -2,11 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronUp, ChevronDown, Send, Sparkles } from 'lucide-react';
 import {
-  Layout, changedProperties, updateDraft, type DraftCommand, type DraftSession, type EditorAIResult,
+  Layout, canonical, changedProperties, updateDraft, type DraftCommand, type DraftSession, type EditorAIResult,
 } from '@kindred-paths/shared';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
 import { ChatScreen, ExpandChat, NextMessage } from '../chat-screen';
 import type { CardThread } from '@/core/ai/card-threads';
+import { cardDiff } from '@/core/workspace/card-diff';
+import { SuggestionDiff } from '../suggestion-diff';
 import { ModelPicker } from '../model-picker';
 
 type Turn = {
@@ -22,7 +24,9 @@ export function resumeThread(threads: CardThreads, thread: CardThread) {
   const turns = thread.turns.map(({ question, result, chosen }) => {
     const option = chosen === undefined ? undefined : result.options[chosen];
     return { question, result, historical: true, applied: option && {
-      revision: -1, label: option.label, fields: option.patches.map(p => p.property).join(', '),
+      revision: -1, label: option.label, fields: option.after && result.before
+        ? changedProperties(result.before, option.after).join(', ')
+        : option.patches.map(p => p.property).join(', '),
     } };
   });
   const previous = threads.get(thread.cid);
@@ -31,7 +35,12 @@ export function resumeThread(threads: CardThreads, thread: CardThread) {
 
 function context(turn: Turn) {
   const { question, result, applied } = turn;
-  const options = result.options.map(option => option.label + ' — ' + option.reason);
+  const options = result.options.map((option, i) => {
+    const changes = option.after && result.before
+      ? cardDiff({ before: result.before, after: option.after }).map(({ path, after }) => [path, after ?? null])
+      : option.patches;
+    return 'Option ' + (i + 1) + ' · ' + option.label + ' — ' + option.reason + ' ' + JSON.stringify(changes).slice(0, 1500);
+  });
   return { question, answer: [result.message, ...options].join('\n').slice(0, 12000),
     applied: applied && applied.label + ' · ' + applied.fields };
 }
@@ -70,9 +79,12 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
 
   const apply = (turn: Turn, index: number, turnIndex = turns.length) => {
     const draft = current.current;
-    if (draft.revision !== turn.result.revision) return turn;
+    if (draft.revision !== turn.result.revision ||
+        (turn.result.before && canonical(draft.card) !== canonical(turn.result.before))) return turn;
     const option = turn.result.options[index];
-    const command = { type: 'patch' as const, patches: option.patches };
+    const command: DraftCommand = option.after
+      ? { type: 'replace', card: option.after }
+      : { type: 'patch', patches: option.patches };
     const next = updateDraft(draft, command);
     onChange(command);
     void fetch('/api/editor/threads', {
@@ -105,7 +117,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
       if (!response.ok) throw new Error(result.error);
       if (controller.signal.aborted) return;
       const turn: Turn = { question: prompt, result };
-      const answer = mode === 'change' && result.options.length === 1 ? apply(turn, 0) : turn;
+      const answer = mode === 'change' && result.options.length === 1 && result.options[0].quick ? apply(turn, 0) : turn;
       setTurns(old => [...old, answer]);
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -126,7 +138,8 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
         <div className="ai-results" ref={transcript}>
           {turns.map(({ question: asked, result, applied, historical }, n) => {
             const latest = !historical && n === turns.length - 1 && !aiBusy;
-            const stale = result.revision !== state.revision;
+            const stale = result.revision !== state.revision ||
+              (result.before && canonical(result.before) !== canonical(state.card));
             return <article className="card-turn" key={n}>
               <strong className="ai-result-heading">You</strong>
               <p className="ai-question">{asked}</p>
@@ -148,14 +161,16 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
                     <div className="ai-option" key={i}>
                       <strong>{option.label}</strong>
                       <KindredReply text={option.reason} />
-                      {option.patches.map((patch, j) => (
-                        <div className="ai-field-change" key={j}>
-                          <span>{layout.faceLabel(patch.face ?? 0)} · {patch.property}</span>
-                          <pre>{typeof patch.value === 'string' ? patch.value : (JSON.stringify(patch.value, null, 2) ?? '(removed)')}</pre>
-                        </div>
-                      ))}
+                      {result.before && option.after
+                        ? <SuggestionDiff before={result.before} after={option.after} />
+                        : option.patches.map((patch, j) => (
+                          <div className="ai-field-change" key={j}>
+                            <span>{layout.faceLabel(patch.face ?? 0)} · {patch.property}</span>
+                            <pre>{typeof patch.value === 'string' ? patch.value : (JSON.stringify(patch.value, null, 2) ?? '(removed)')}</pre>
+                          </div>
+                        ))}
                       {latest && <button className="small-button" disabled={stale}
-                        onClick={() => setTurns([...turns.slice(0, n), apply(turns[n], i, n)])}>Use option {i + 1}</button>}
+                        onClick={() => setTurns([...turns.slice(0, n), apply(turns[n], i, n)])}>{result.options.length === 1 && option.after ? 'Apply to draft' : 'Use option ' + (i + 1)}</button>}
                     </div>
                   ))}
                 </>

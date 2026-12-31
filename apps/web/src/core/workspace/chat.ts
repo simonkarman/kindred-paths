@@ -1,3 +1,4 @@
+import { correctionFor, proposeEdit } from '../ai/proposals';
 import { chatTitle } from '../ai/chat-title';
 import { randomUUID } from 'node:crypto';
 import {
@@ -6,8 +7,6 @@ import {
   ChatResultSchema,
   generateCardId,
   changedProperties,
-  createDraft,
-  updateDraft,
   requireValidCard,
   isDraftDirty,
   canonical,
@@ -103,7 +102,7 @@ export async function sendChatMessage(
     const availableDocuments = [...new Set((await Promise.all(sets.map(listDesignDocuments))).flat())];
     let result: ReturnType<typeof ChatResultSchema.parse> | undefined,
       actions: ChatAction[] = [],
-      correction = '';
+      correction: ReturnType<typeof correctionFor> | undefined;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const response = await provider({
         kind: 'chat',
@@ -112,7 +111,7 @@ export async function sendChatMessage(
           cardAIInstructions +
           `\nThis is a persistent collection chat. Return {blocks:[],actions:[]}.
 Blocks: {type:"text",text:"..."}, {type:"card_link",cid,label?}, {type:"card_preview",cid}. Omit unrelated keys. Use these to show real
-cards rather than URLs or HTML. Actions: {type:"edit",cid,patches,reason}, {type:"delete",cid,reason},
+cards rather than URLs or HTML. Actions: {type:"edit",cid,patches,reason} or {type:"edit",cid,card,reason}, {type:"delete",cid,reason},
 {type:"create",card,reason}. Creation card is complete valid card data WITHOUT cid; the app assigns one.
 Existing edit/delete targets MUST be main-card IDs. Never use an edit patch to change tags.deleted;
 use the delete action. Selected cards are eligible, not automatically intended for editing. Deleted cards
@@ -134,6 +133,8 @@ patches. If alternatives are requested, describe them and propose only the user'
       });
       try {
         result = ChatResultSchema.parse(response);
+        if (!result.actions.length && !result.blocks.some(b => b.type !== 'text' || b.text.trim()))
+          throw new Error('Answer the question or propose a change');
         actions = [];
         const targets = new Set<string>();
         for (const action of result.actions) {
@@ -165,7 +166,7 @@ patches. If alternatives are requested, describe them and propose only the user'
           const after =
             action.type === 'delete'
               ? { ...source.card, tags: { ...source.card.tags, deleted: true } }
-              : updateDraft(createDraft(source.card), { type: 'patch', patches: action.patches }).card;
+              : proposeEdit(source.card, action).after;
           requireValidCard(after);
           if (action.type === 'edit' && !!after.tags?.deleted !== !!source.card.tags?.deleted)
             throw new Error('Use a delete action to remove a card');
@@ -197,7 +198,7 @@ patches. If alternatives are requested, describe them and propose only the user'
       } catch (e) {
         if (e instanceof OperationError && e.status === 403) throw e;
         result = undefined;
-        correction = `Invalid response: ${(e as Error).message}. Correct it.`;
+        correction = correctionFor(response, e);
       }
     }
     if (!result) throw new OperationError('AI proposals did not pass validation. No draft changed.', 422);

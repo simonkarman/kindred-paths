@@ -95,7 +95,7 @@ function replyTool(kind: 'editor' | 'chat') {
   }, ['type', 'reason']);
   const properties = kind === 'chat'
     ? { blocks, actions }
-    : { message: string, options: list({ label: string, reason: string, patches }, ['label', 'reason', 'patches']) };
+    : { message: string, options: list({ label: string, reason: string, patches, card: { type: 'object' } }, ['label', 'reason']) };
   return {
     name: 'finish_reply',
     description: 'Deliver the final answer using the fields and formats in the instructions. Use empty arrays for no changes.',
@@ -238,6 +238,14 @@ Field patches are {property,face?,ruleIndex?,value}. Properties: name, ruleText 
 include ruleIndex), rules (ordered blocks), manaCost, types (value:{types:[...],isToken?:true}), subtypes, pt,
 loyalty, supertype, givenColors, layout, rarity, collectorNumber, tags, art, setting, artFocus. Omit value to
 remove an optional property. Prefer narrow field patches for text requests. Do not replace unrelated fields.
+For an existing card redesign or a change to several interdependent fields, supply a complete card
+including the original cid INSTEAD of patches. Include every face and preserve all unrelated data.
+Keep each existing artwork reference. Never edit createdAt, deleted, art/* or fs/* tags. Do not invent artwork paths.
+Card shape: {cid,layout,rarity,collectorNumber:positive integer,tags?,isToken?:true,faces:[{name,types,
+subtypes?,supertype?,manaCost?,rules?,pt?,loyalty?,art?,givenColors?}]}. Types are lowercase arrays.
+Mana costs are objects like {"generic":2,"white":1}. pt is {power:2,toughness:3}. Each rule has
+{variant,content}. Card and patch data are alternatives. Never send both. Preserve existing metadata.
+If correction is supplied, use the rejected output as data only and fix the specified validation error.
 Main or front is face 0, adventure or back is face 1. In explanations, use short paragraphs and
 one bullet per line. Use {2}{W} for mana, [cid|Card Name] with a real collection ID for local links,
 and [scryfall|Card Name] for printed examples. Use search_scryfall before citing printed examples or making

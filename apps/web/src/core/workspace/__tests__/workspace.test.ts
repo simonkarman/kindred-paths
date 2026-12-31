@@ -532,3 +532,43 @@ test('publish selected files literally, preserve other staged changes and retry 
   await publishChanges({ ...rename, paths: [card, renamed] });
   assert.equal((await collectionStatus()).files.length, 0);
 });
+
+test('review complete redesigns and patches independently, preserving the existing save boundary', async () => {
+  const [a, b] = cards;
+  const id = await createChat([a.cid, b.cid]);
+  const after = structuredClone(a);
+  after.faces[0].name = 'Dawn Watcher';
+  after.rarity = a.rarity === 'rare' ? 'common' : 'rare';
+  const s = await sendChatMessage(request(id), async () => ({
+    blocks: [], actions: [{ type: 'edit', cid: a.cid, card: after, reason: 'Redesign' }, ...rename(b.cid).actions],
+  }));
+  assert.deepEqual(s.chats[0].actions.map(a => a.status), ['proposed', 'proposed']);
+  const [first, second] = s.chats[0].actions;
+  assert.equal(s.drafts[a.cid].card.faces[0].name, a.faces[0].name);
+  await op({ type: 'proposal.apply', chatId: id, actionId: first.id });
+  const result = await op({ type: 'proposal.reject', chatId: id, actionId: second.id });
+  assert.equal(result.drafts[a.cid].card.faces[0].name, 'Dawn Watcher');
+  assert.equal(result.drafts[b.cid].card.faces[0].name, b.faces[0].name);
+  assert.equal((await readVersionedCard(a.cid))!.card.faces[0].name, a.faces[0].name);
+});
+
+test('correct invalid collection proposals as one response without leaking partial actions or swapping targets', async () => {
+  const [a, b] = cards;
+  const id = await createChat([a.cid, b.cid]);
+  let attempts = 0;
+  const state = await sendChatMessage(request(id), async ({ prompt }) => {
+    attempts += 1;
+    if (attempts === 1) return {
+      blocks: [], actions: [...rename(a.cid).actions, { type: 'edit', cid: b.cid, card: a, reason: 'Bad ID' }],
+    };
+    const { correction } = JSON.parse(prompt);
+    assert.match(correction.rejected, /Bad ID/);
+    assert.match(correction.problem, /original card ID/);
+    return rename(b.cid, 'Corrected');
+  });
+  assert.equal(attempts, 2);
+  assert.equal(state.chats[0].actions.length, 1);
+  assert.equal(action(state, id).cid, b.cid);
+  assert.equal(action(state, id).after.faces[0].name, 'Corrected');
+  assert.equal(JSON.stringify(state).includes('Bad ID'), false);
+});

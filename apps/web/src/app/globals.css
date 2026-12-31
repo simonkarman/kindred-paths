@@ -134,3 +134,18 @@ button:not(:disabled) { cursor: pointer; }
   .model-picker select { max-width: 100px; }
   .chat-input-row .model-picker select { max-width: 105px; }
 }
+
+.suggestion-diff { margin: 10px 0 14px; font-size: 13px; overflow-wrap: anywhere; }
+.suggestion-diff > div + div { margin-top: 9px; }
+.suggestion-diff small { display: block; color: var(--color-muted); font: inherit; font-size: 12px; margin-bottom: 4px; }
+.suggestion-diff :is(ins, del) {
+  display: flex;
+  gap: 10px;
+  padding: 5px 10px;
+  white-space: pre-wrap;
+  text-decoration: none;
+  line-height: 1.5;
+}
+.suggestion-diff del { background: #fdf2ef; color: #863e35; }
+.suggestion-diff ins { background: #edf7f0; color: #20553d; }
+.suggestion-diff :is(ins, del) > span { flex: none; user-select: none; }

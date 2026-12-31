@@ -1,3 +1,4 @@
+import type { SerializedCard } from './serialized-card';
 import { z } from 'zod';
 import { DraftCardSchema, FieldPatchSchema } from './editor';
 export const ModelIdSchema = z.string().max(100).regex(/^claude-[a-z0-9-]+$/);
@@ -33,9 +34,11 @@ export const EditorAIResultSchema = z
           .object({
             label: z.string().min(1).max(120),
             reason: z.string().max(2000),
-            patches: z.array(FieldPatchSchema).min(1).max(40),
+            patches: z.array(FieldPatchSchema).max(40).default([]),
+            card: DraftCardSchema.strict().optional(),
           })
-          .strict(),
+          .strict()
+          .refine(o => !!o.card !== !!o.patches.length, 'Give either a full card or patches'),
       )
       .max(6),
   })
@@ -46,4 +49,13 @@ export type ScryfallLookup = {
   cards: { name: string; url: string; oracle: string; rarity: string }[];
   error?: string;
 };
-export type EditorAIResult = z.infer<typeof EditorAIResultSchema> & { revision: number; documents: string[]; sources?: ScryfallLookup[] };
+type Option = z.infer<typeof EditorAIResultSchema>['options'][number];
+export type EditorAIResult = {
+  revision: number;
+  message: string;
+  // Historical conversations predate before/after snapshots.
+  before?: SerializedCard;
+  options: (Omit<Option, 'card'> & { after?: SerializedCard; quick?: boolean })[];
+  documents: string[];
+  sources?: ScryfallLookup[];
+};

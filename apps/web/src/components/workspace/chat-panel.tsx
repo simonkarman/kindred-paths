@@ -14,6 +14,7 @@ import {
   type ChatRequest,
   type WorkspaceCommand,
 } from '@kindred-paths/shared';
+import { SuggestionDiff } from '../suggestion-diff';
 import { LiveCardPreview } from '../live-card-preview';
 import { EditorDialog } from '../editor/dialog';
 import { editorRequest } from '../editor/editor-host';
@@ -283,6 +284,8 @@ export function ChatPanel({
                           <span className="action-status">{status(action)}</span>
                         </div>
                         <KindredReply text={action.reason} />
+                        {action.before && action.status === 'proposed' &&
+                          <SuggestionDiff before={action.before} after={action.after} />}
                         {action.warning && action.status === 'conflict' && (
                           <p role="alert">{action.warning}</p>
                         )}
@@ -471,16 +474,15 @@ export function ChatPanel({
         <EditorDialog title="Review proposed change" wide onClose={() => setInspecting(undefined)}>
           <KindredReply text={inspecting.reason} />
           <div className="proposal-comparison">
-            {inspecting.before && (
-              <div>
-                <h3>Before</h3>
-                <pre>{JSON.stringify(inspecting.before, null, 2)}</pre>
-              </div>
-            )}
+            <div>
+              <h3>{inspecting.before ? 'Changes to review' : 'New card'}</h3>
+              {inspecting.before
+                ? <SuggestionDiff before={inspecting.before} after={inspecting.after} />
+                : <pre>{JSON.stringify(inspecting.after, null, 2)}</pre>}
+            </div>
             <div>
               <h3>Proposed · unsaved</h3>
               <LiveCardPreview card={inspecting.after} />
-              <pre>{JSON.stringify(inspecting.after, null, 2)}</pre>
             </div>
           </div>
         </EditorDialog>

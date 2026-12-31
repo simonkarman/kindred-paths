@@ -104,7 +104,7 @@ export function ToolHelp({ editor = false }: { editor?: boolean }) {
         <p>Live AI can search the collection, read individual cards, list set notes and read design documents. The scripted demo uses Harbor examples.</p>
         <h4>{editor ? 'This draft' : 'Selected cards'}</h4>
         {editor
-          ? <p>Change applies a single valid edit to this draft. Options lets you choose. Ask a question for an explanation.
+          ? <p>Change applies small edits like a rename immediately with Undo. Review redesigns before applying. Options lets you choose. Ask a question for an explanation.
             Kindred sees the original and current draft and the last 12 exchanges for this card. Reopen a saved conversation from Chats.</p>
           : <p>Choose cards to allow edits or removal. Kindred can also propose new cards. Review and apply each proposal separately. Mention your search to use it as context.</p>}
         <p>Only Save writes to your collection.</p>
