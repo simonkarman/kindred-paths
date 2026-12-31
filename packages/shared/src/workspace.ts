@@ -55,6 +55,7 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
       commands: z.array(DraftCommandSchema).min(1).max(200),
     })
     .strict(),
+  z.object({ type: z.literal('editors.dismiss'), ids: z.array(CardIdSchema) }).strict(),
   z.object({ type: z.literal('draft.save'), cid: CardIdSchema, expectedRevision: revision }).strict(),
   z
     .object({

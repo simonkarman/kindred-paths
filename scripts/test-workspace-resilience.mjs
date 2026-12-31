@@ -74,6 +74,7 @@ try {
   assert(cid, 'Run workspace acceptance first');
   await op({ type: 'editor.open', cid });
   await page.goto(base + '/search?q=set:gld', { waitUntil: 'domcontentloaded' });
+  await button('Show editors').click();
   await ready();
   // Sustained typing exceeding one wire batch must drain without losing commands.
   const batches = [];

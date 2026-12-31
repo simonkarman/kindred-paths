@@ -87,7 +87,7 @@ button:not(:disabled) { cursor: pointer; }
 .result-tools select { max-width: 40%; }
 .result-tools button { padding: 6px; border-radius: 4px; }
 .result-tools button[aria-pressed='true'] { color: var(--accent); background: #dfe9ec; }
-.workspace-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 16px; }
+.workspace-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 11px; }
 .collection-card img { width: 100%; height: 100%; object-fit: cover; }
 .thumb-error { display: grid; place-items: center; height: 100%; text-align: center; background: var(--color-line); }
 @container (max-width: 480px) {

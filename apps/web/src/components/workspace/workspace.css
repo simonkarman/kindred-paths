@@ -40,7 +40,7 @@
 }
 .workspace-collection > main:not(.chat-directory) {
   max-width: none;
-  padding: 24px;
+  padding: 16px;
 }
 .workspace-editor {
   display: flex;

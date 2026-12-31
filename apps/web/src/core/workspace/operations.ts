@@ -209,6 +209,13 @@ export async function applyWorkspaceCommand(raw: WorkspaceCommand): Promise<Work
         editorVisible(state, draft.card.cid);
         break;
       }
+      case 'editors.dismiss': {
+        // Only remove these tabs from the resume list. All drafts, including new cards, survive.
+        const dismissed = new Set(command.ids);
+        state.editors = state.editors.filter(cid => !dismissed.has(cid));
+        if (state.activeEditor && dismissed.has(state.activeEditor)) state.activeEditor = state.editors.at(-1) ?? null;
+        break;
+      }
       case 'editor.close': {
         const draft = draftById(state, command.cid, command.expectedRevision);
         if (isDraftDirty(draft) && !command.discard)

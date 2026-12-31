@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEditorView } from './editor-view';
 import { SiteHeader } from '../site-header';
-import { MessagesSquare, Plus, History, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { MessagesSquare, Plus, History, LayoutGrid, PanelRightOpen, ListX } from 'lucide-react';
 import {
   isDraftDirty,
   type DraftSession,
@@ -39,7 +40,8 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const [closing, setClosing] = useState<{ cid: string; revision: number }>(),
     [saving, setSaving] = useState(false);
   const [remoteComparison, setRemoteComparison] = useState<Workspace>();
-  const [editorHidden, setEditorHidden] = useState(false);
+  const view = useEditorView(state);
+  const [draftsOpen, setDraftsOpen] = useState(false);
   const [recent, setRecent] = useState<RecentChanges>(),
     [recentOpen, setRecentOpen] = useState(false);
   useEffect(() => {
@@ -80,34 +82,32 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     },
     [run, router],
   );
-  const act = useCallback(
-    (command: WorkspaceCommand) => {
-      void run(command).catch(() => {});
-    },
-    [run],
-  );
   const [faceRequest, setFaceRequest] = useState<{ cid: string; index: number }>();
   const browsing = pathname === '/' || pathname === '/search';
   const [lastSearch, setLastSearch] = useState('/');
   useEffect(() => {
     if (browsing && !params.has('chat')) setLastSearch(pathname + (params.size ? '?' + params.toString() : ''));
   }, [browsing, pathname, params]);
-  const activeEditor = selection || editorHidden || !browsing ? undefined : state?.activeEditor ?? undefined;
+  const activeEditor = selection || view.hidden || !browsing ? undefined : view.active;
   const showEditor = useCallback(() => {
-    setEditorHidden(false);
+
     setSelection(undefined);
     if (browsing && params.has('chat')) closeChat();
     if (pathname.startsWith('/card/')) router.replace(lastSearch);
     else if (!browsing) router.push(lastSearch);
   }, [browsing, pathname, lastSearch, router, params, closeChat]);
+  const reveal = useCallback((next: Workspace) => {
+    if (next.activeEditor) view.open(next.activeEditor);
+    showEditor();
+  }, [view.open, showEditor]);
   const openEditor = useCallback(
     (cid?: string, clone?: boolean, face?: number) => {
       if (cid && !clone && face !== undefined) setFaceRequest({ cid, index: face });
-      void run({ type: 'editor.open', cid, clone }).then(showEditor).catch(() => {
+      void run({ type: 'editor.open', cid, clone }).then(reveal).catch(() => {
         if (pathname.startsWith('/card/')) router.replace(lastSearch);
       });
     },
-    [run, showEditor, pathname, router, lastSearch],
+    [run, reveal, pathname, router, lastSearch],
   );
   const chooseCards = useCallback(() => setSelection({ ids: [] }), []);
   const changeCards = () => {
@@ -140,7 +140,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     const draft = current.current?.drafts[cid];
     if (!draft) return;
     if (isDraftDirty(draft)) setClosing({ cid, revision: draft.revision });
-    else act({ type: 'editor.close', cid, expectedRevision: draft.revision });
+    else void run({ type: 'editor.close', cid, expectedRevision: draft.revision }).then(() => view.close(cid)).catch(() => {});
   };
   const save = async (cid: string) => {
     const draft = current.current?.drafts[cid];
@@ -174,7 +174,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     });
     setComparison(undefined);
   };
-  const active = state?.activeEditor && state.drafts[state.activeEditor];
+  const active = view.active && state?.drafts[view.active];
   if (IS_STATIC_EXPORT)
     return (
       <>
@@ -185,7 +185,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const hasEditor = !!active && !!activeEditor && !isolated;
   return (
     <CollectionContext.Provider value={collectionActions}>
-      <SiteHeader demo={demo} onHome={() => setEditorHidden(true)} actions={!isolated && (<>
+      <SiteHeader demo={demo} onHome={view.hide} actions={!isolated && (<>
         <span className="sr-only" role="status">
           {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Drafts up to date'}
         </span>
@@ -201,15 +201,23 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
             <History size={16} /> <span>Recent changes</span>
           </button>
           <button aria-label="Chats" title="Chat history" onClick={() => router.push('/chats')}><MessagesSquare size={16} /><span>Chats</span></button>
-          {state?.editors.length ? (
-            <button
-              onClick={() => hasEditor ? setEditorHidden(true) : showEditor()}
-              aria-label={hasEditor ? 'Hide editors' : 'Show editors'}
-            >
-              {!hasEditor ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
-              <span>{state.editors.length}</span>
-            </button>
-          ) : null}
+          {!!view.drafts.length && <button aria-label="Other drafts" title="Other drafts" onClick={() => setDraftsOpen(true)}>
+            Drafts {view.drafts.length}
+          </button>}
+          {!!view.ids.length && <button
+            onClick={() => {
+              if (hasEditor) view.hide();
+              else { view.show(); showEditor(); }
+            }}
+            title={hasEditor ? 'Full gallery · keep editors open' : 'Show editors'}
+            aria-label={hasEditor ? 'Hide editors' : 'Show editors'}>
+            {hasEditor ? <LayoutGrid size={15} /> : <PanelRightOpen size={15} />}
+            <span>{hasEditor ? 'Gallery' : 'Editors ' + view.ids.length}</span>
+          </button>}
+          {hasEditor && <button aria-label="Close all editors" title="Close all editors · keep drafts"
+            onClick={() => void run({ type: 'editors.dismiss', ids: view.ids }).then(view.clear).catch(() => {})}>
+            <ListX size={17} />
+          </button>}
         </div>
       </>)} />
       {isolated ? (
@@ -277,9 +285,9 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
             <div className="workspace-collection">
               <ChatDirectoryContext.Provider value={{ state, showChat, newChat: () => void startChat([]), selecting,
                 resume: async thread => {
-                  await run({ type: 'editor.open', cid: thread.cid });
+                  const opened = await run({ type: 'editor.open', cid: thread.cid });
                   resumeThread(threads, thread);
-                  showEditor();
+                  reveal(opened);
                 },
               }}>
                 {children}
@@ -289,13 +297,13 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
               <aside className="workspace-editor" aria-label="Card editors">
                 <PanelTabs
                   label="Open editors"
-                  tabs={state.editors.map((cid) => ({
+                  tabs={view.ids.map((cid) => ({
                     id: cid,
                     title: state.drafts[cid].card.faces[0].name || 'Untitled',
                     dirty: isDraftDirty(state.drafts[cid]),
                   }))}
                   active={active.card.cid}
-                  onSelect={(id) => act({ type: 'panel.select', panel: 'editor', id })}
+                  onSelect={view.open}
                   onClose={close}
                 />
                 <CardEditor threads={threads}
@@ -329,9 +337,16 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           )}
         </div>
       )}
+      {draftsOpen && <EditorDialog title="Other drafts" onClose={() => setDraftsOpen(false)}>
+        <div className="chat-history-list">
+          {view.drafts.map(({ card }) => <button key={card.cid} onClick={() => {
+            setDraftsOpen(false);
+            openEditor(card.cid);
+          }}><strong>{card.faces[0].name || 'Untitled'}</strong><span>{card.cid}</span></button>)}
+        </div>
+      </EditorDialog>}
       {creating && <CreateCard close={() => setCreating(false)} create={async setup => {
-        await run({ type: 'editor.open', setup });
-        showEditor();
+        reveal(await run({ type: 'editor.open', setup }));
       }} />}
       {closing && state?.drafts[closing.cid] && (
         <EditorDialog title="Unsaved card" onClose={() => setClosing(undefined)}>
@@ -349,7 +364,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
                   expectedRevision: closing.revision,
                   discard: true,
                 })
-                  .then(() => setClosing(undefined))
+                  .then(() => { view.close(closing.cid); setClosing(undefined); })
                   .catch(() => {})
               }
             >
@@ -362,6 +377,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
                     const latest = current.current?.drafts[closing.cid];
                     if (!latest || isDraftDirty(latest)) return;
                     await run({ type: 'editor.close', cid: closing.cid, expectedRevision: latest.revision });
+                    view.close(closing.cid);
                     setClosing(undefined);
                   })
                   .catch(() => {})
@@ -433,9 +449,9 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
                       expectedRevision: draft?.revision,
                       expectedHead: recent.head!,
                     })
-                      .then(() => {
+                      .then(next => {
                         setRecentOpen(false);
-                        showEditor();
+                        reveal(next);
                       })
                       .catch(() => {});
                   }}
