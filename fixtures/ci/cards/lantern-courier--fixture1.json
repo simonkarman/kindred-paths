@@ -1,0 +1,19 @@
+{
+  "layout": "normal",
+  "rarity": "uncommon",
+  "collectorNumber": 1,
+  "tags": { "golden": true },
+  "faces": [
+    {
+      "name": "Lantern Courier",
+      "manaCost": { "generic": 1, "white": 1 },
+      "types": ["creature"],
+      "subtypes": ["human", "scout"],
+      "rules": [
+        { "variant": "keyword", "content": "vigilance" },
+        { "variant": "ability", "content": "{2}{w}: Another target creature gets +1/+1 until end of turn." }
+      ],
+      "pt": { "power": 2, "toughness": 2 }
+    }
+  ]
+}
