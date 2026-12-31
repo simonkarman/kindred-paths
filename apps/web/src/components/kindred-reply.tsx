@@ -101,6 +101,8 @@ export function ToolHelp({ editor = false }: { editor?: boolean }) {
     {open && <EditorDialog title="What can Kindred do?" onClose={() => setOpen(false)}>
       <div className="kindred-reply">
         <h4>Research</h4>
+        <p>Use Copy ID on a saved chat and paste the reference here to include its recent messages.
+          You can reference up to three chats. Each includes the last 12,000 characters.</p>
         <p>Live AI can search the collection, read individual cards, list set notes and read design documents. The scripted demo uses Harbor examples.</p>
         <h4>{editor ? 'This draft' : 'Selected cards'}</h4>
         {editor

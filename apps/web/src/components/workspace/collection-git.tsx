@@ -118,7 +118,7 @@ export function PublishPanel({
           </button>
         )}
       </div>
-      {!files.length && !busy && !notice && <p>No local file changes.</p>}
+      {!files.length && !busy && !notice && <p>No uncommitted changes.</p>}
       {!!files.length && (
         <>
           <label>

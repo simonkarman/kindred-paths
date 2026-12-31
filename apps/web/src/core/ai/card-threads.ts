@@ -11,6 +11,7 @@ import { anthropicProvider, type AIProvider } from './provider';
 
 export type ThreadSummary = { id: string; cid: string; name: string; title: string; at: string };
 export type CardThread = ThreadSummary & {
+  archived?: boolean;
   turns: { question: string; result: EditorAIResult; chosen?: number }[];
 };
 

@@ -61,9 +61,9 @@ export function ChatDirectory() {
       <section className="saved-thread">
         <div><strong>{viewing.name}</strong>
           <CopyChat id={viewing.id} />
-          <button onClick={() => void resume(viewing).catch(() => setError('Could not open this card. Its conversation is still available.'))}>
+          {viewing.archived ? <small>Archived · Harbor demo</small> : <button onClick={() => void resume(viewing).catch(() => setError('Could not open this card. Its conversation is still available.'))}>
             Continue in editor ↗
-          </button>
+          </button>}
         </div>
         {error && <p role="alert">{error}</p>}
         {viewing.turns.map(({ question, result, chosen }, index) => <article key={index}>

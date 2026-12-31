@@ -99,7 +99,10 @@ async function activate() {
   await upload(s3, Bucket, backup, raw);
   const changes = {};
   for (const [file, value] of Object.entries(files)) {
-    if (/^workspace\/[0-9a-f]{64}\/card-threads\/[a-f0-9-]{36}\.json$/.test(file)) changes[file] = value;
+    if (/^workspace\/[0-9a-f]{64}\/card-threads\/[a-f0-9-]{36}\.json$/.test(file)) {
+      const thread = JSON.parse(Buffer.from(value, 'base64'));
+      changes[file] = Buffer.from(JSON.stringify({ ...thread, archived: true })).toString('base64');
+    }
     if (!/^workspace\/[0-9a-f]{64}\/workspace.json$/.test(file)) continue;
     const state = JSON.parse(Buffer.from(value, 'base64'));
     if (state.chats.some(c => c.busy)) throw new Error('Wait for any active chats to finish');
