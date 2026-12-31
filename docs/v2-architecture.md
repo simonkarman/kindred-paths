@@ -4,7 +4,7 @@
 
 > The editor stores completed per-card conversations separately from collection chats.
 > Both are accessible from Chats. Saving a card remains explicit.
-> See [the hosting proposal](v2-hosting.md) for a possible AWS migration.
+> The [hosted Harbor pilot](../infra/README.md) runs on AWS. The [hosting proposal](v2-hosting.md) covers the remaining production migration.
 
 
 > Editor delivery (2026-09-15): browser rendering, the standalone editor, and the persistent

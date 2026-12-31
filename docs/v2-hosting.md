@@ -1,7 +1,8 @@
 # A hosted Kindred Paths
 
-**Proposal.** Keep the local app available. Pilot a hosted Harbor demo before
-moving any collection. Use one authoritative store per collection to avoid
+**Pilot status.** The [Harbor deployment](../infra/README.md) runs the dynamic app behind an access gateway. Guests see one server-scoped set. Invited editors use the full synthetic collection. The current versioned S3 snapshot is temporary. No private collection data has been migrated.
+
+**Production proposal.** Keep the local app available. Use one authoritative store per collection to avoid
 conflicting edits from Git, the web app, the CLI and MCP.
 
 ## What to reuse

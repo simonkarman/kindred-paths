@@ -1,6 +1,8 @@
 # Kindred Paths
 A tool for managing a collection of custom Magic the Gathering cards. Created by [Simon Karman](https://simonkarman.nl).
 
+[Hosted Harbor pilot](https://kindred-paths.aws.karman.dev/) · [Access, storage and CDK deployment](infra/README.md)
+
 ## V2 editor
 
 Use Node.js 22.22.1 or later in the 22.x series and npm from the repository root. The editor reads the local
