@@ -142,3 +142,22 @@ test('production AI adapter researches cards and set documents through read tool
     else process.env.ANTHROPIC_API_KEY = keyBefore;
   }
 });
+
+test('AI billing failures identify the next step without storing raw provider errors', async () => {
+  const previous = globalThis.fetch, original = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'test-only';
+  try {
+    globalThis.fetch = async () => Response.json({
+      error: { message: 'Your credit balance is too low. Private details.' },
+    }, { status: 400 });
+    await assert.rejects(anthropicProvider({ system: '', prompt: '', documents: [] }), (error: Error) => {
+      assert.match(error.message, /API credits/);
+      assert.doesNotMatch(error.message, /Private details/);
+      return true;
+    });
+  } finally {
+    globalThis.fetch = previous;
+    if (original === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = original;
+  }
+});

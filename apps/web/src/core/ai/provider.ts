@@ -87,12 +87,23 @@ export const anthropicProvider: AIProvider = async ({ system, prompt, signal, do
       }),
       signal: combined,
     });
-    if (!response.ok)
-      throw new OperationError(
-        `AI provider returned ${response.status}. Retry the request.`,
-        502,
-        'ai_provider_error',
-      );
+    if (!response.ok) {
+      // The chat persists error strings. Do not copy upstream bodies, request data or credentials into it.
+      const body = await response.json().catch(() => null);
+      const detail = String(body?.error?.message ?? '');
+      let message = `Anthropic returned ${response.status}. Try again later.`;
+      if (/credit balance|billing|insufficient credits/i.test(detail))
+        message = 'Anthropic needs API credits. Check billing for the account that owns ANTHROPIC_API_KEY.';
+      else if (response.status === 401)
+        message = 'Anthropic rejected the API key. Check ANTHROPIC_API_KEY and restart the server.';
+      else if (response.status === 403 || response.status === 404)
+        message = 'Check that your Anthropic API key can use the configured KP_AI_MODEL.';
+      else if (response.status === 429)
+        message = 'Anthropic rate limit reached. Wait before sending again.';
+      else if (response.status === 400)
+        message = 'Anthropic rejected the request. Check the model and try a shorter prompt.';
+      throw new OperationError(message, 502, 'ai_provider_error');
+    }
     const result = (await response.json()) as { content: Content[] };
     const calls = result.content.filter((c) => c.type === 'tool_use');
     if (!calls.length) {
