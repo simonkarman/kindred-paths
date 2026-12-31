@@ -13,7 +13,7 @@ case "${1:-}" in
     ;;
   app)
     : "${BASE_IMAGE:?Set BASE_IMAGE to the immutable pilot base image URI}"
-    git archive HEAD -- package.json package-lock.json apps/web packages scripts/demo infra/package.json infra/runtime infra/Dockerfile | tar -xf - -C "$stage"
+    git archive HEAD -- eslint.config.mjs package.json package-lock.json apps/web packages scripts/demo infra/package.json infra/runtime infra/Dockerfile | tar -xf - -C "$stage"
     sed -i.bak "s|^FROM pilot-base$|FROM $BASE_IMAGE|" "$stage/infra/Dockerfile"
     ;;
   *) echo 'Usage: bash scripts/build-cloud.sh base|app' >&2; exit 1 ;;

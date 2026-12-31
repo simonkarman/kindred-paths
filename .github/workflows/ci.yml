@@ -39,6 +39,9 @@ jobs:
       - name: Typecheck (all packages)
         run: npm run typecheck
 
+      - name: Test hosted access and synthesize CDK
+        run: npm test -w @kindred-paths/infra && npm run synth
+
       - name: Test SDK and CLI
         run: npm run test:sdk && npm run test:cli
 

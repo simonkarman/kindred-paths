@@ -16,7 +16,7 @@
     "typecheck:web": "npm run typecheck -w @kindred-paths/web",
     "typecheck:renderer": "npm run typecheck -w @kindred-paths/renderer",
     "typecheck:shared": "npm run typecheck -w @kindred-paths/shared",
-    "typecheck": "npm run typecheck:shared && npm run typecheck:renderer && npm run typecheck:web && npm run typecheck:sdk && npm run typecheck:cli",
+    "typecheck": "npm run typecheck:shared && npm run typecheck:renderer && npm run typecheck:web && npm run typecheck:sdk && npm run typecheck:cli && npm run typecheck -w @kindred-paths/infra",
     "lint": "eslint .",
     "lint:all": "npm run lint --workspaces",
     "generate-goldens": "npm run build:packages && node scripts/generate-goldens.mjs",
