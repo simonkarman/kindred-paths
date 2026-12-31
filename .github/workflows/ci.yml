@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [v2]
+    branches: [v2, v2-editor]
   pull_request:
   workflow_dispatch:
 
@@ -21,7 +21,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '>=22.22.1 <23'
           cache: npm
 
       - run: npm ci
@@ -52,7 +52,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '>=22.22.1 <23'
           cache: npm
 
       - run: npm ci
@@ -60,9 +60,7 @@ jobs:
       - name: Run renderer unit tests
         run: npm run build:packages && npm test -w @kindred-paths/renderer
 
-  # ── Full golden-image regression. Needs the CardConjurer clone; slow on cache miss.
-  # Runs on pushes to v2 and on every PR. Skip elsewhere so branch-push feedback stays
-  # fast (workflow_dispatch is always available for manual runs).
+  # Exercise the renderer against synthetic data. Full private regression runs locally.
   goldens:
     name: Golden image regression
     runs-on: ubuntu-latest
@@ -89,23 +87,9 @@ jobs:
         with:
           path: kindred-paths
 
-      # Collection is needed for cards/, art/, symbols/, goldens/. Checked out as a
-      # sibling directory so scripts/{generate,test}-goldens.mjs (which now honour
-      # KP_COLLECTION_PATH) can find it. If your collection repo has a different name,
-      # edit the `repository` field below.
-      #
-      # If the collection is private, add a repo-scoped PAT as a secret named
-      # KP_COLLECTION_TOKEN and uncomment the `token` line.
-      - name: Checkout collection
-        uses: actions/checkout@v4
-        with:
-          repository: simonkarman/kindred-paths-collection
-          path: collection
-          # token: ${{ secrets.KP_COLLECTION_TOKEN }}
-
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '>=22.22.1 <23'
           cache: npm
           cache-dependency-path: kindred-paths/package-lock.json
 
@@ -138,18 +122,6 @@ jobs:
           path: kindred-paths/packages/renderer/external/cardconjurer
           key: cardconjurer-${{ steps.cc_pin.outputs.sha }}
 
-      # Cache the on-disk render cache (.cache/renders/), keyed on card JSON + art
-      # bytes + kindred-paths renderer source hash. Content-hash keyed inside; a partial
-      # match (via restore-keys) means only cards whose inputs actually changed re-render.
-      - name: Restore render cache
-        uses: actions/cache@v4
-        with:
-          path: kindred-paths/.cache/renders
-          key: renders-${{ hashFiles('collection/cards/**/*.json', 'collection/art/**') }}-${{ hashFiles('kindred-paths/packages/renderer/src/**') }}
-          restore-keys: |
-            renders-${{ hashFiles('collection/cards/**/*.json', 'collection/art/**') }}-
-            renders-
-
       - name: Setup CardConjurer
         working-directory: kindred-paths
         run: npm run setup:cardconjurer
@@ -163,17 +135,18 @@ jobs:
       - name: Run goldens
         working-directory: kindred-paths
         env:
-          KP_COLLECTION_PATH: ${{ github.workspace }}/collection
+          KP_COLLECTION_PATH: ${{ github.workspace }}/kindred-paths/fixtures/ci
         run: npm run test:golden
 
       # If goldens fail, upload the HTML report + diff PNGs as an artifact so we can
       # download and inspect them locally.
       - name: Upload golden diff report on failure
-        if: failure()
+        if: failure() && hashFiles('kindred-paths/fixtures/ci/goldens/report.html') != ''
         uses: actions/upload-artifact@v4
         with:
           name: golden-diff-report
           path: |
-            collection/goldens/report.html
-            collection/goldens/.report/
+            kindred-paths/fixtures/ci/goldens/report.html
+            kindred-paths/fixtures/ci/goldens/.report/
+          include-hidden-files: true
           retention-days: 14
