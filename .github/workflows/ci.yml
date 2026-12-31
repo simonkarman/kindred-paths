@@ -2,13 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [v2, v2-editor]
+    branches: [main, v2, v2-editor]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  queue: max
 
 jobs:
   # ── Fast job: lint, typecheck, per-package builds, apps/web build.
@@ -47,6 +50,17 @@ jobs:
 
       - name: Build apps/web (dynamic mode)
         run: npm run build -w @kindred-paths/web
+
+      - name: Check search editing in Chromium
+        env:
+          KP_COLLECTION_PATH: ${{ github.workspace }}/fixtures/ci
+        run: |
+          npm run setup:chromium
+          node node_modules/next/dist/bin/next start apps/web -p 4682 -H 127.0.0.1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:4682/sets
+          node scripts/test-search.mjs
 
   # ── Renderer unit tests (packages/renderer/src/__tests__/cache.test.ts).
   # No CardConjurer, no renders — a pure unit-test job.
@@ -142,3 +156,48 @@ jobs:
             kindred-paths/fixtures/ci/goldens/.report/
           include-hidden-files: true
           retention-days: 14
+
+  deploy:
+    name: Publish to AWS
+    needs: [quick, renderer-tests, goldens]
+    if: github.repository == 'simonkarman/kindred-paths' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      KP_AWS_ACCOUNT: '343891447419'
+      KP_ZONE_ID: Z04126372F0B9TB37900L
+      CDK_DISABLE_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '>=22.22.1 <23'
+          cache: npm
+      - run: npm ci
+      - name: Read the renderer pin for the extra frame pack
+        id: frames
+        run: |
+          node --experimental-strip-types --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import { CARDCONJURER_PIN as pin } from './packages/renderer/src/cardconjurer/pin.ts';
+          console.log('sha=' + pin.sha);
+          console.log('repo=' + new URL(pin.repo).pathname.slice(1).replace(/\.git$/, ''));
+          JS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ steps.frames.outputs.repo }}
+          ref: ${{ steps.frames.outputs.sha }}
+          path: packages/renderer/external/cardconjurer
+          persist-credentials: false
+          sparse-checkout: img/frames/textless/2022
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
+        with:
+          role-to-assume: arn:aws:iam::343891447419:role/kindred-paths-github-deploy
+          role-session-name: kindred-paths-deploy-${{ github.run_id }}
+          aws-region: eu-west-1
+          allowed-account-ids: ${{ env.KP_AWS_ACCOUNT }}
+      - run: bash scripts/publish-main.sh

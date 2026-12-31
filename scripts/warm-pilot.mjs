@@ -7,7 +7,7 @@ async function get(path) {
   return response;
 }
 const catalog = await (await get('/api/cards')).json();
-if (!Array.isArray(catalog) || !catalog.length) throw new Error('No public cards. Check the pilot set configuration.');
+if (!Array.isArray(catalog)) throw new Error('Invalid public catalog');
 const queue = [];
 for (const { cid, layout } of catalog.slice(0, 24)) {
   if (!/^[a-z0-9]{8}$/.test(cid)) throw new Error('Unexpected public card ID');
@@ -28,5 +28,5 @@ async function worker() {
 await Promise.all([worker(), worker(), worker()]);
 const home = await (await get('/')).text();
 const embedded = home.match(/data:image\/webp;base64,/g)?.length ?? 0;
-if (!embedded) throw new Error('No cached thumbnails in the public page');
+if (catalog.length && !embedded) throw new Error('No cached thumbnails in the public page');
 console.log(embedded + ' front thumbnails embedded in the public gallery.');

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy an already built immutable app tag to the Harbor pilot only.
+# Deploy an already built immutable app tag to the hosted collection.
 set -euo pipefail
 cd "$(dirname "$0")/../infra"
 export AWS_REGION=eu-west-1

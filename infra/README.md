@@ -75,6 +75,14 @@ The public page checks the saved scope before serving a thumbnail, a preview, a 
 
 Lambda and CodeBuild have no running instances to pay for between requests and builds. S3 objects, logs and ECR layers persist. Use the existing base tag when possible. Each new app image adds storage even if builds are within the shared small-instance allowance. Before removing obsolete images check the Lambda image URI, the pinned base and any required rollback version. The budget notification filters `project=kindred-paths`, is in USD and covers actual monthly tagged costs. It cannot stop usage or account for costs without that tag. It is managed separately from the CDK stacks. Recheck the exchange rate and the shared AWS allowances when reviewing bills. Anthropic usage is billed separately.
 
+## Publishing from GitHub
+
+Push to `main` to queue a release. The CI workflow checks the build, search in Chromium, access controls, SDK, CLI and renderer goldens before the deployment job receives AWS credentials. Branch pushes to `v2` and `v2-editor` and pull requests only run checks. Use **Actions → CI → Run workflow** on main to retry. Check the job summary for the deployed image number and commit.
+
+GitHub assumes `kindred-paths-github-deploy` through the account's existing OIDC provider. The trust policy matches this repository's exact main branch subject. To check the prefix after a repository transfer or a GitHub OIDC migration, run `gh api repos/simonkarman/kindred-paths/actions/oidc/customization/sub`. Use the reported prefix followed by `:ref:refs/heads/main` in the role and its test. Keep production credentials and private collection files out of GitHub. Review changes to main carefully because the CDK bootstrap deploy role can change infrastructure.
+
+Each release uses the current pinned base image, stages tracked app source and extra frames, waits for CodeBuild, deploys PilotStack through CDK, then checks the public gallery. The separate certificate, builder and GitHub access stacks are owner-managed. When upgrading the base, update its number in `scripts/publish-main.sh`. Avoid running a manual build during a release because the project shares a source key. CodeBuild usage and retained ECR layers can add costs.
+
 ## Build and deploy
 
 Use Node 22 and npm at the repository root. Deployment requires the approved AWS account, a bootstrapped CDK environment in eu-west-1 and us-east-1, and the Route 53 hosted zone. The site incurs AWS costs while deployed. Review retained ECR images periodically and keep both the active image and its base.
@@ -92,6 +100,13 @@ export KP_ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name aws.karman.
 ```
 
 For initial setup, deploy the certificate and builder from `infra/` with `../node_modules/.bin/cdk deploy CertificateStack BuildStack`.
+Once the builder exists, install the GitHub role from the repository root with the exported account settings. This assumes the account already has the GitHub OIDC provider.
+
+```sh
+bucket=$(aws cloudformation describe-stacks --stack-name kindred-paths-build --query "Stacks[0].Outputs[?OutputKey=='SourceBucket'].OutputValue" --output text)
+(cd infra && ../node_modules/.bin/cdk deploy GithubStack --exclusively -c sourceBucket="$bucket")
+```
+
 Provision `/kindred-paths/pilot/anthropic` separately in Systems Manager Parameter Store as a standard SecureString using the default AWS-managed key. Never add keys to CDK context, the build environment, or source archives.
 
 Run `bash scripts/build-cloud.sh base` when the pinned renderer, Playwright or system packages change. Wait for CodeBuild success. The immutable image tag is the build number.
