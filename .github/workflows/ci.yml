@@ -66,23 +66,6 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     steps:
-      # CardConjurer's checked-out working tree is ~2 GB of frame/symbol PNGs. The
-      # default ubuntu-latest runner only has ~14 GB free at job start (most of the
-      # 75 GB disk is pre-installed toolchains we don't use here), which isn't
-      # reliably enough headroom once the collection + node_modules + render cache
-      # are also on disk. Strip the unused pre-installed toolchains first to free up
-      # ~30-40 GB before we clone anything.
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          swap-storage: true
-          docker-images: true
-          tool-cache: true
-
       - uses: actions/checkout@v4
         with:
           path: kindred-paths
@@ -97,34 +80,37 @@ jobs:
         working-directory: kindred-paths
         run: npm ci
 
-      # setup:cardconjurer reads the pinned SHA from dist/cardconjurer/pin.js, and
-      # test:golden imports the renderers from dist/index.js — both need a build first.
       - name: Build workspace packages
         working-directory: kindred-paths
         run: npm run build:packages
 
-      - name: Read pinned CardConjurer SHA
+      - name: Read pinned CardConjurer source
         id: cc_pin
         working-directory: kindred-paths
-        # Grep the SHA out of the pin.ts literal — avoids booting node just to import a
-        # single constant, and works before any npm install has happened.
         run: |
-          SHA=$(grep -oE "sha:\s*'[0-9a-f]{40}'" packages/renderer/src/cardconjurer/pin.ts | grep -oE "[0-9a-f]{40}")
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "Pinned CardConjurer SHA: $SHA"
+          node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import { CARDCONJURER_PIN as pin } from './packages/renderer/dist/cardconjurer/pin.js';
+          console.log('sha=' + pin.sha);
+          console.log('repo=' + new URL(pin.repo).pathname.slice(1).replace(/\.git$/, ''));
+          JS
 
-      # Cache the CardConjurer partial clone, keyed on the pinned SHA. First run per pin
-      # takes ~4 min (blobless partial clone via `npm run setup:cardconjurer`); cached runs
-      # skip the network entirely.
-      - name: Restore CardConjurer clone cache
-        uses: actions/cache@v4
+      # Only M15 frames are used by the public fixture. Avoid a multi-GB full checkout.
+      - name: Checkout pinned renderer assets
+        uses: actions/checkout@v4
         with:
+          repository: ${{ steps.cc_pin.outputs.repo }}
+          ref: ${{ steps.cc_pin.outputs.sha }}
           path: kindred-paths/packages/renderer/external/cardconjurer
-          key: cardconjurer-${{ steps.cc_pin.outputs.sha }}
-
-      - name: Setup CardConjurer
-        working-directory: kindred-paths
-        run: npm run setup:cardconjurer
+          persist-credentials: false
+          sparse-checkout: |
+            creator
+            css
+            fonts
+            js
+            img/frames/m15
+            img/manaSymbols
+            img/setSymbols
+            img/watermarks
 
       - name: Verify core and install the pinned Chromium
         working-directory: kindred-paths
