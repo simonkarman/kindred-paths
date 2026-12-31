@@ -4,13 +4,13 @@
 // on individual files (the tsc CLI's behavior with per-file args disables tsconfig
 // options like `paths`, `types`, etc.), so we always check the whole package.
 //
-// Usage: node scripts/lint-staged-typecheck.mjs <web|renderer|shared>
+// Usage: node scripts/lint-staged-typecheck.mjs <web|renderer|shared|sdk>
 
 import { spawnSync } from 'node:child_process';
 
 const target = process.argv[2];
-if (!target || !['web', 'renderer', 'shared'].includes(target)) {
-  console.error('usage: lint-staged-typecheck.mjs <web|renderer|shared>');
+if (!target || !['web', 'renderer', 'shared', 'sdk'].includes(target)) {
+  console.error('usage: lint-staged-typecheck.mjs <web|renderer|shared|sdk>');
   process.exit(2);
 }
 
