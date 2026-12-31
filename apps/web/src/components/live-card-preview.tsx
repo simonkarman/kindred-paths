@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SerializedCard } from '@kindred-paths/shared';
 import { BrowserPreview, draftToRenderables, type Renderable, type SetMetadata, type PreviewResult } from '@kindred-paths/renderer/cardconjurer/browser';
 
-function PreviewFace({ value, index, label, paused, selected, onSelect }: {
-  value?: Renderable; index: number; label: string; paused?: string; selected?: boolean; onSelect?: () => void;
+function PreviewFace({ value, index, label, paused, selected, nativeSize, onSelect }: {
+  value?: Renderable; index: number; label: string; paused?: string; nativeSize?: boolean; selected?: boolean; onSelect?: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const session = useRef<BrowserPreview | null>(null);
@@ -12,7 +12,26 @@ function PreviewFace({ value, index, label, paused, selected, onSelect }: {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    const preview = new BrowserPreview(canvas.current!, (result: PreviewResult) => {
+    const display = canvas.current!;
+    // Chromium can alias fine strokes when CSS shrinks a 2010px canvas to a small
+    // panel. Downsample from the original once per edit or resize, at display density.
+    // The diagnostics page still exposes the full native raster for pixel checks.
+    const source = nativeSize ? display : document.createElement('canvas');
+    const paint = () => {
+      if (source === display || !display.clientWidth) return;
+      const width = Math.min(source.width, Math.round(display.clientWidth * window.devicePixelRatio));
+      const height = Math.round(width * source.height / source.width);
+      if (display.width !== width) display.width = width;
+      if (display.height !== height) display.height = height;
+      const ctx = display.getContext('2d')!;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(source, 0, 0, width, height);
+    };
+    const observer = new ResizeObserver(paint);
+    if (!nativeSize) observer.observe(display);
+    const preview = new BrowserPreview(source, (result: PreviewResult) => {
+      paint();
       setReady(true); setFailed(false); setStatus('Live preview');
       canvas.current!.dataset.revision = String(result.revision);
       canvas.current!.dataset.rendered = result.source;
@@ -20,8 +39,8 @@ function PreviewFace({ value, index, label, paused, selected, onSelect }: {
       canvas.current!.dataset.mode = result.mode;
     }, error => { setFailed(true); setStatus(error.message); });
     session.current = preview;
-    return () => { preview.dispose(); session.current = null; };
-  }, []);
+    return () => { observer.disconnect(); preview.dispose(); session.current = null; };
+  }, [nativeSize]);
   useEffect(() => {
     if (value) { setStatus(ready ? 'Updating preview…' : 'Preparing preview…'); session.current?.update(value); }
     else { session.current?.invalidate(); setStatus(paused ? 'Preview paused · last image retained' : 'Loading preview context…'); }
@@ -41,7 +60,7 @@ function PreviewFace({ value, index, label, paused, selected, onSelect }: {
 }
 
 /** Takes the same draft snapshot for keyboard, UI and AI edits. Never saves or reads saved card renders. */
-export function LiveCardPreview({ card, activeFace, onFaceSelect }: { card: SerializedCard; activeFace?: number; onFaceSelect?: (index: number) => void }) {
+export function LiveCardPreview({ card, activeFace, onFaceSelect, nativeSize }: { card: SerializedCard; nativeSize?: boolean; activeFace?: number; onFaceSelect?: (index: number) => void }) {
   const [context, setContext] = useState<{ key: string; sets: SetMetadata[] }>();
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
@@ -65,7 +84,7 @@ export function LiveCardPreview({ card, activeFace, onFaceSelect }: { card: Seri
   return <div className="w-full" data-live-preview>
     <div className="flex items-start justify-center gap-4">
       {Array.from({ length: count }, (_, i) => <PreviewFace key={`${card.cid}-${i}`} value={values[i]} index={i} paused={renderError}
-        selected={activeFace === i} onSelect={count > 1 && onFaceSelect ? () => onFaceSelect(i) : undefined}
+        nativeSize={nativeSize} selected={activeFace === i} onSelect={count > 1 && onFaceSelect ? () => onFaceSelect(i) : undefined}
         label={count === 2 ? i === 0 ? 'Front face' : 'Back face' : card.layout === 'adventure' ? 'Main face + adventure' : 'Card'} />)}
     </div>
     {renderError && <p role="alert" className="mt-3 text-sm text-amber-800">Preview paused: {renderError}. Your draft is still editable. <button className="underline" onClick={() => setRetry(r => r + 1)}>Retry preview</button></p>}

@@ -43,7 +43,7 @@ export function RendererLab({ cards }: { cards: SerializedCard[] }) {
           {error && <p role="alert">{error}</p>}
         </details>
       </section>
-      <aside className={`sticky top-6 mx-auto w-full ${card.faces.length === 1 ? 'max-w-[360px]' : 'max-w-xl'}`}><LiveCardPreview key={generation} card={card} /></aside>
+      <aside className={`sticky top-6 mx-auto w-full ${card.faces.length === 1 ? 'max-w-[360px]' : 'max-w-xl'}`}><LiveCardPreview nativeSize key={generation} card={card} /></aside>
     </div>
   </main>;
 }
