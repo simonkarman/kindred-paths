@@ -73,6 +73,13 @@ try {
   await button('Start chat').click();
   await page.getByRole('dialog', { name: 'New Chat' }).waitFor();
   const firstChat = (await state()).activeChat;
+  await button('Rename chat').click();
+  const chatName = page.getByLabel('Chat name', { exact: true });
+  await chatName.fill('   ');
+  assert(await button('Rename').isDisabled());
+  await chatName.fill('Golden examples');
+  await chatName.press('Enter');
+  await page.getByRole('dialog', { name: 'Golden examples' }).waitFor();
   await sendChatMessage({ chatId: firstChat, requestId: crypto.randomUUID(), prompt: 'Initial question', useDrafts: false },
     async () => ({ blocks: [{ type: 'text', text: 'Ready.' }], actions: [] }));
   await page.getByRole('textbox', { name: 'Message Kindred' }).fill('A persistent unfinished thought');
@@ -95,6 +102,13 @@ try {
   );
   await ready();
   assert.equal(await page.getByRole('tablist', { name: 'Open editors' }).count(), 1);
+  assert.equal(await page.locator('.site-header .drawer-toggle, .site-header .close-editors').count(), 0);
+  await button('Hide editors').click();
+  await button('Resume Manual workspace draft').waitFor();
+  await page.keyboard.press('Meta+k');
+  assert.equal(await page.getByRole('dialog', { name: 'Card commands' }).count(), 0);
+  await button('Resume Golden Thirteen').click();
+  await button('Close all editors').waitFor();
   await page.reload();
   await ready();
   const reopen = async () => {
