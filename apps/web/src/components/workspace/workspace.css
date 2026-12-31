@@ -701,7 +701,7 @@
 .selection-start:disabled { opacity: .48; }
 .conversation-intro { margin: auto; padding: 30px 16px; text-align: center; }
 .conversation-intro h2, .chat-directory h1 { font: 28px var(--heading); }
-.conversation-intro p, .chat-directory p { color: var(--color-muted); margin-top: 12px; }
+.conversation-intro p, .chat-directory > p { color: var(--color-muted); margin-top: 12px; }
 .chat-directory { max-width: 800px; margin: 6vh auto; padding: 0 20px; }
 .chat-directory > div, .chat-directory button { display: flex; align-items: center; gap: 10px; }
 .chat-directory > div { justify-content: space-between; }
@@ -719,3 +719,14 @@
   .selection-bar strong { margin-right: auto; }
   .conversation-intro h2 { font-size: 22px; }
 }
+.chat-directory nav { display: flex; gap: 20px; margin-top: 16px; border-bottom: 1px solid var(--color-line); }
+.chat-directory nav button { padding: 8px 0; color: var(--color-muted); font-size: 13px; }
+.chat-directory nav button[aria-pressed=true] { border-bottom: 2px solid var(--accent); color: var(--accent); }
+.saved-thread { width: min(100%, 740px); margin: 0 auto; padding: 0 16px 32px; overflow-y: auto; line-height: 1.65; }
+.saved-thread > div { position: sticky; top: 0; background: white; padding: 18px 0; display: flex; justify-content: space-between; gap: 10px; }
+.saved-thread > div button, .saved-thread summary { color: var(--accent); cursor: pointer; }
+.saved-thread article { padding: 24px 0; border-top: 1px solid var(--color-line); }
+.saved-thread .ai-question { margin: 6px 0 14px; }
+.saved-thread .ai-speaker { color: #966e25; }
+.saved-thread .ai-field-change { padding: 8px 0; }
+.saved-thread pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }

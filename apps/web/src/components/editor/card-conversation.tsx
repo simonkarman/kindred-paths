@@ -6,15 +6,28 @@ import {
 } from '@kindred-paths/shared';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
 import { ChatScreen, ExpandChat, NextMessage } from '../chat-screen';
+import type { CardThread } from '@/core/ai/card-threads';
 import { ModelPicker } from '../model-picker';
 
 type Turn = {
+  historical?: boolean;
   question: string;
   result: EditorAIResult;
   applied?: { revision: number; fields: string; label: string };
 };
-// Owned by this browser page. Switching editor tabs keeps independent conversations.
-export type CardThreads = Map<string, { turns: Turn[]; prompt: string; model?: string }>;
+// The page caches unsent text. Completed exchanges live in the server's thread archive.
+export type CardThreads = Map<string, { id: string; turns: Turn[]; prompt: string; model?: string }>;
+
+export function resumeThread(threads: CardThreads, thread: CardThread) {
+  const turns = thread.turns.map(({ question, result, chosen }) => {
+    const option = chosen === undefined ? undefined : result.options[chosen];
+    return { question, result, historical: true, applied: option && {
+      revision: -1, label: option.label, fields: option.patches.map(p => p.property).join(', '),
+    } };
+  });
+  const previous = threads.get(thread.cid);
+  threads.set(thread.cid, { id: thread.id, turns, prompt: previous?.id === thread.id ? previous.prompt : '', model: previous?.model });
+}
 
 function context(turn: Turn) {
   const { question, result, applied } = turn;
@@ -28,6 +41,8 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
 }) {
   const { cid } = state.card;
   const layout = new Layout(state.card.layout);
+  const [id, setId] = useState(() => threads.get(cid)?.id ?? crypto.randomUUID());
+  const [choiceError, setChoiceError] = useState(false);
   const [turns, setTurns] = useState<Turn[]>(() => threads.get(cid)?.turns ?? []);
   const [model, setModel] = useState<string | undefined>(() => threads.get(cid)?.model);
   const [prompt, setPrompt] = useState(() => threads.get(cid)?.prompt ?? '');
@@ -42,8 +57,8 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
   current.current = state;
   const transcript = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    threads.set(cid, { turns, model, prompt: prompt || (aiBusy ? question : '') });
-  }, [threads, cid, turns, prompt, model, aiBusy, question]);
+    threads.set(cid, { id, turns, model, prompt: prompt || (aiBusy ? question : '') });
+  }, [threads, cid, id, turns, prompt, model, aiBusy, question]);
   useEffect(() => () => aiController.current?.abort(), []);
   useEffect(() => {
     const panel = transcript.current;
@@ -53,13 +68,17 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
       ? panel.scrollHeight - last.clientHeight : panel.scrollHeight;
   }, [turns, aiBusy, collapsed, full]);
 
-  const apply = (turn: Turn, index: number) => {
+  const apply = (turn: Turn, index: number, turnIndex = turns.length) => {
     const draft = current.current;
     if (draft.revision !== turn.result.revision) return turn;
     const option = turn.result.options[index];
     const command = { type: 'patch' as const, patches: option.patches };
     const next = updateDraft(draft, command);
     onChange(command);
+    void fetch('/api/editor/threads', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, index: turnIndex, chosen: index }),
+    }).then(response => { if (!response.ok) setChoiceError(true); }).catch(() => setChoiceError(true));
     return { ...turn, applied: { revision: next.revision, label: option.label,
       fields: changedProperties(draft.card, next.card).join(', ') } };
   };
@@ -78,6 +97,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
         body: JSON.stringify({
           card: state.card, baseline: state.baseline, isNew: state.isNew, revision: state.revision,
+          thread: { id, length: turns.length },
           face: activeFace, model, mode, prompt, history: turns.slice(-12).map(context),
         }),
       });
@@ -104,8 +124,8 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
     <div className="editor-ai" data-field="ai">
       {hasMessages && !collapsed && (
         <div className="ai-results" ref={transcript}>
-          {turns.map(({ question: asked, result, applied }, n) => {
-            const latest = n === turns.length - 1 && !aiBusy;
+          {turns.map(({ question: asked, result, applied, historical }, n) => {
+            const latest = !historical && n === turns.length - 1 && !aiBusy;
             const stale = result.revision !== state.revision;
             return <article className="card-turn" key={n}>
               <strong className="ai-result-heading">You</strong>
@@ -135,13 +155,14 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
                         </div>
                       ))}
                       {latest && <button className="small-button" disabled={stale}
-                        onClick={() => setTurns([...turns.slice(0, n), apply(turns[n], i)])}>Use option {i + 1}</button>}
+                        onClick={() => setTurns([...turns.slice(0, n), apply(turns[n], i, n)])}>Use option {i + 1}</button>}
                     </div>
                   ))}
                 </>
               )}
             </article>;
           })}
+          {choiceError && <p role="alert">Draft updated. Could not record the choice in chat history.</p>}
           {(aiBusy || error) && <article className="card-turn">
             <strong className="ai-result-heading">You</strong>
             <p className="ai-question">{question}</p>
@@ -157,7 +178,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
         <ToolHelp editor />
         {!full && <ExpandChat label="Full screen card chat" open={() => { setCollapsed(false); setFull(true); }} />}
         {!!turns.length && !aiBusy && <button title="Start a fresh conversation for this card" onClick={() => {
-          setTurns([]); setError(''); setQuestion('');
+          setId(crypto.randomUUID()); setChoiceError(false); setTurns([]); setError(''); setQuestion('');
         }}>New conversation</button>}
         {hasMessages && !full && <button aria-label={collapsed ? 'Show card conversation' : 'Hide card conversation'}
           onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</button>}

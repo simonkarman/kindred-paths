@@ -11,7 +11,7 @@ import {
   type WorkspaceCommand,
 } from '@kindred-paths/shared';
 import { IS_STATIC_EXPORT } from '@/lib/asset-path';
-import type { CardThreads } from '../editor/card-conversation';
+import { resumeThread, type CardThreads } from '../editor/card-conversation';
 import { CreateCard } from '../editor/create-card';
 import { CardEditor } from '../editor/card-editor';
 import { PanelTabs } from '../editor/panel-tabs';
@@ -275,7 +275,13 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           </div>}
           <div className="workspace-middle">
             <div className="workspace-collection">
-              <ChatDirectoryContext.Provider value={{ state, showChat, newChat: () => void startChat([]), selecting }}>
+              <ChatDirectoryContext.Provider value={{ state, showChat, newChat: () => void startChat([]), selecting,
+                resume: async thread => {
+                  await run({ type: 'editor.open', cid: thread.cid });
+                  resumeThread(threads, thread);
+                  showEditor();
+                },
+              }}>
                 {children}
               </ChatDirectoryContext.Provider>
             </div>

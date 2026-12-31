@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Card, isDraftDirty, type SerializedCard, type Workspace } from '@kindred-paths/shared';
 import { applyWorkspaceCommand as op, getWorkspace, getRecentChanges } from '../operations';
+import { askAboutCard, listThreads, readThread, recordChoice } from '../../ai/card-threads';
 import { sendChatMessage } from '../chat';
 import { workspacePath, workspaceTransaction } from '../store';
 import { readVersionedCard, saveCard } from '../../collection/mutations';
@@ -463,4 +464,24 @@ test('chat creation captures selection atomically and names the first exchange o
   assert.equal(renamed.chats.at(-1)?.title, 'My title');
   await assert.rejects(() => op({ type: 'chat.create', cardIds: ['missing1'] }), /not found/);
   assert.equal((await getWorkspace()).chats.length, 2);
+});
+
+test('card conversations persist separately, reject stale replies and preserve a chosen option', async () => {
+  const id = randomUUID();
+  const ask = (length: number, card = cards[0]) => askAboutCard({
+    card, prompt: 'A new name', revision: 1, mode: 'options', face: 0, thread: { id, length },
+  }, async () => ({ message: 'Consider this.', options: [
+    { label: 'Dawn Guard', reason: 'Short', patches: [{ property: 'name', value: 'Dawn Guard' }] },
+  ] }));
+  await ask(0);
+  await recordChoice({ id, index: 0, chosen: 0 });
+  await assert.rejects(() => ask(0), /Conversation changed/);
+  await assert.rejects(() => ask(1, cards[1]), /Conversation changed/);
+  await ask(1);
+  const thread = await readThread(id);
+  assert.equal(thread.turns.length, 2);
+  assert.equal(thread.turns[0].chosen, 0);
+  assert.equal((await listThreads())[0].title, 'A new name');
+  assert.equal((await getWorkspace()).chats.length, 0);
+  assert.equal((await readVersionedCard(cards[0].cid))?.card.faces[0].name, 'First Sentinel');
 });
