@@ -1,0 +1,100 @@
+import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
+import { join, dirname } from 'node:path';
+import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { getCidFromFilename, SerializedCardSchema } from '@kindred-paths/shared';
+
+// Small single-editor pilot. One conditional write covers the card, undo history,
+// Git checkpoints and conversation together. Never include render caches or credentials.
+export async function snapshot(root) {
+  const files = {};
+  async function visit(path) {
+    for (const entry of (await readdir(join(root, path), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+      const file = join(path, entry.name);
+      if (entry.isDirectory()) await visit(file);
+      else if (entry.isFile()) files[file] = (await readFile(join(root, file))).toString('base64');
+      else throw new Error('Unsupported file in pilot data');
+    }
+  }
+  await visit('');
+  return JSON.stringify(files);
+}
+
+async function restore(root, raw) {
+  const files = JSON.parse(raw);
+  if (!files['collection/.git/HEAD']) throw new Error('Invalid pilot snapshot');
+  const stage = root + '.next';
+  await rm(stage, { recursive: true, force: true });
+  for (const dir of ['collection/art', 'collection/sets', 'collection/symbols', 'collection/cards',
+    'collection/.git/refs/tags', 'collection/.git/objects/info', 'collection/.git/objects/pack', 'workspace'])
+    await mkdir(join(stage, dir), { recursive: true });
+  for (const [file, value] of Object.entries(files)) {
+    if (!/^(collection|workspace)\//.test(file) || file.split('/').includes('..') || file.includes('\\'))
+      throw new Error('Invalid pilot path');
+    const target = join(stage, file);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, Buffer.from(value, 'base64'));
+  }
+  await rm(root, { recursive: true, force: true });
+  await rename(stage, root);
+  delete globalThis.__kpAllCardsMemo;
+}
+
+export function store(client, bucket, root, seed) {
+  const key = { Bucket: bucket, Key: 'pilot.json' };
+  let etag, current;
+  async function load() {
+    try {
+      const result = await client.send(new GetObjectCommand({ ...key, IfNoneMatch: etag }));
+      const raw = await result.Body.transformToString();
+      etag = undefined;
+      await restore(root, raw);
+      current = raw;
+      etag = result.ETag;
+    } catch (error) {
+      if (error.$metadata?.httpStatusCode === 304 && etag) return;
+      if (error.name !== 'NoSuchKey' && error.$metadata?.httpStatusCode !== 404) throw error;
+      const raw = await readFile(seed, 'utf8');
+      try {
+        await client.send(new PutObjectCommand({ ...key, Body: raw, IfNoneMatch: '*' }));
+      } catch (conflict) {
+        if (conflict.$metadata?.httpStatusCode !== 412) throw conflict;
+      }
+      etag = undefined;
+      return load();
+    }
+  }
+  async function save() {
+    if (!etag) throw new Error('Load pilot data before writing');
+    const raw = await snapshot(root);
+    if (raw === current) return;
+    const previous = etag;
+    etag = undefined;
+    const result = await client.send(new PutObjectCommand({ ...key, Body: raw, IfMatch: previous }));
+    etag = result.ETag;
+    current = raw;
+  }
+  return { load, save, invalidate: () => { etag = undefined; } };
+}
+
+export async function visible(root, query = 'set:KMR') {
+  // Gallery searches use prefix matches. Access requires an exact set boundary.
+  const set = /^set:([a-z0-9_-]+)$/i.exec(query)?.[1]?.toLowerCase();
+  if (!set) return [];
+  const cards = [];
+  for (const file of (await readdir(join(root, 'collection/cards'))).sort()) {
+    const cid = getCidFromFilename(file);
+    if (!cid) continue;
+    const result = SerializedCardSchema.safeParse({
+      ...JSON.parse(await readFile(join(root, 'collection/cards', file), 'utf8')), cid,
+    });
+    if (!result.success) continue;
+    const card = result.data;
+    if (card.tags?.deleted || String(card.tags?.set ?? '').toLowerCase() !== set) continue;
+    // Do not serialize editorial tags, artwork paths, filenames, notes or workspace data.
+    cards.push({ ...card, tags: { set }, faces: card.faces.map(face => {
+      const { art: _art, ...printed } = face;
+      return printed;
+    }) });
+  }
+  return cards;
+}
