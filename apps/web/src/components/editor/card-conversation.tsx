@@ -1,4 +1,5 @@
 'use client';
+import { appFetch } from '@/lib/app-fetch';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronUp, ChevronDown, Send, Sparkles } from 'lucide-react';
 import {
@@ -88,7 +89,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
       : { type: 'patch', patches: option.patches };
     const next = updateDraft(draft, command);
     onChange(command);
-    void fetch('/api/editor/threads', {
+    void appFetch('/api/editor/threads', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, index: turnIndex, chosen: index }),
     }).then(response => { if (!response.ok) setChoiceError(true); }).catch(() => setChoiceError(true));
@@ -106,7 +107,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
     setAiBusy(true);
     setError('');
     try {
-      const response = await fetch('/api/editor/ai', {
+      const response = await appFetch('/api/editor/ai', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
         body: JSON.stringify({
           card: state.card, baseline: state.baseline, isNew: state.isNew, revision: state.revision,

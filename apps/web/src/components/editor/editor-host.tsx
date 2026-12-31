@@ -1,4 +1,5 @@
 'use client';
+import { appFetch } from '@/lib/app-fetch';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -23,7 +24,7 @@ import { PanelTabs } from './panel-tabs';
 import { EditorDialog } from './dialog';
 
 export async function editorRequest<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(
+  const response = await appFetch(
     path,
     body === undefined
       ? { cache: 'no-store', signal }

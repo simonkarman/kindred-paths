@@ -1,4 +1,5 @@
 'use client';
+import { appFetch } from '@/lib/app-fetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout, type SerializedCard } from '@kindred-paths/shared';
 import { BrowserPreview, draftToRenderables, type Renderable, type SetMetadata, type PreviewResult } from '@kindred-paths/renderer/cardconjurer/browser';
@@ -67,7 +68,7 @@ export function LiveCardPreview({ card, activeFace, onFaceSelect, nativeSize }: 
   const contextKey = JSON.stringify({ tags: { set: card.tags?.set, author: card.tags?.author }, rarity: card.rarity });
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/renderer/context', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: contextKey, signal: controller.signal })
+    appFetch('/api/renderer/context', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: contextKey, signal: controller.signal })
       .then(async response => { if (!response.ok) throw new Error('Could not load preview context'); return response.json(); })
       .then(sets => { setContext({ key: contextKey, sets }); setError(undefined); })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
