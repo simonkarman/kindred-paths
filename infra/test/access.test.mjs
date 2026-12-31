@@ -127,3 +127,47 @@ test('a concurrent write cannot overwrite another saved version or poison later 
   await data.load();
   assert.equal(await snapshot(working), raw);
 });
+
+test('private imports load only on demand, resolve art by checksum and persist only edits', async t => {
+  const { gzipSync } = await import('node:zlib');
+  const { digest } = await import('../runtime/images.mjs');
+  const { viewKey } = await import('../runtime/library.mjs');
+  const root = await fixture(t);
+  const original = JSON.parse(await snapshot(root));
+  const art = Buffer.from('private artwork');
+  const source = Buffer.from('cached thumbnail');
+  const card = { ...JSON.parse(Buffer.from(original['collection/cards/test--demo0000.json'], 'base64')), cid: 'demo0000' };
+  const views = { [viewKey(card, 0)]: { thumb: digest(source) } };
+  const base = gzipSync(JSON.stringify({ files: original, art: { 'secret.png': digest(art) }, views }));
+  const files = {
+    ['library/bases/' + digest(base)]: base, ['library/art/' + digest(art)]: art,
+    'pilot.json': Buffer.from(JSON.stringify({ library: digest(base), changes: {} })),
+  };
+  const client = {
+    async send({ input }) {
+      if (input.Body) { files[input.Key] = Buffer.from(input.Body); return { ETag: 'new' }; }
+      const bytes = files[input.Key];
+      assert.ok(bytes);
+      if (input.IfNoneMatch) throw Object.assign(new Error(), { $metadata: { httpStatusCode: 304 } });
+      return { Body: { transformToString: () => bytes.toString(), transformToByteArray: () => bytes }, ETag: 'current' };
+    },
+  };
+  const working = join(root, 'copy');
+  const data = store(client, 'test', working);
+  await data.load(true);
+  assert.equal(data.catalog().length, 5);
+  assert.equal(data.library.prepared(card, 0, 'thumb'), 'library/views/' + digest(source));
+  assert.equal(data.library.prepared({ ...card, collectorNumber: 998 }, 0, 'thumb'), undefined);
+  await assert.rejects(data.save());
+  await data.load();
+  await assert.rejects(data.library.prepare({ faces: [{ art: '../secret.png' }] }));
+  await data.library.prepare(card);
+  await writeFile(join(working, 'workspace/change'), 'saved');
+  await data.save();
+  const saved = JSON.parse(files['pilot.json']);
+  assert.deepEqual(Object.keys(saved.changes), ['workspace/change']);
+  const fresh = store(client, 'test', join(root, 'other'));
+  await fresh.load();
+  assert.equal(fresh.catalog().length, 5);
+  assert.equal((await snapshot(join(root, 'other'))).includes(Buffer.from('saved').toString('base64')), true);
+});

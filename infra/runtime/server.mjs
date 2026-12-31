@@ -29,7 +29,7 @@ const parameters = new SSMClient({});
 let expires = 0;
 const handle = gateway({
   root, query: env.KP_PUBLIC_QUERY, origin: env.KP_ORIGIN, auth: authentication(env),
-  data, keys: keyStore(s3, env.KP_BUCKET), images: images(s3, env.KP_BUCKET, env.KP_RELEASE, data.assets),
+  data, keys: keyStore(s3, env.KP_BUCKET), images: images(s3, env.KP_BUCKET, env.KP_RELEASE, data.assets, undefined, data.library),
   async loadKey() {
     if (Date.now() < expires) return;
     const { Parameter } = await parameters.send(new GetParameterCommand({ Name: env.KP_AI_PARAMETER, WithDecryption: true }));

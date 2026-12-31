@@ -16,7 +16,7 @@ test('private data, invite-only users, signed Lambda origin and uncached CloudFr
     t.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: verb + ' /mcp' });
   t.hasResourceProperties('AWS::Lambda::Url', { AuthType: 'AWS_IAM' });
   t.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: {
-    KP_PUBLIC_QUERY: 'set:HRB', KP_AI_PARAMETER: '/kindred-paths/pilot/anthropic', ANTHROPIC_API_KEY: Match.absent(),
+    KP_PUBLIC_QUERY: 'set:HRB', KP_LIBRARY_QUERY: 'set:KMR', KP_AI_PARAMETER: '/kindred-paths/pilot/anthropic', ANTHROPIC_API_KEY: Match.absent(),
   } } });
   t.hasResourceProperties('AWS::S3::Bucket', {
     PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true },

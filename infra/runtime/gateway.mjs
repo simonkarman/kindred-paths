@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { connect } from './keys.mjs';
 import { digest } from './images.mjs';
-import { readCards, publicCards, printed } from './state.mjs';
+import { readCards, scoped, printed } from './state.mjs';
 
 const renderPath = /^\/api\/render\/([a-z0-9]{8})\/([01])$/;
 const cardPath = /^\/card\/([a-z0-9]{8})\/?$/;
@@ -15,6 +15,7 @@ function reject(res, status = 404) {
 // Lambda dispatches one request per execution environment. Never proxy arbitrary
 // guest paths, headers, cookies, or query parameters into the editor.
 export function gateway({ auth, data, root, query, origin, loadKey, proxy, images, keys }) {
+  const catalog = () => data.catalog ? data.catalog() : readCards(root);
   async function guest(req, res, url) {
     const path = url.pathname;
     if (path === '/gallery.js' || path === '/gallery.css') {
@@ -24,8 +25,8 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
     }
     const render = path.match(renderPath), link = path.match(cardPath);
     if (!render && !link && !['/', '/search', '/api/cards'].includes(path)) return reject(res);
-    await data.load();
-    const allowed = await publicCards(root, query);
+    await data.load(true);
+    const allowed = scoped(await catalog(), data.library?.id() ? process.env.KP_LIBRARY_QUERY : query);
     if (render || link) {
       const card = allowed.find(card => card.cid === (render ?? link)[1]);
       if (!card) return reject(res);
@@ -67,12 +68,15 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
       return reject(res, 403);
     }
     if (path === '/api/mcp/keys') return keys.manage(req, res);
+    const artwork = !write && (path === '/api/editor/art' || path.startsWith('/api/renderer/assets/local_art/'));
+    const customSymbol = path.startsWith('/api/renderer/assets/img/setSymbols/official/custom/');
     const asset = !write && (path.startsWith('/_next/static/') || path.startsWith('/api/renderer/assets/')
       || path === '/api/renderer/bootstrap');
-    if (!asset) await data.load();
     const image = !write && path.match(renderPath);
-    if (image && url.searchParams.get('force') !== 'true') {
-      const card = (await readCards(root)).find(card => card.cid === image[1]);
+    if (!asset || artwork || customSymbol) await data.load(!!image || artwork);
+    if (artwork && data.library?.id()) return data.library.serve(req, res, url);
+    if (image && (data.library?.id() || url.searchParams.get('force') !== 'true')) {
+      const card = (await catalog()).find(card => card.cid === image[1]);
       if (!card) return reject(res);
       return images.serve(req, res, card, Number(image[2]), url.searchParams.get('variant'));
     }

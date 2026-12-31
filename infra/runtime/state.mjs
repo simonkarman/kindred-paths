@@ -1,16 +1,18 @@
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
+import { library as createLibrary } from './library.mjs';
 import { digest } from './images.mjs';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { getCidFromFilename, SerializedCardSchema } from '@kindred-paths/shared';
 
 // Small single-editor pilot. One conditional write covers the card, undo history,
 // Git checkpoints and conversation together. Never include render caches or credentials.
-export async function snapshot(root) {
+export async function snapshot(root, externalArt = false) {
   const files = {};
   async function visit(path) {
     for (const entry of (await readdir(join(root, path), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
       const file = join(path, entry.name);
+      if (externalArt && file === 'collection/art') continue;
       if (entry.isDirectory()) await visit(file);
       else if (entry.isFile()) files[file] = (await readFile(join(root, file))).toString('base64');
       else throw new Error('Unsupported file in pilot data');
@@ -42,23 +44,41 @@ async function restore(root, raw) {
 
 export function store(client, bucket, root, seed) {
   const key = { Bucket: bucket, Key: 'pilot.json' };
-  let etag, current, assets;
+  const library = createLibrary(client, bucket, root);
+  let etag, current, assets, cards, hydrated;
+  // The gallery only needs card JSON. Materialize Git and editor files on first use.
+  async function ensureFiles() {
+    if (hydrated) return;
+    await restore(root, current);
+    hydrated = true;
+  }
+  function catalog() {
+    if (!cards) {
+      cards = [];
+      const files = JSON.parse(current);
+      for (const file of Object.keys(files).sort()) {
+        if (!file.startsWith('collection/cards/')) continue;
+        const cid = getCidFromFilename(file.slice('collection/cards/'.length));
+        if (cid) cards.push(SerializedCardSchema.parse({ ...JSON.parse(Buffer.from(files[file], 'base64')), cid }));
+      }
+      if (new Set(cards.map(c => c.cid)).size !== cards.length) throw new Error('Duplicate card IDs');
+    }
+    return cards;
+  }
   function remember(raw) {
     current = raw;
+    cards = undefined;
+    if (library.id()) { assets = library.id(); return; }
     const files = Object.entries(JSON.parse(raw)).filter(([name]) =>
       name.startsWith('collection/art/') || name.startsWith('collection/symbols/'));
     assets = digest(JSON.stringify(files));
   }
-  async function load() {
+  async function load(light = false) {
+    let result;
     try {
-      const result = await client.send(new GetObjectCommand({ ...key, IfNoneMatch: etag }));
-      const raw = await result.Body.transformToString();
-      etag = undefined;
-      await restore(root, raw);
-      remember(raw);
-      etag = result.ETag;
+      result = await client.send(new GetObjectCommand({ ...key, IfNoneMatch: etag }));
     } catch (error) {
-      if (error.$metadata?.httpStatusCode === 304 && etag) return;
+      if (error.$metadata?.httpStatusCode === 304 && etag) return light ? undefined : ensureFiles();
       if (error.name !== 'NoSuchKey' && error.$metadata?.httpStatusCode !== 404) throw error;
       const raw = await readFile(seed, 'utf8');
       try {
@@ -67,20 +87,26 @@ export function store(client, bucket, root, seed) {
         if (conflict.$metadata?.httpStatusCode !== 412) throw conflict;
       }
       etag = undefined;
-      return load();
+      return load(light);
     }
+    etag = undefined;
+    hydrated = false;
+    const record = JSON.parse(await result.Body.transformToString());
+    remember(JSON.stringify(await library.load(record)));
+    etag = result.ETag;
+    if (!light) await ensureFiles();
   }
   async function save() {
-    if (!etag) throw new Error('Load pilot data before writing');
-    const raw = await snapshot(root);
+    if (!etag || !hydrated) throw new Error('Load pilot data before writing');
+    const raw = await snapshot(root, !!library.id());
     if (raw === current) return;
     const previous = etag;
     etag = undefined;
-    const result = await client.send(new PutObjectCommand({ ...key, Body: raw, IfMatch: previous }));
+    const result = await client.send(new PutObjectCommand({ ...key, Body: JSON.stringify(library.encode(JSON.parse(raw))), IfMatch: previous }));
     etag = result.ETag;
     remember(raw);
   }
-  return { load, save, assets: () => assets, invalidate: () => { etag = undefined; } };
+  return { load, save, catalog, library: { ...library, ensureFiles }, assets: () => assets, invalidate: () => { etag = undefined; } };
 }
 
 export async function readCards(root) {
@@ -102,10 +128,14 @@ export async function readCards(root) {
 }
 
 export async function publicCards(root, query = 'set:KMR') {
+  return scoped(await readCards(root), query);
+}
+
+export function scoped(cards, query) {
   // Gallery searches use prefix matches. Access requires an exact set boundary.
   const set = /^set:([a-z0-9_-]+)$/i.exec(query)?.[1]?.toLowerCase();
   if (!set) return [];
-  return (await readCards(root)).filter(card => !card.tags?.deleted && typeof card.tags?.set === 'string' && card.tags.set.toLowerCase() === set);
+  return cards.filter(card => !card.tags?.deleted && typeof card.tags?.set === 'string' && card.tags.set.toLowerCase() === set);
 }
 
 export function printed(card) {

@@ -20,9 +20,10 @@ async function generate(card, side) {
 
 // No cache keys or S3 paths come from the client. The caller must first authorize
 // the current card in the current snapshot, even for an If-None-Match request.
-export function images(client, bucket, revision, assets, render = generate) {
+export function images(client, bucket, revision, assets, render = generate, library) {
   const key = (card, side, variant) => ({
-    Bucket: bucket, Key: 'renders/' + digest(JSON.stringify([revision, assets(), card, side])) + '/' + variant,
+    Bucket: bucket,
+    Key: library?.prepared(card, side, variant) ?? 'renders/' + digest(JSON.stringify([revision, assets(), card, side])) + '/' + variant,
   });
   async function read(object) {
     try {
@@ -48,10 +49,13 @@ export function images(client, bucket, revision, assets, render = generate) {
   async function bytes(card, side, variant) {
     let body = await read(key(card, side, variant));
     if (!body) {
+      await library?.ensureFiles();
+      await library?.prepare(card);
       const files = await render(card, side);
       body = files[variant];
       // A simultaneous cold miss should never replace an existing version.
       await Promise.all(Object.entries(files).map(async ([name, bytes]) => {
+        if (library?.prepared(card, side, name)) return;
         try {
           await client.send(new PutObjectCommand({
             ...key(card, side, name), Body: bytes, IfNoneMatch: '*', ContentType: formats[name],
