@@ -95,12 +95,12 @@ export function CardDetailView({
           <div className="flex items-center flex-wrap gap-4 text-sm text-navy-600">
             <button className="detail-edit" onClick={() => workspace.openEditor(cid, false, renderFace)}>Edit card</button>
             <button onClick={() => workspace.openEditor(cid, true)}>Clone</button>
-            {workspace.gathering && (
+            {!workspace.gathering ? <button onClick={workspace.chooseCards}>Select for chat</button> : (
               <label className="flex gap-2">
                 <input
                   type="checkbox"
                   checked={workspace.selectedIds.includes(cid)}
-                  onChange={() => workspace.toggleSelection(cid)}
+                  onChange={() => workspace.toggleSelection(cid, activeFace.name)}
                 />{' '}
                 Select for chat
               </label>

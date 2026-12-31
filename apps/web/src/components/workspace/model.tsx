@@ -14,10 +14,10 @@ import { editorRequest } from '../editor/editor-host';
 export type CollectionActions = {
   activeEditor?: string;
   openEditor: (cid?: string, clone?: boolean, face?: number) => void;
-  newChat: () => void;
+  chooseCards: () => void;
   gathering: boolean;
   selectedIds: string[];
-  toggleSelection: (cid: string) => void;
+  toggleSelection: (cid: string, name?: string) => void;
 };
 export const CollectionContext = createContext<CollectionActions | null>(null);
 export const useCollectionActions = () => useContext(CollectionContext);

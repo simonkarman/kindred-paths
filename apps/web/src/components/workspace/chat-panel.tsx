@@ -27,7 +27,9 @@ type Props = {
   compactWithEditor: boolean;
   onFocusConversation: () => void;
   onDone: () => Promise<void>;
-  onCancel: () => void;
+  onCancel?: () => void;
+  onClear: () => void;
+  pickedNames: Record<string, string>;
   onRemove: (cid: string) => void;
   run: (command: WorkspaceCommand) => Promise<Workspace>;
   send: (input: ChatRequest) => Promise<Workspace>;
@@ -44,6 +46,8 @@ export function ChatPanel({
   onFocusConversation,
   onDone,
   onCancel,
+  onClear,
+  pickedNames,
   onRemove,
   run,
   send,
@@ -229,22 +233,21 @@ export function ChatPanel({
           <button className="chat-title" onClick={() => setRenaming(true)} aria-label="Rename chat">
             {chat.title}
           </button>
-          <span className="muted">
-            {ids.length} main card{ids.length === 1 ? '' : 's'}
-          </span>
+          <span className="muted" aria-live="polite">{ids.length} selected</span>
           {gathering ? (
             <>
-              <span className="gathering-label">Choose cards in the collection</span>
+              <span className="gathering-label">Tick cards above to include them in this chat</span>
+              {!!ids.length && <button onClick={onClear}>Clear all</button>}
               <button
-                hidden={!hasConversation}
+                className="selection-done"
                 onClick={() => void onDone().catch((e) => setError(e.message))}
               >
                 Done
               </button>
-              {hasConversation && <button onClick={onCancel}>Cancel</button>}
+              {onCancel && <button onClick={onCancel}>Cancel</button>}
             </>
           ) : (
-            <button onClick={onChangeCards}>Change cards</button>
+            <button className="selection-done" onClick={onChangeCards}>Change cards</button>
           )}
           <span className="chat-heading-spacer" />
           <button onClick={() => act({ type: 'chat.create' })} aria-label="New chat">
@@ -413,16 +416,18 @@ export function ChatPanel({
           <div className="main-card-strip" aria-label="Main cards">
             {ids.map((cid) => {
               const draft = workspace.drafts[cid];
+              const name = draft?.card.faces[0].name ?? pickedNames[cid] ?? cid;
               return (
                 <div className="main-card" key={cid}>
+                  <span className="picked-name">{name}</span>
                   <div className="main-card-visual">
                     <WorkspaceCardImage cid={cid} draft={draft} />
                   </div>
                   <button
                     className="open-main-card"
                     onClick={() => openEditor(cid)}
-                    title={`${draft?.card.faces[0].name ?? cid}${workspace.origins[cid] === chat.id ? ' · Created here' : ''} · open editor`}
-                    aria-label={`Edit selected ${draft?.card.faces[0].name ?? cid}`}
+                    title={`${name}${workspace.origins[cid] === chat.id ? ' · Created here' : ''} · open editor`}
+                    aria-label={`Edit selected ${name}`}
                   />
                   {workspace.origins[cid] === chat.id && (
                     <span className="origin-badge" title="Created in this chat">
@@ -433,7 +438,7 @@ export function ChatPanel({
                   {gathering && (
                     <button
                       className="remove-main-card"
-                      aria-label={`Remove ${draft?.card.faces[0].name ?? cid} from selection`}
+                      aria-label={`Remove ${name} from selection`}
                       onClick={() => onRemove(cid)}
                     >
                       ×
@@ -445,7 +450,7 @@ export function ChatPanel({
           </div>
           <div className="chat-composer">
             <div className="composer-context">
-              <span>{gathering ? 'Gathering cards' : 'Main cards stay with this chat'}</span>
+              <span>{gathering ? 'Choose cards · Done to finish' : 'Main cards stay with this chat'}</span>
               <span title={query}>
                 {query
                   ? `Search: ${query} · only used when you refer to it`

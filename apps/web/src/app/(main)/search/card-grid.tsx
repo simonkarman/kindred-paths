@@ -32,16 +32,17 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
   );
   const selection = workspace?.gathering && (
     <input className="card-selection" type="checkbox" aria-label={`Select ${name}`}
-      checked={selected} onChange={() => workspace.toggleSelection(card.cid)} />
+      checked={selected} onChange={() => workspace.toggleSelection(card.cid, name)} />
   );
 
   if (index && workspace) {
     const number = card.collectorNumber == null ? '' : String(card.collectorNumber).padStart(3, '0');
     return (
-      <div className="index-row" aria-current={workspace.activeEditor === card.cid}>
+      <div className="index-row" data-picked={selected} aria-current={workspace.activeEditor === card.cid}>
         {selection}
         <Link href={href} aria-label={name} title="Open card page">{image}</Link>
-        <button aria-label={`Edit ${name}`} onClick={edit}>
+        <button aria-label={workspace.gathering ? `Toggle ${name}` : `Edit ${name}`}
+          onClick={workspace.gathering ? () => workspace.toggleSelection(card.cid, name) : edit}>
           <span>{name}</span>
           <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? new Layout(card.layout).faceLabel(face) : ''].filter(Boolean).join(' · ')}</small>
         </button>
@@ -50,7 +51,12 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
   }
   return (
     <div className={`collection-card relative ${selected ? 'selected' : ''}`}>
-      <Link href={href} aria-label={name} className="block aspect-[488/684] overflow-hidden rounded-lg bg-canvas">
+      <Link href={href} aria-label={name} onClick={event => {
+        if (workspace?.gathering && !event.metaKey && !event.ctrlKey) {
+          event.preventDefault();
+          workspace.toggleSelection(card.cid, name);
+        }
+      }} className="block aspect-[488/684] overflow-hidden rounded-lg bg-canvas">
         {image}
       </Link>
       {dual && <FlipButton size="sm" className="absolute right-2 top-8" onClick={() => setFace(face ? 0 : 1)} />}
@@ -105,6 +111,11 @@ export function CardGrid({ initialCards }: { initialCards: SerializedCard[] }) {
           <button title="Gallery" aria-label="Gallery" aria-pressed={!index} onClick={() => setView('gallery')}><LayoutGrid size={16} /></button>
         </>}
       </div>
+      {workspace && <div className="selection-tools">
+        {workspace.gathering
+          ? <span role="status">Select cards for chat · {workspace.selectedIds.length} selected</span>
+          : <button onClick={workspace.chooseCards}>Select for chat{workspace.selectedIds.length ? ` · ${workspace.selectedIds.length}` : ''}</button>}
+      </div>}
       {!results.length && <p className="py-5 text-muted">No matching cards. <Link className="underline" href="/search">Clear search</Link></p>}
       <div className={index ? 'card-index' : 'workspace-card-grid'}>
         {results.slice(0, visibleCount).map(({ card, matchingFaceIndices: [match] }) => (
