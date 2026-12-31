@@ -47,8 +47,8 @@ button:not(:disabled) { cursor: pointer; }
   border-bottom: 1px solid var(--color-line);
   color: var(--color-muted);
 }
-.site-header a:hover { color: var(--accent); }
-.brand { font-weight: 600; font-size: 16px; letter-spacing: -.025em; color: var(--color-ink); }
+.site-header a:not(.brand):hover { color: var(--accent); }
+.site-header .brand { font-weight: 600; font-size: 16px; letter-spacing: -.025em; color: #000; }
 .site-search {
   flex: 1;
   min-width: 0;
