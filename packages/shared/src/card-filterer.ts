@@ -260,6 +260,10 @@ const cardFaceTermResolver = (_card: SerializedCard, faceIndex: number, term: st
           isHybridMana(key) && (cardFace.manaCost![key] ?? 0) > 0,
         );
       }
+      if (isNeedle === 'art') {
+        // Card has art
+        return cardFace.art !== undefined;
+      }
       return false;
     }),
   ];
