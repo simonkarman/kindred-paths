@@ -314,7 +314,7 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
           </p>
           <div className="close-options">
             <button onClick={() => setClosing(undefined)}>Keep editing</button>
-            <button
+            <button className="discard" disabled={saving}
               onClick={() =>
                 void run({
                   type: 'editor.close',
@@ -328,7 +328,7 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
             >
               Discard
             </button>
-            <button
+            <button disabled={saving}
               onClick={() =>
                 void save(closing.cid)
                   .then(async () => {

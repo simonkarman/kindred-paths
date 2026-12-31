@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useRef } from 'react';
 /** Shared visual/keyboard contract for editor and chat tabs. A single tab has no strip. */
 export function PanelTabs({
   tabs,
@@ -13,11 +14,22 @@ export function PanelTabs({
   onClose?: (id: string) => void;
   label: string;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    strip.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active, tabs.length]);
   if (tabs.length <= 1) return null;
   return (
-    <div className="panel-tabs" role="tablist" aria-label={label}>
+    <div ref={strip} className="panel-tabs" role="tablist" aria-label={label}>
       {tabs.map((tab, i) => (
-        <div className={`panel-tab ${tab.id === active ? 'is-active' : ''}`} key={tab.id}>
+        <div className={`panel-tab ${tab.id === active ? 'is-active' : ''}`} key={tab.id}
+          onMouseDown={e => { if (e.button === 1 && onClose) e.preventDefault(); }}
+          onAuxClick={e => {
+            if (e.button !== 1 || !onClose) return;
+            e.preventDefault();
+            onClose(tab.id);
+          }}
+        >
           <button
             role="tab"
             aria-selected={tab.id === active}

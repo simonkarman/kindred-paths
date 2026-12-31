@@ -280,7 +280,7 @@ export function EditorHost({ cards }: { cards: { cid: string; name: string }[] }
             <button className="small-button" onClick={() => setClosing(undefined)}>
               Keep editing
             </button>
-            <button className="small-button" onClick={() => remove(closing)}>
+            <button className="discard" onClick={() => remove(closing)}>
               Discard
             </button>
             <button

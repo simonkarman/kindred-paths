@@ -289,6 +289,20 @@ export function CardEditor({
     setCommandIndex(0);
     setDialog('commands');
   };
+  useEffect(() => {
+    const handleCommand = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' ||
+          event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      openCommands();
+    };
+    window.addEventListener('keydown', handleCommand);
+    return () => window.removeEventListener('keydown', handleCommand);
+  }, []);
+  useEffect(() => {
+    if (state.isNew && state.revision === 0)
+      form.current?.querySelector<HTMLInputElement>('[data-field="name"] input')?.select();
+  }, [state.card.cid]);
   const property = (p: EditorProperty, children: React.ReactNode, className = '') => {
     const changed =
       canonical(propertyValue(state.card, p, activeFace)) !==
@@ -370,10 +384,6 @@ export function CardEditor({
       data-revision={state.revision}
       onKeyDown={(e) => {
         if (!(e.metaKey || e.ctrlKey)) return;
-        if (e.key.toLowerCase() === 'k') {
-          e.preventDefault();
-          openCommands();
-        }
         if (e.key.toLowerCase() === 's') {
           e.preventDefault();
           runId('save');
@@ -387,7 +397,7 @@ export function CardEditor({
       <header className="editor-heading">
         <div className="editor-identity">
           <span className={`dirty-dot ${dirty ? '' : 'saved'}`} />
-          <span>{saving ? 'Saving…' : dirty ? 'Unsaved draft' : 'Saved'}</span>
+          <span role="status">{saving ? 'Saving…' : state.isNew ? 'New card · Unsaved' : dirty ? 'Unsaved draft' : 'Saved'}</span>
           <span className="editor-cid">{state.card.cid}</span>
         </div>
         <div className="editor-heading-actions">
@@ -579,8 +589,10 @@ export function CardEditor({
                       )
                     }
                   />
-                  <details className="stat-presets">
-                    <summary aria-label="Power and toughness presets">⌄</summary>
+                  <details className="stat-presets" onClick={e => {
+                    if ((e.target as HTMLElement).closest('button')) e.currentTarget.open = false;
+                  }}>
+                    <summary aria-label="Power and toughness presets">Presets ⌄</summary>
                     <div>
                       {Array.from({ length: 7 }, (_, n) => (
                         <button
@@ -606,8 +618,10 @@ export function CardEditor({
                     value={f.loyalty}
                     onChange={(e) => set({ property: 'loyalty', value: Number(e.target.value) }, 'loyalty')}
                   />
-                  <details className="stat-presets">
-                    <summary aria-label="Loyalty presets">⌄</summary>
+                  <details className="stat-presets" onClick={e => {
+                    if ((e.target as HTMLElement).closest('button')) e.currentTarget.open = false;
+                  }}>
+                    <summary aria-label="Loyalty presets">Presets ⌄</summary>
                     <div>
                       {Array.from({ length: 7 }, (_, n) => (
                         <button key={n} onClick={() => set({ property: 'loyalty', value: n + 1 })}>
@@ -653,6 +667,7 @@ export function CardEditor({
               <p className="rules-editor-hint">Use {'{nbsp}'} to keep words and mana symbols together on one line.</p>
               {(f.rules ?? []).map((rule, i) => (
                 <div className={`rule-block ${rule.variant}`} key={i} onFocus={() => setFocusedRule(i)}>
+                  <span className="rule-label">{rule.variant.replaceAll('-', ' ')}</span>
                   <textarea
                     rows={Math.max(1, Math.min(7, Math.ceil(rule.content.length / 52)))}
                     aria-label={`Rule ${i + 1} ${rule.variant}`}
