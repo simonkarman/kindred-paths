@@ -1,0 +1,29 @@
+{
+  "name": "@kindred-paths/infra",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "cdk": "cdk",
+    "synth": "cdk synth --quiet",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --import tsx --test test/*.test.ts test/*.test.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.900.0",
+    "@aws-sdk/client-ssm": "^3.1200.0",
+    "aws-cdk-lib": "2.278.0",
+    "aws-jwt-verify": "^5.1.0",
+    "constructs": "10.8.1",
+    "@kindred-paths/mcp": "*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^24",
+    "aws-cdk": "2.1149.0",
+    "esbuild": "^0.25.11",
+    "tsx": "4.23.15",
+    "typescript": "^5"
+  }
+}

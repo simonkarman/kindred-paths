@@ -1,0 +1,16 @@
+{
+  "name": "@kindred-paths/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@kindred-paths/sdk": "*",
+    "@kindred-paths/shared": "*",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.2.0"
+  }
+}

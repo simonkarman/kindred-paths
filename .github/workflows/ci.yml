@@ -1,0 +1,203 @@
+name: CI
+
+on:
+  push:
+    branches: [main, v2, v2-editor]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  queue: max
+
+jobs:
+  # ── Fast job: lint, typecheck, per-package builds, apps/web build.
+  # Runs on every push/PR. No CardConjurer needed; no renders.
+  quick:
+    name: Lint / typecheck / build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '>=22.22.1 <23'
+          cache: npm
+
+      - run: npm ci
+
+      # Build packages first — apps/web (typecheck + build) and the goldens harness
+      # both consume packages/{shared,renderer}/dist/.
+      - name: Build workspace packages
+        run: npm run build:packages
+
+      - name: Lint (root + all packages)
+        run: |
+          npm run lint
+          npm run lint:all
+
+      - name: Typecheck (all packages)
+        run: npm run typecheck
+
+      - name: Test hosted access and synthesize CDK
+        run: npm test -w @kindred-paths/infra && npm run synth
+
+      - name: Test SDK and CLI
+        run: npm run test:sdk && npm run test:cli
+
+      - name: Build apps/web (dynamic mode)
+        run: npm run build -w @kindred-paths/web
+
+      - name: Check search editing in Chromium
+        env:
+          KP_COLLECTION_PATH: ${{ github.workspace }}/fixtures/ci
+        run: |
+          npm run setup:chromium
+          node node_modules/next/dist/bin/next start apps/web -p 4682 -H 127.0.0.1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:4682/sets
+          node scripts/test-search.mjs
+
+  # ── Renderer unit tests (packages/renderer/src/__tests__/cache.test.ts).
+  # No CardConjurer, no renders — a pure unit-test job.
+  renderer-tests:
+    name: Renderer unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '>=22.22.1 <23'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run renderer unit tests
+        run: npm run build:packages && npm test -w @kindred-paths/renderer
+
+  # Exercise the renderer against synthetic data. Full private regression runs locally.
+  goldens:
+    name: Golden image regression
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: kindred-paths
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '>=22.22.1 <23'
+          cache: npm
+          cache-dependency-path: kindred-paths/package-lock.json
+
+      - name: Install dependencies
+        working-directory: kindred-paths
+        run: npm ci
+
+      - name: Build workspace packages
+        working-directory: kindred-paths
+        run: npm run build:packages
+
+      - name: Read pinned CardConjurer source
+        id: cc_pin
+        working-directory: kindred-paths
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import { CARDCONJURER_PIN as pin } from './packages/renderer/dist/cardconjurer/pin.js';
+          console.log('sha=' + pin.sha);
+          console.log('repo=' + new URL(pin.repo).pathname.slice(1).replace(/\.git$/, ''));
+          JS
+
+      # Only M15 frames are used by the public fixture. Avoid a multi-GB full checkout.
+      - name: Checkout pinned renderer assets
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.cc_pin.outputs.repo }}
+          ref: ${{ steps.cc_pin.outputs.sha }}
+          path: kindred-paths/packages/renderer/external/cardconjurer
+          persist-credentials: false
+          sparse-checkout: |
+            creator
+            css
+            fonts
+            js
+            img/frames/m15
+            img/manaSymbols
+            img/setSymbols
+            img/watermarks
+
+      - name: Verify core and install the pinned Chromium
+        working-directory: kindred-paths
+        run: |
+          npm run test:core
+          npm run setup:chromium
+
+      - name: Run goldens
+        working-directory: kindred-paths
+        env:
+          KP_COLLECTION_PATH: ${{ github.workspace }}/kindred-paths/fixtures/ci
+        run: npm run test:golden
+
+      # If goldens fail, upload the HTML report + diff PNGs as an artifact so we can
+      # download and inspect them locally.
+      - name: Upload golden diff report on failure
+        if: failure() && hashFiles('kindred-paths/fixtures/ci/goldens/report.html') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-diff-report
+          path: |
+            kindred-paths/fixtures/ci/goldens/report.html
+            kindred-paths/fixtures/ci/goldens/.report/
+          include-hidden-files: true
+          retention-days: 14
+
+  deploy:
+    name: Publish to AWS
+    needs: [quick, renderer-tests, goldens]
+    if: github.repository == 'simonkarman/kindred-paths' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      KP_AWS_ACCOUNT: '343891447419'
+      KP_ZONE_ID: Z04126372F0B9TB37900L
+      CDK_DISABLE_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '>=22.22.1 <23'
+          cache: npm
+      - run: npm ci
+      - name: Read the renderer pin for the extra frame pack
+        id: frames
+        run: |
+          node --experimental-strip-types --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import { CARDCONJURER_PIN as pin } from './packages/renderer/src/cardconjurer/pin.ts';
+          console.log('sha=' + pin.sha);
+          console.log('repo=' + new URL(pin.repo).pathname.slice(1).replace(/\.git$/, ''));
+          JS
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ steps.frames.outputs.repo }}
+          ref: ${{ steps.frames.outputs.sha }}
+          path: packages/renderer/external/cardconjurer
+          persist-credentials: false
+          sparse-checkout: img/frames/textless/2022
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
+        with:
+          role-to-assume: arn:aws:iam::343891447419:role/kindred-paths-github-deploy
+          role-session-name: kindred-paths-deploy-${{ github.run_id }}
+          aws-region: eu-west-1
+          allowed-account-ids: ${{ env.KP_AWS_ACCOUNT }}
+      - run: bash scripts/publish-main.sh

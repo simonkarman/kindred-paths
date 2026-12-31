@@ -1,0 +1,69 @@
+{
+  "name": "@kindred-paths/renderer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Card Conjurer in Chromium for live previews and canonical card renders.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc && esbuild src/cardconjurer/browser.ts --bundle --platform=browser --global-name=Kindred --outfile=dist/cardconjurer/preview-bundle.js",
+    "clean": "rm -rf dist",
+    "test": "npm run build && node --test 'dist/__tests__/**/*.test.js'",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./interface": {
+      "types": "./dist/interface.d.ts",
+      "default": "./dist/interface.js"
+    },
+    "./cache": {
+      "types": "./dist/cache.d.ts",
+      "default": "./dist/cache.js"
+    },
+    "./cardconjurer/node": {
+      "types": "./dist/cardconjurer/node.d.ts",
+      "default": "./dist/cardconjurer/node.js"
+    },
+    "./cardconjurer/pin": {
+      "types": "./dist/cardconjurer/pin.d.ts",
+      "default": "./dist/cardconjurer/pin.js"
+    },
+    "./cardconjurer/browser": {
+      "types": "./dist/cardconjurer/browser.d.ts",
+      "default": "./dist/cardconjurer/browser.js"
+    },
+    "./cardconjurer/renderable": {
+      "types": "./dist/cardconjurer/renderable.d.ts",
+      "default": "./dist/cardconjurer/renderable.js"
+    },
+    "./cardconjurer/set-metadata": {
+      "types": "./dist/cardconjurer/set-metadata.d.ts",
+      "default": "./dist/cardconjurer/set-metadata.js"
+    },
+    "./cardconjurer/assets": {
+      "types": "./dist/cardconjurer/assets.d.ts",
+      "default": "./dist/cardconjurer/assets.js"
+    },
+    "./cardconjurer/chromium": {
+      "types": "./dist/cardconjurer/chromium.d.ts",
+      "default": "./dist/cardconjurer/chromium.js"
+    }
+  },
+  "dependencies": {
+    "@kindred-paths/shared": "*",
+    "@napi-rs/canvas": "^0.1.60",
+    "playwright": "1.53.2",
+    "sharp": "^0.35.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "esbuild": "0.25.11",
+    "typescript": "^5"
+  }
+}

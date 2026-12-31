@@ -1,0 +1,134 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import { LayoutGrid, List } from 'lucide-react';
+import { filterCardsBasedOnSearchWithFaces, Layout, type SerializedCard } from '@kindred-paths/shared';
+import { useCollectionActions } from '@/components/workspace/model';
+import { cardPreviewKey } from '@/lib/card-preview-key';
+import { FlipButton } from '@/components/flip-button';
+import { assetPath, IS_STATIC_EXPORT } from '@/lib/asset-path';
+
+const BATCH_SIZE = 48;
+
+function Thumbnail({ src, name }: { src: string; name: string }) {
+  const [status, setStatus] = useState<'pending' | 'ready' | 'error'>('pending');
+  if (status === 'error') return <span className="thumb-error">{name || '—'}</span>;
+  return (
+    <span className="relative block h-full" aria-busy={status === 'pending'}>
+      {status === 'pending' && <span className="card-skeleton absolute inset-0" aria-hidden="true" />}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={name} loading="lazy" decoding="async"
+        className={status === 'pending' ? 'opacity-0' : undefined}
+        onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
+    </span>
+  );
+}
+
+function Result({ card, match, index }: { card: SerializedCard; match: number; index: boolean }) {
+  const workspace = useCollectionActions();
+  const [face, setFace] = useState(match);
+  const dual = new Layout(card.layout).isDualRenderLayout();
+  const renderFace = dual ? face : 0;
+  const name = card.faces[face].name;
+  const version = useMemo(() => cardPreviewKey(card), [card]);
+  const src = IS_STATIC_EXPORT
+    ? assetPath(`/renders/${card.cid}-${renderFace}.thumb.webp`)
+    : `/api/render/${card.cid}/${renderFace}?variant=thumb&v=${version}`;
+  const href = '/card/' + card.cid + (face ? '?face=' + face : '');
+  const selected = workspace?.selectedIds.includes(card.cid);
+  const edit = () => workspace?.openEditor(card.cid, false, face);
+  const open = (event: { preventDefault(): void }) => {
+    if (!workspace) return;
+    event.preventDefault();
+    if (workspace.gathering) workspace.toggleSelection(card.cid, name);
+    else edit();
+  };
+  const image = <Thumbnail key={src} src={src} name={index ? '' : name} />;
+  const selection = workspace?.gathering && (
+    <input className="card-selection" type="checkbox" aria-label={`Select ${name}`}
+      checked={selected} onChange={() => workspace.toggleSelection(card.cid, name)} />
+  );
+
+  if (index && workspace) {
+    const number = card.collectorNumber == null ? '' : String(card.collectorNumber).padStart(3, '0');
+    return (
+      <div className="index-row" data-picked={selected} aria-current={workspace.activeEditor === card.cid}>
+        {selection}
+        <Link href={href} prefetch={false} aria-label={name} onNavigate={open}>{image}</Link>
+        <button aria-label={`Edit ${name}`} onClick={() => workspace.gathering ? workspace.toggleSelection(card.cid, name) : edit()}>
+          <span>{name}</span>
+          <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? new Layout(card.layout).faceLabel(face) : ''].filter(Boolean).join(' · ')}</small>
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className={`collection-card relative ${selected ? 'selected' : ''}`}>
+      <Link href={href} prefetch={false} aria-label={name} onNavigate={open}
+        title={workspace?.gathering ? 'Toggle selection' : name} className="block aspect-[488/684] overflow-hidden rounded-lg bg-canvas">
+        {image}
+      </Link>
+      {dual && <FlipButton size="sm" className="gallery-flip absolute right-2 top-8" onClick={() => setFace(face ? 0 : 1)} />}
+      {selection}
+    </div>
+  );
+}
+
+export function CardGrid({ initialCards }: { initialCards: SerializedCard[] }) {
+  const workspace = useCollectionActions();
+  const query = useSearchParams().get('q') ?? '';
+  const [view, setView] = useState<'gallery' | 'index'>();
+  const index = !!workspace && (view ? view === 'index' : !!workspace.activeEditor);
+  useEffect(() => {
+    if (workspace?.activeEditor) setView('index');
+    else setView(undefined);
+  }, [workspace?.activeEditor]);
+  const [sort, setSort] = useState('collection');
+  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const results = useMemo(() => {
+    const matches = filterCardsBasedOnSearchWithFaces(initialCards, query);
+    if (sort === 'name') matches.sort((a, b) =>
+      a.card.faces[a.matchingFaceIndices[0]].name.localeCompare(b.card.faces[b.matchingFaceIndices[0]].name));
+    return matches;
+  }, [initialCards, query, sort]);
+
+  useEffect(() => {
+    setVisibleCount(BATCH_SIZE);
+    sentinel.current?.closest('.workspace-collection')?.scrollTo(0, 0);
+  }, [query, sort]);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || visibleCount >= results.length) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setVisibleCount(n => n + BATCH_SIZE);
+    }, { rootMargin: '400px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [results, visibleCount]);
+
+  return (
+    <>
+      <div className="result-tools">
+        <span>{results.length} {results.length === 1 ? 'card' : 'cards'}</span>
+        {workspace && !workspace.gathering && <button className="select-cards" onClick={workspace.chooseCards}>Select</button>}
+        <select aria-label="Sort cards" value={sort} onChange={e => setSort(e.target.value)}>
+          <option value="collection">Set / №</option><option value="name">Name</option>
+        </select>
+        {workspace && <>
+          <button title="Card index" aria-label="Card index" aria-pressed={index} onClick={() => setView('index')}><List size={17} /></button>
+          <button title="Gallery" aria-label="Gallery" aria-pressed={!index} onClick={() => setView('gallery')}><LayoutGrid size={16} /></button>
+        </>}
+      </div>
+      {!results.length && <p className="py-5 text-muted">No matching cards. <Link className="underline" href="/search">Clear search</Link></p>}
+      <div className={index ? 'card-index' : 'workspace-card-grid'}>
+        {results.slice(0, visibleCount).map(({ card, matchingFaceIndices: [match] }) => (
+          <Result key={card.cid + match + card.layout} card={card} match={match} index={index} />
+        ))}
+      </div>
+      <div ref={sentinel} className="h-px" />
+    </>
+  );
+}

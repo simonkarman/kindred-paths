@@ -1,0 +1,42 @@
+import { Suspense } from 'react';
+import type { Metadata } from 'next';
+import { browseCards } from '../browse-cards';
+import { CardGrid } from './card-grid';
+
+const IS_STATIC = process.env.NEXT_PUBLIC_KP_STATIC === 'true';
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}): Promise<Metadata> {
+  // Static export can't read per-request searchParams at build time; the client picks
+  // up ?q= from window.location on mount instead (see CardGrid).
+  if (IS_STATIC) return {};
+  const { q } = await searchParams;
+  if (!q || !q.trim()) return {};
+  return { title: q };
+}
+
+async function CardResults() {
+  return <CardGrid initialCards={await browseCards()} />;
+}
+
+function GallerySkeleton() {
+  return (
+    <>
+      <div className="result-tools h-[53px]" role="status">Loading cards…</div>
+      <div className="workspace-card-grid" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, i) => <span key={i} className="card-skeleton aspect-[488/684]" />)}
+      </div>
+    </>
+  );
+}
+
+export default function SearchPage() {
+  return (
+    <main className="search-page">
+      <Suspense fallback={<GallerySkeleton />}><CardResults /></Suspense>
+    </main>
+  );
+}

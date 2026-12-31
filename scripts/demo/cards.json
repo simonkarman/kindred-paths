@@ -1,0 +1,296 @@
+[
+  {
+    "layout": "normal",
+    "rarity": "uncommon",
+    "faces": [
+      {
+        "name": "Beacon Keeper",
+        "manaCost": {
+          "generic": 2,
+          "white": 1
+        },
+        "types": [
+          "creature"
+        ],
+        "subtypes": [
+          "human",
+          "soldier"
+        ],
+        "pt": {
+          "power": 2,
+          "toughness": 3
+        },
+        "rules": [
+          {
+            "variant": "keyword",
+            "content": "vigilance"
+          },
+          {
+            "variant": "ability",
+            "content": "When this creature enters, you gain 2 life."
+          }
+        ],
+        "art": "gld-0001-golden-one-f0--2349c4dc-b907-4abc-8357-ac4fac9fabfb.png"
+      }
+    ]
+  },
+  {
+    "layout": "transform",
+    "rarity": "rare",
+    "faces": [
+      {
+        "name": "Tide Reader",
+        "manaCost": {
+          "generic": 1,
+          "blue": 1
+        },
+        "types": [
+          "creature"
+        ],
+        "subtypes": [
+          "human",
+          "wizard"
+        ],
+        "pt": {
+          "power": 1,
+          "toughness": 3
+        },
+        "rules": [
+          {
+            "variant": "ability",
+            "content": "{3}{u}: Transform this creature."
+          }
+        ],
+        "art": "gld-0019-nineteen-golden-sage-f0--c0972f50-c12f-4842-a9f4-769a2165c56a.png"
+      },
+      {
+        "name": "Harbor Leviathan",
+        "types": [
+          "creature"
+        ],
+        "subtypes": [
+          "kraken"
+        ],
+        "pt": {
+          "power": 5,
+          "toughness": 5
+        },
+        "rules": [
+          {
+            "variant": "keyword",
+            "content": "trample"
+          }
+        ],
+        "art": "gld-0043-3-3-blue-golden-kraken-creature-token-f0--adcd0eb1-bdc6-4b4c-8d94-f2a17b5d2f99.png",
+        "givenColors": [
+          "blue"
+        ]
+      }
+    ]
+  },
+  {
+    "layout": "normal",
+    "rarity": "rare",
+    "faces": [
+      {
+        "name": "Sunlit Rescue",
+        "manaCost": {
+          "generic": 3,
+          "white": 2
+        },
+        "types": [
+          "creature"
+        ],
+        "subtypes": [
+          "angel"
+        ],
+        "pt": {
+          "power": 4,
+          "toughness": 4
+        },
+        "rules": [
+          {
+            "variant": "keyword",
+            "content": "flying"
+          },
+          {
+            "variant": "ability",
+            "content": "When this creature enters, return target creature card with mana value 2 or less from your graveyard to the battlefield."
+          }
+        ],
+        "art": "gld-0037-1-1-white-golden-angel-creature-token-f0--92028f21-77aa-4945-adb7-45f32ae19821.png"
+      }
+    ]
+  },
+  {
+    "layout": "adventure",
+    "rarity": "uncommon",
+    "faces": [
+      {
+        "name": "Watchtower Knight",
+        "manaCost": {
+          "generic": 2,
+          "white": 1
+        },
+        "types": [
+          "creature"
+        ],
+        "subtypes": [
+          "human",
+          "knight"
+        ],
+        "pt": {
+          "power": 2,
+          "toughness": 2
+        },
+        "rules": [
+          {
+            "variant": "keyword",
+            "content": "first strike"
+          }
+        ],
+        "art": "gld-0042-2-2-red-white-golden-warlord-creature-token-f0--3bb70394-2733-4dae-b05a-51a6d3c41f62.png"
+      },
+      {
+        "name": "Stand Watch",
+        "manaCost": {
+          "white": 1
+        },
+        "types": [
+          "instant"
+        ],
+        "rules": [
+          {
+            "variant": "ability",
+            "content": "Target creature gets +1/+1 until end of turn."
+          }
+        ],
+        "subtypes": [
+          "adventure"
+        ]
+      }
+    ]
+  },
+  {
+    "layout": "modal",
+    "rarity": "rare",
+    "faces": [
+      {
+        "name": "Storm Warning",
+        "manaCost": {
+          "generic": 1,
+          "blue": 1
+        },
+        "types": [
+          "instant"
+        ],
+        "rules": [
+          {
+            "variant": "ability",
+            "content": "Return target creature to its owner's hand."
+          }
+        ]
+      },
+      {
+        "name": "Quiet Anchorage",
+        "types": [
+          "land"
+        ],
+        "rules": [
+          {
+            "variant": "ability",
+            "content": "This land enters tapped."
+          },
+          {
+            "variant": "ability",
+            "content": "{t}: Add {u}."
+          }
+        ],
+        "art": "gld-0024-golden-sanctuary-f0--3b00c364-d6d1-4357-8617-f3876de2412b.png"
+      }
+    ]
+  },
+  {
+    "layout": "normal",
+    "rarity": "common",
+    "faces": [
+      {
+        "name": "Read the Current",
+        "manaCost": {
+          "generic": 1,
+          "blue": 1
+        },
+        "types": [
+          "sorcery"
+        ],
+        "rules": [
+          {
+            "variant": "ability",
+            "content": "Scry 2, then draw a card."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "layout": "normal",
+    "rarity": "common",
+    "faces": [
+      {
+        "name": "Fogbound Scout",
+        "manaCost": {
+          "blue": 1
+        },
+        "types": [
+          "creature"
+        ],
+        "subtypes": [
+          "human",
+          "scout"
+        ],
+        "pt": {
+          "power": 1,
+          "toughness": 1
+        },
+        "rules": [
+          {
+            "variant": "ability",
+            "content": "When this creature enters, scry 1."
+          }
+        ],
+        "art": "gld-0045-forty-five-golden-diplomat-f0--389a8c5d-f5c8-4853-bb0a-70f4729cf843.png"
+      }
+    ]
+  },
+  {
+    "layout": "normal",
+    "rarity": "uncommon",
+    "faces": [
+      {
+        "name": "Breakwater Duelist",
+        "manaCost": {
+          "generic": 1,
+          "red": 1
+        },
+        "types": [
+          "creature"
+        ],
+        "subtypes": [
+          "human",
+          "warrior"
+        ],
+        "pt": {
+          "power": 2,
+          "toughness": 1
+        },
+        "rules": [
+          {
+            "variant": "keyword",
+            "content": "haste"
+          }
+        ],
+        "art": "gld-0014-golden-fourteen-f0--044a8a57-c8b0-4588-bf8d-dff4d246984a.png"
+      }
+    ]
+  }
+]

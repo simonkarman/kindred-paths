@@ -4,16 +4,34 @@
   "description": "A tool for managing the cards in Kindred Paths, the custom Magic the Gathering set by Simon Karman.",
   "private": true,
   "scripts": {
-    "postinstall": "npm --prefix shared install && npm --prefix server install && npm --prefix client install && npm --prefix mcp install",
-    "precommit": "npm run --prefix shared precommit && npm run --prefix server precommit && npm run --prefix client precommit && npm run --prefix mcp precommit",
-    "start": "npm --prefix shared run clean && npm --prefix shared run build && npm-run-all --parallel start:*",
-    "start:server": "npm --prefix server start",
-    "start:client": "npm --prefix client run build && npm --prefix client start",
-    "dev": "npm-run-all --parallel dev:*",
-    "dev:shared": "npm run --prefix shared dev",
-    "dev:server": "npm run --prefix server dev",
-    "dev:client": "npm run --prefix client dev",
-    "dev:mcp": "npm run --prefix mcp dev"
+    "start": "npm run start -w @kindred-paths/web -- --hostname 127.0.0.1",
+    "build": "npm run build:packages && npm run build -w @kindred-paths/web",
+    "dev": "npm run build:packages && npm run dev:web",
+    "dev:web": "node scripts/local-web.mjs",
+    "demo": "npm run build:packages && node scripts/local-web.mjs --demo",
+    "demo:live": "npm run build:packages && node scripts/local-web.mjs --demo-live",
+    "setup:chromium": "playwright install chromium --only-shell",
+    "setup:cardconjurer": "node packages/renderer/scripts/setup.mjs",
+    "build:packages": "npm run build -w @kindred-paths/shared && npm run build -w @kindred-paths/renderer && npm run build -w @kindred-paths/sdk && npm run build -w @kindred-paths/cli",
+    "typecheck:web": "npm run typecheck -w @kindred-paths/web",
+    "typecheck:renderer": "npm run typecheck -w @kindred-paths/renderer",
+    "typecheck:shared": "npm run typecheck -w @kindred-paths/shared",
+    "typecheck": "npm run typecheck:shared && npm run typecheck:renderer && npm run typecheck:web && npm run typecheck:sdk && npm run typecheck:cli && npm run typecheck -w @kindred-paths/infra",
+    "lint": "eslint .",
+    "lint:all": "npm run lint --workspaces",
+    "generate-goldens": "npm run build:packages && node scripts/generate-goldens.mjs",
+    "test:golden": "npm run build:packages && node scripts/test-goldens.mjs",
+    "cache:clear": "node scripts/clear-cache.mjs",
+    "prepare": "husky",
+    "test:core": "node --import ./scripts/register-typescript.mjs --test 'apps/web/src/core/**/__tests__/*.test.ts'",
+    "test:browser-renderer": "node scripts/test-browser-renderer.mjs",
+    "typecheck:sdk": "npm run typecheck -w @kindred-paths/sdk",
+    "test:sdk": "npm test -w @kindred-paths/sdk",
+    "typecheck:cli": "npm run typecheck -w @kindred-paths/cli",
+    "test:cli": "npm test -w @kindred-paths/cli",
+    "kp": "node packages/cli/kp.mjs",
+    "synth": "npm run synth -w @kindred-paths/infra",
+    "deploy": "bash scripts/deploy.sh"
   },
   "repository": {
     "type": "git",
@@ -27,17 +45,54 @@
     "url": "https://github.com/simonkarman/kindred-paths/issues"
   },
   "homepage": "https://github.com/simonkarman/kindred-paths#readme",
-  "dependencies": {
-    "cors": "^2.8.5",
-    "husky": "^4.3.8",
-    "npm-run-all": "^4.1.5"
-  },
   "devDependencies": {
-    "@types/cors": "^2.8.19"
+    "@eslint/eslintrc": "^3.3.6",
+    "@eslint/js": "^9.39.0",
+    "@kindred-paths/renderer": "*",
+    "eslint": "^9",
+    "globals": "^17.9.0",
+    "husky": "^9",
+    "lint-staged": "^17.3.0",
+    "pixelmatch": "^5.3.0",
+    "playwright": "1.53.2",
+    "pngjs": "^7.0.0",
+    "typescript-eslint": "^8"
   },
-  "husky": {
-    "hooks": {
-      "pre-commit": "npm run precommit"
-    }
-  }
+  "lint-staged": {
+    "apps/web/**/*.{ts,tsx,js,jsx,mjs}": [
+      "npm exec -w @kindred-paths/web -- eslint --max-warnings=0"
+    ],
+    "apps/web/**/*.{ts,tsx}": [
+      "node scripts/lint-staged-typecheck.mjs web"
+    ],
+    "packages/renderer/**/*.{ts,mts,js,mjs}": [
+      "eslint --max-warnings=0"
+    ],
+    "packages/renderer/**/*.ts": [
+      "node scripts/lint-staged-typecheck.mjs renderer"
+    ],
+    "packages/shared/**/*.ts": [
+      "eslint --max-warnings=0",
+      "node scripts/lint-staged-typecheck.mjs shared"
+    ],
+    "scripts/**/*.mjs": [
+      "eslint --max-warnings=0"
+    ],
+    "./eslint.config.mjs": [
+      "eslint --max-warnings=0"
+    ],
+    "packages/sdk/**/*.{ts,mjs}": [
+      "eslint --max-warnings=0",
+      "node scripts/lint-staged-typecheck.mjs sdk"
+    ],
+    "packages/cli/**/*.{ts,mjs}": [
+      "eslint --max-warnings=0",
+      "node scripts/lint-staged-typecheck.mjs cli"
+    ]
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "infra"
+  ]
 }
