@@ -17,8 +17,8 @@ the product intent and describes the implemented protocol below.
 The collection/page, card editors, and AI conversations have independent lifetimes.
 Navigating between search results, card pages, and sets keeps drafts and chats available.
 
-- Click a card image to open its page; use **Edit** to open its editor; use a checkbox
-  to include it in the current chat's selection.
+- Card images and direct links open the editor. During selection, click an image
+  or checkbox to toggle membership in that chat. The logo returns to the gallery.
 - Editors and chats share minimal tabs at the top of their respective panels. The
   active white tab joins the content below; inactive gray tabs sit apart from it.
   Hide the whole strip when only one tab exists. New-chat/editor actions stay available.
@@ -29,7 +29,7 @@ Navigating between search results, card pages, and sets keeps drafts and chats a
   the selection. Afterward, **Change cards** explicitly restores checkboxes, with Done
   and Cancel. Each chat retains its own cards and unfinished message.
 - Collapsed chat stays compact. Opening an editor and expanding chat are independent.
-  A non-modal side editor is the initial direction; a floating variant remains an option.
+  Expand either conversation to full screen. Escape closes the topmost dialog.
 - Mockups stay light, following the navy header, pale collection background, white
   panels, thin borders, and restrained gold accents of the reference.
 - **Save is explicit.** Manual and accepted AI edits both create drafts. Keep full-card
@@ -133,8 +133,8 @@ The assistant returns validated `{ blocks, actions }`. Blocks are `text`, `card_
 (CID, optional label), or `card_preview` (CID). Actions are `edit` (CID and field patches),
 `create` (full card without CID), or `delete` (CID), each with a reason. The backend
 assigns action IDs, validates scope, and records before/after snapshots and base versions.
-The application owns action status, routes, images, comparisons, and controls. Draft
-references open the editor and render the actual draft; saved references open card pages.
+The application owns action status, routes, images, comparisons, and controls.
+Draft and saved references open the editor. Static exports keep read-only card pages.
 
 A persisted chat message links to those recorded action IDs. Membership changes are
 application-generated context messages, and each user message records its captured main
@@ -174,11 +174,11 @@ tag state and the appropriate chat selection/history entry.
 
 ## 7. Implementation boundaries
 
-The editor can first be designed and implemented in isolation using the proposed
-`docs/v2-card-editor.md` plan. Its single-card AI composer operates on an explicitly
-supplied current draft; it does not require persistent workspace chats. Later integration
-must reuse the same draft/action semantics and apply the broader conflict/context
-rules above.
+The single-card composer sends the current draft, its baseline and up to 12 earlier
+exchanges from the page’s per-card conversation. Reloading clears those exchanges.
+Collection chats persist and can opt into draft context. Both composers can use
+Scryfall search. Returned sources accompany the answer. The outgoing message
+captures its model before generation so the next model can change independently.
 
 The local workspace is an atomically written JSON document in
 `KP_WORKSPACE_DIR/<collection-hash>/workspace.json` (default `.workspace/`), separate from

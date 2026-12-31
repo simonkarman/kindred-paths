@@ -21,7 +21,7 @@ const steps: Step[] = [
   },
   {
     title: 'Edit both faces',
-    text: 'Click Tide Reader. In the index, click its name. Switch to Back, change the name and watch the live preview. Try Inspect, pause Live, then Refresh.',
+    text: 'Open Tide Reader from the gallery or index. Switch to Back, change the name and watch the live preview. Try Inspect, pause Live, then Refresh.',
     tip: 'Open another card to make a tab. Use the panel icon to hide the editor and return to it later. Drafts persist automatically. Save writes both faces to the collection.',
     links: [search, ['Transform', '/search?q=layout%3Atransform'], ['Modal', '/search?q=layout%3Amodal'], ['Adventure', '/search?q=layout%3Aadventure']],
   },
@@ -40,7 +40,7 @@ const steps: Step[] = [
   {
     title: 'Ask about one card',
     text: 'In an editor, switch Change to Options at the bottom. Paste the prompt, then press Enter. Use ⌘Enter for a new line. Pick a name and undo the suggestion. These replies stay in this editor.',
-    tip: 'Change applies one valid suggestion directly to your draft. Options waits for your choice. Neither saves a card file.',
+    tip: 'Expand to full screen. Ask what changed since the draft started. Switching cards keeps this thread until you reload. Only Save writes the card.',
     prompt: 'Suggest two short nautical names for the current face. Change only the name.',
     links: [search],
   },
@@ -108,7 +108,7 @@ export function Tour({ sample, configured }: { sample: boolean; configured: bool
           <p>{step.text}</p>
           {(index === 5 || index === 6) && <p className="tour-tip">{sample
             ? 'Sample replies are scripted. For a model picker, use npm run demo:live.'
-            : 'Pick Haiku for quick edits, Sonnet for everyday work or Opus for a deeper review. The chat remembers its own choice. Each send may cost credits.'}</p>}
+            : 'Choose the next model even while waiting for a reply. Try asking Kindred to check a printed example on Scryfall and expand the source under its answer. Each send may cost credits.'}</p>}
           {step.links && <nav>{step.links.map(([label, url]) =>
             <a key={url} target="harbor" href={url}>{label}<ArrowUpRight size={14} /></a>)}</nav>}
           {step.prompt && <div className="tour-prompt">

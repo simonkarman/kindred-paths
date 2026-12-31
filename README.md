@@ -51,12 +51,33 @@ history, search results and design notes read by the assistant.
   account. The scripted tour uses fixed examples and has no model selector.
 
 In both composers, Enter sends and Cmd/Ctrl+Enter or Shift+Enter adds a line.
+Expand the chat for full screen. Escape returns to the previous view. While a reply
+is pending you can type and choose a model for the next turn. Send unlocks when
+the current reply finishes.
 Kindred can display mana like `{2}{W}`, link to local cards with `[demo0001|Beacon Keeper]`
-and link to printed examples with `[scryfall|Serra Angel]`. Scryfall references open
-an external lookup. The AI does not verify the printed card text.
+and link to printed examples with `[scryfall|Serra Angel]`. Both live chats can
+send search terms to Scryfall. Expand **Scryfall** beneath a reply to check the
+query, retrieved Oracle text and source links. A standalone link can also be
+a search shortcut. Only the source panel shows what Kindred actually fetched.
+
+### How cards and chats fit together
+
+- The **collection** contains all saved cards. A **set** groups cards by their set
+  tag. Searches filter what you see. They never grant permission to edit extra cards.
+- A **draft** is the shared working copy of a card. Its baseline is the version it
+  started from, updated on Save. **Recent changes** compares saved files with Git HEAD.
+- A **selection** belongs to a single collection chat. The chat uses saved cards
+  unless you choose **Use current drafts**. It can research the rest of the collection.
+- **Workspace** means the tabs, drafts and collection chats remembered automatically
+  for this collection. There is nothing to create or manage separately.
+- A **card conversation** follows the current draft and its baseline. Each request
+  includes up to 12 earlier exchanges. Switching editor tabs keeps completed turns.
+  Reloading the page clears these conversations. Use **New chat** for a lasting thread.
 
 The home page shows your cards. Use Sets to narrow the results or search directly.
-Choose Edit to see the index, live preview and fields. Cmd/Ctrl+K opens commands.
+Click an image to open its editor with the index, live preview and fields. While
+choosing cards for chat, a click toggles membership instead. Click the logo to return
+to the gallery. Cmd/Ctrl+K opens commands including Clone.
 Middle-click a tab to close it. Unsaved drafts still ask for confirmation. Use Inspect
 for a larger view. The initial Card Conjurer checkout takes several GB. Repeat
 setup after changing the pins.
