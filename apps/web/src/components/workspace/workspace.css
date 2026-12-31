@@ -6,27 +6,11 @@
   color: var(--color-ink);
   background: var(--color-canvas);
 }
-.workspace-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 24px;
-  min-height: 44px;
-  font-size: 12px;
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-canvas);
-}
-.workspace-toolbar > span:first-child {
-  font-weight: 600;
-}
-.workspace-sync {
-  color: var(--color-muted);
-  font-size: 11px;
-}
 .workspace-tools {
-  margin-left: auto;
+  font-size: 13px;
+  color: var(--color-ink);
   display: flex;
-  gap: 14px;
+  gap: 16px;
   align-items: center;
 }
 .workspace-tools button,
@@ -463,22 +447,22 @@
 .collection-card {
   position: relative;
 }
+.card-edit-action, .detail-edit {
+  color: var(--accent);
+  font-size: 13px;
+  background: white;
+  border: 1px solid var(--color-line);
+  padding: 5px 14px;
+  border-radius: 5px;
+}
 .card-edit-action {
-  position: absolute;
-  bottom: 9px;
-  right: 9px;
-  border-radius: 6px;
-  background: #ffffffed;
-  padding: 5px 10px;
-  font-size: 11px;
-  color: var(--color-navy-700);
-  opacity: 0;
-  transition: opacity 0.15s;
+  display: block;
+  margin: 6px auto 0;
+  background: transparent;
+  padding: 3px 14px;
+  font-size: 12px;
 }
-.collection-card:hover .card-edit-action,
-.collection-card:focus-within .card-edit-action {
-  opacity: 1;
-}
+.card-edit-action:hover, .detail-edit:hover { background: var(--accent); color: white; }
 .card-selection {
   position: absolute;
   top: 9px;
@@ -507,12 +491,6 @@
   .workspace-tools {
     gap: 10px;
   }
-  .workspace-sync {
-    display: none;
-  }
-  .workspace-toolbar {
-    padding: 9px 16px;
-  }
 }
 @media (max-width: 760px) {
   .workspace-editor {
@@ -524,14 +502,6 @@
   }
   .workspace-tools {
     gap: 10px;
-  }
-  .workspace-toolbar {
-    gap: 5px;
-    font-size: 11px;
-    padding: 9px 10px;
-  }
-  .workspace-toolbar > span:first-child {
-    display: none;
   }
   .chat-heading {
     gap: 8px;
@@ -683,3 +653,19 @@
 .index-row span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .index-row small { display: block; margin-top: 3px; font-size: 12px; color: var(--color-muted); font-weight: 400; }
 @media (pointer: coarse) { .card-edit-action { opacity: 1; } }
+
+@media (max-width: 1240px) {
+  .workspace-tools button[title="Recent changes"] span, .workspace-tools button[title="Chat history"] span { display: none; }
+}
+@media (max-width: 970px) {
+  .workspace-tools button[title] span, .site-header .brand span { display: none; }
+  .site-header { gap: 14px; padding-inline: 12px; }
+}
+@media (max-width: 670px) {
+  .site-header:has(.workspace-tools) { gap: 9px; padding: 0 8px; }
+  .site-header:has(.workspace-tools) .cards-link, .workspace-tools span { display: none; }
+  .site-header:has(.workspace-tools) .demo-link { font-size: 0; }
+  .site-header:has(.workspace-tools) .demo-link::after { content: 'Tour'; font-size: 12px; }
+  .site-search { padding-inline: 5px; gap: 4px; }
+  .workspace-tools { gap: 10px; }
+}

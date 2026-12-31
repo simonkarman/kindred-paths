@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { MessageSquare, Plus, History, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { SiteHeader } from '../site-header';
+import { MessagesSquare, MessageSquare, Plus, History, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import {
   isDraftDirty,
   type DraftSession,
@@ -19,7 +20,7 @@ import { ChatPanel } from './chat-panel';
 import './workspace.css';
 import '../editor/editor.css';
 
-export function WorkspaceShell({ children, header }: { children: React.ReactNode; header: React.ReactNode }) {
+export function WorkspaceShell({ children, demo }: { children: React.ReactNode; demo?: string }) {
   const pathname = usePathname(),
     params = useSearchParams(),
     router = useRouter();
@@ -74,14 +75,22 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
     [run],
   );
   const [faceRequest, setFaceRequest] = useState<{ cid: string; index: number }>();
-  const activeEditor = editorHidden ? undefined : state?.activeEditor ?? undefined;
+  const browsing = pathname === '/' || pathname === '/search';
+  const [lastSearch, setLastSearch] = useState('/');
+  useEffect(() => {
+    if (browsing) setLastSearch(pathname + (params.size ? '?' + params.toString() : ''));
+  }, [browsing, pathname, params]);
+  const activeEditor = editorHidden || !browsing ? undefined : state?.activeEditor ?? undefined;
+  const showEditor = useCallback(() => {
+    setEditorHidden(false);
+    if (!browsing) router.push(lastSearch);
+  }, [browsing, lastSearch, router]);
   const openEditor = useCallback(
     (cid?: string, clone?: boolean, face?: number) => {
       if (cid && !clone && face !== undefined) setFaceRequest({ cid, index: face });
-      setEditorHidden(false);
-      act({ type: 'editor.open', cid, clone });
+      void run({ type: 'editor.open', cid, clone }).then(showEditor).catch(() => {});
     },
-    [act],
+    [run, showEditor],
   );
   const newChat = useCallback(() => {
     setEditingSelection(undefined);
@@ -166,55 +175,53 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
   if (IS_STATIC_EXPORT)
     return (
       <>
-        {header}
+        <SiteHeader demo={demo} />
         {children}
       </>
     );
-  const hasEditor = !!active && !editorHidden && !isolated;
+  const hasEditor = !!active && !!activeEditor && !isolated;
   return (
     <CollectionContext.Provider value={collectionActions}>
-      {header}
+      <SiteHeader demo={demo} actions={!isolated && (<>
+        <span className="sr-only" role="status">
+          {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Workspace saved'}
+        </span>
+        <div className="workspace-tools">
+          <button title="Create card" aria-label="Create" onClick={() => openEditor()}>
+            <Plus size={16} /> <span>Create</span>
+          </button>
+          <button title="New chat" aria-label="New chat" onClick={newChat}>
+            <MessageSquare size={15} /> <span>New chat</span>
+          </button>
+          <button aria-label="Recent changes" title="Recent changes"
+            onClick={() => {
+              setRecentOpen(true);
+              void editorRequest<RecentChanges>('/api/workspace/recent')
+                .then(setRecent)
+                .catch((e) => model.setError(e.message));
+            }}
+          >
+            <History size={16} /> <span>Recent changes</span>
+          </button>
+          <button aria-label="Chats" title="Chat history" onClick={() => setHistoryOpen(true)}><MessagesSquare size={16} /><span>Chats</span></button>
+          {state?.editors.length ? (
+            <button
+              onClick={() => hasEditor ? setEditorHidden(true) : showEditor()}
+              aria-label={hasEditor ? 'Hide editors' : 'Show editors'}
+            >
+              {!hasEditor ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
+              <span>{state.editors.length}</span>
+            </button>
+          ) : null}
+        </div>
+      </>)} />
       {isolated ? (
         children
       ) : (
         <div
-          className={`workspace-shell ${hasEditor ? 'with-editor' : ''} ${pathname === '/search' ? 'searching' : ''}`}
+          className={`workspace-shell ${hasEditor ? 'with-editor' : ''} ${browsing ? 'searching' : ''}`}
           data-workspace-revision={state?.revision}
         >
-          <div className="workspace-toolbar">
-            <span>Collection</span>
-            <span className="workspace-sync" role="status">
-              {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Workspace saved'}
-            </span>
-            <div className="workspace-tools">
-              <button onClick={() => openEditor()}>
-                <Plus size={14} /> Create
-              </button>
-              <button onClick={newChat}>
-                <MessageSquare size={14} /> New chat
-              </button>
-              <button
-                onClick={() => {
-                  setRecentOpen(true);
-                  void editorRequest<RecentChanges>('/api/workspace/recent')
-                    .then(setRecent)
-                    .catch((e) => model.setError(e.message));
-                }}
-              >
-                <History size={14} /> Recent changes
-              </button>
-              <button onClick={() => setHistoryOpen(true)}>Chats</button>
-              {state?.editors.length ? (
-                <button
-                  onClick={() => setEditorHidden(!editorHidden)}
-                  aria-label={editorHidden ? 'Show editors' : 'Hide editors'}
-                >
-                  {editorHidden ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}
-                  <span>{state.editors.length}</span>
-                </button>
-              ) : null}
-            </div>
-          </div>
           {model.error && (
             <div className="workspace-error" role="alert">
               {model.error}
@@ -288,7 +295,7 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
               key={chat.id}
               workspace={state}
               chat={chat}
-              query={pathname === '/search' ? (params.get('q') ?? '') : undefined}
+              query={browsing ? (params.get('q') ?? '') : undefined}
               gathering={gathering}
               compactWithEditor={compact && hasEditor}
               onFocusConversation={() => setEditorHidden(true)}
@@ -431,7 +438,7 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
                     })
                       .then(() => {
                         setRecentOpen(false);
-                        setEditorHidden(false);
+                        showEditor();
                       })
                       .catch(() => {});
                   }}

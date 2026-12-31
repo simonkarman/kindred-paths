@@ -10,7 +10,7 @@ import { SocialLinks } from './social-links';
 
 const DEBOUNCE_MS = 350;
 
-export function SiteHeader({ demo }: { demo?: string }) {
+export function SiteHeader({ demo, actions }: { demo?: string; actions?: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -75,11 +75,12 @@ export function SiteHeader({ demo }: { demo?: string }) {
           onChange={e => onChange(e.target.value)} onKeyDown={onKeyDown}
           placeholder="Search cards, e.g. set:kmr is:art" />
       </div>
-      <Link href="/search">Cards</Link>
-      <Link href="/">Sets</Link>
+      <Link className="cards-link" href="/search">Cards</Link>
+      <Link href="/sets">Sets</Link>
+      {actions}
       {demo ? (
-        <a href="/tour" target="_top" className="text-xs text-navy-700">{demo === 'sample' ? 'Demo · Samples' : 'Demo · Live AI'}</a>
-      ) : <SocialLinks className="hidden sm:flex" />}
+        <a href="/tour" target="_top" className="demo-link text-xs text-navy-700">{demo === 'sample' ? 'Demo · Samples' : 'Demo · Live AI'}</a>
+      ) : <SocialLinks className="hidden xl:flex" />}
     </header>
   );
 }

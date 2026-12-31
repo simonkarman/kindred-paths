@@ -92,8 +92,8 @@ export function CardDetailView({
           currently viewed face subtly highlighted rather than swapping the content out. */}
       <div className="w-full space-y-4 bg-surface p-6">
         {workspace && (
-          <div className="flex gap-4 text-sm text-navy-600">
-            <button onClick={() => workspace.openEditor(cid, false, renderFace)}>Edit card</button>
+          <div className="flex items-center flex-wrap gap-4 text-sm text-navy-600">
+            <button className="detail-edit" onClick={() => workspace.openEditor(cid, false, renderFace)}>Edit card</button>
             <button onClick={() => workspace.openEditor(cid, true)}>Clone</button>
             {workspace.gathering && (
               <label className="flex gap-2">

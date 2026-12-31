@@ -65,6 +65,10 @@ export function CardGrid({ initialCards }: { initialCards: SerializedCard[] }) {
   const query = useSearchParams().get('q') ?? '';
   const [view, setView] = useState<'gallery' | 'index'>();
   const index = !!workspace && (view ? view === 'index' : !!workspace.activeEditor);
+  useEffect(() => {
+    if (workspace?.activeEditor) setView('index');
+    else setView(undefined);
+  }, [workspace?.activeEditor]);
   const [sort, setSort] = useState('collection');
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const sentinel = useRef<HTMLDivElement>(null);

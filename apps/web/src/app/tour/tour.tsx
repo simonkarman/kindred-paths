@@ -10,7 +10,7 @@ const steps: Step[] = [
     title: 'Explore Harbor',
     text: 'Eight sample cards live in a separate collection. Click a card for its full image, rules and stats. Flip Tide Reader to meet Harbor Leviathan.',
     tip: 'You can edit, save and revert these examples. Your real collection stays separate. Use the menu above to jump ahead.',
-    links: [['Set directory', '/'], search, ['Tide Reader', '/card/demo0002']],
+    links: [['Set directory', '/sets'], search, ['Tide Reader', '/card/demo0002']],
   },
   {
     title: 'Find a face',
@@ -21,8 +21,8 @@ const steps: Step[] = [
   },
   {
     title: 'Edit both faces',
-    text: 'Hover over Tide Reader and click Edit. In the index, click its name. Switch to Back, change the name and watch the live preview. Try Inspect, pause Live, then Refresh.',
-    tip: 'Open another card to make a tab. Use the panel icon to hide the editor and return to it later. Workspace saved means your draft persists. Save writes both faces to the collection.',
+    text: 'Click Edit on Tide Reader. In the index, click its name. Switch to Back, change the name and watch the live preview. Try Inspect, pause Live, then Refresh.',
+    tip: 'Open another card to make a tab. Use the panel icon to hide the editor and return to it later. Drafts persist automatically. Save writes both faces to the collection.',
     links: [search, ['Transform', '/search?q=layout%3Atransform'], ['Modal', '/search?q=layout%3Amodal'], ['Adventure', '/search?q=layout%3Aadventure']],
   },
   {
@@ -39,7 +39,7 @@ const steps: Step[] = [
   },
   {
     title: 'Ask about one card',
-    text: 'In an editor, switch Change to Options at the bottom. Paste the prompt, then press ⌘Enter. Pick a name and undo the suggestion. These replies stay in this editor.',
+    text: 'In an editor, switch Change to Options at the bottom. Paste the prompt, then press Enter. Use ⌘Enter for a new line. Pick a name and undo the suggestion. These replies stay in this editor.',
     tip: 'Change applies one valid suggestion directly to your draft. Options waits for your choice. Neither saves a card file.',
     prompt: 'Suggest two short nautical names for the current face. Change only the name.',
     links: [search],
