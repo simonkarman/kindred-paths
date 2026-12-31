@@ -57,6 +57,7 @@ export const CardRulesInput = (props: {
   return (
     <div className="space-y-1">
       <InputHeader propertyName="rules" isChanged={props.isChanged} revert={props.revert} />
+      <p className="text-xs text-zinc-500">Use {'{nbsp}'} to keep words and mana symbols together on one line.</p>
 
       <div className="space-y-5">
         {rules.length > 0 && <button
