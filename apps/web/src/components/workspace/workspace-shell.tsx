@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { PublishPanel, useCollectionGit } from './collection-git';
 import { useEditorView } from './editor-view';
 import { SiteHeader } from '../site-header';
 import { MessagesSquare, Plus, History, LayoutGrid, PanelRightOpen, ListX } from 'lucide-react';
@@ -45,6 +46,8 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [recent, setRecent] = useState<RecentChanges>(),
     [recentOpen, setRecentOpen] = useState(false);
+  const git = useCollectionGit(enabled && !isolated, recentOpen);
+  const [gitRevision, setGitRevision] = useState(0);
   useEffect(() => {
     if (!recentOpen) return;
     const controller = new AbortController();
@@ -57,7 +60,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           error: 'Could not load Git changes. Close this dialog and try again.' });
       });
     return () => controller.abort();
-  }, [recentOpen]);
+  }, [recentOpen, gitRevision]);
   const [comparison, setComparison] = useState<{
     cid: string;
     draftRevision: number;
@@ -79,10 +82,10 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const runAndRefresh = useCallback(
     async (command: WorkspaceCommand) => {
       const next = await run(command);
-      if (command.type === 'draft.save') router.refresh();
+      if (command.type === 'draft.save') { router.refresh(); void git.refresh(); }
       return next;
     },
-    [run, router],
+    [run, router, git.refresh],
   );
   const [faceRequest, setFaceRequest] = useState<{ cid: string; index: number }>();
   const browsing = pathname === '/' || pathname === '/search';
@@ -197,12 +200,12 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           </button>
           {browsing && !selection && !hasEditor && <button title="New Chat" aria-label="New Chat" disabled={selecting}
             onClick={() => void startChat([])}><Plus size={14} /><span>New Chat</span></button>}
-          <button aria-label="Recent changes" title="Recent changes"
+          <button aria-label="Recent changes" title={git.label} className={git.label === 'No changes' ? 'git-clean' : undefined}
             onClick={() => {
               setRecentOpen(true);
             }}
           >
-            <History size={16} /> <span>Recent changes</span>
+            <History size={16} /> <span>{git.label}</span>
           </button>
           <button aria-label="Chats" title="Chat history" onClick={() => router.push('/chats')}><MessagesSquare size={16} /><span>Chats</span></button>
           {!!view.drafts.length && <button aria-label="Other drafts" title="Other drafts" onClick={() => setDraftsOpen(true)}>
@@ -412,14 +415,15 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
         </EditorDialog>
       )}
       {recentOpen && (
-        <EditorDialog title="Recent collection changes" wide onClose={() => setRecentOpen(false)}>
+        <EditorDialog title="Recent collection changes" wide onClose={() => { if (!git.busy) setRecentOpen(false); }}>
+          <PublishPanel git={git} onPublished={() => setGitRevision(v => v + 1)} />
           <p>
             Saved cards compared with the last commit{recent?.head ? ` · ${recent.head.slice(0, 8)}` : ''}.
             Revert loads a draft. Save updates the card file.
           </p>
           {!recent && <p role="status">Reading Git…</p>}
           {recent?.error && <p role="alert">{recent.error}</p>}
-          <div className="recent-list">
+          <div className="recent-list" inert={git.busy}>
             {recent?.changes.map((change) => (
               <div key={change.cid}>
                 <div>

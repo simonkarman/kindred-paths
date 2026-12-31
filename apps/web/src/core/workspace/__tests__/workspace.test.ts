@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, afterEach, test } from 'node:test';
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { collectionStatus, publishChanges } from '../publish';
+import { writeFile, mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -484,4 +485,50 @@ test('card conversations persist separately, reject stale replies and preserve a
   assert.equal((await listThreads())[0].title, 'A new name');
   assert.equal((await getWorkspace()).chats.length, 0);
   assert.equal((await readVersionedCard(cards[0].cid))?.card.faces[0].name, 'First Sentinel');
+});
+
+test('publish selected files literally, preserve other staged changes and retry a failed push', async () => {
+  const root = join(dir, 'collection'),
+    remote = join(dir, 'remote.git');
+  const git = async (...args: string[]) =>
+    (await promisify(execFile)('git', ['-C', root, ...args])).stdout.trim();
+  await git('init', '-b', 'main');
+  await git('config', 'user.name', 'Kindred Test');
+  await git('config', 'user.email', 'test@example.org');
+  await git('config', 'commit.gpgsign', 'false');
+  await git('add', 'cards');
+  await git('commit', '-m', 'Initial');
+  await git('init', '--bare', remote);
+  await git('remote', 'add', 'origin', remote);
+  await git('push', '-u', 'origin', 'main');
+  const path = 'notes [1].md';
+  await writeFile(join(root, path), 'one');
+  await writeFile(join(root, 'other.md'), 'other');
+  await git('add', 'other.md');
+  const request = { token: (await collectionStatus()).token, paths: [path], message: 'One' };
+  await writeFile(join(root, path), 'edited');
+  await assert.rejects(publishChanges(request), /changed/);
+  request.token = (await collectionStatus()).token;
+  await assert.rejects(publishChanges({ ...request, paths: ['../private'] }), /whole changed/);
+  assert.match((await publishChanges(request)).notice, /Pushed/);
+  assert.equal(await git('show', 'origin/main:' + path), 'edited');
+  assert.equal(await git('diff', '--cached', '--name-only'), 'other.md');
+  await git('remote', 'set-url', '--push', 'origin', join(dir, 'missing.git'));
+  const { notice } = await publishChanges({
+    ...request,
+    token: (await collectionStatus()).token,
+    paths: ['other.md'],
+  });
+  assert.match(notice, /local/);
+  assert.equal((await collectionStatus()).ahead, 1);
+  await git('remote', 'set-url', '--push', 'origin', remote);
+  await publishChanges({ token: (await collectionStatus()).token, paths: [], message: '' });
+  assert.equal(await git('rev-parse', 'origin/main'), await git('rev-parse', 'HEAD'));
+  const card = (await git('ls-files', 'cards')).split('\n')[0];
+  const renamed = card.replace('cards/', 'cards/renamed-');
+  await git('mv', card, renamed);
+  const rename = { ...request, token: (await collectionStatus()).token, paths: [card] };
+  await assert.rejects(publishChanges(rename), /both paths/);
+  await publishChanges({ ...rename, paths: [card, renamed] });
+  assert.equal((await collectionStatus()).files.length, 0);
 });

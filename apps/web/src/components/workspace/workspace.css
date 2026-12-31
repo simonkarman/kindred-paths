@@ -696,3 +696,23 @@
 .saved-thread .ai-speaker { color: #966e25; }
 .saved-thread .ai-field-change { padding: 8px 0; }
 .saved-thread pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+
+.git-clean { opacity: .65; }
+.publish-panel {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.publish-panel span { color: var(--color-muted); font-size: 12px; }
+.publish-row, .publish-panel label { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.publish-panel label { cursor: pointer; padding: 6px; }
+.publish-panel input[type=checkbox] { accent-color: var(--color-navy-700); }
+.publish-panel input[type=text] { flex: 1; min-width: 180px; border: 1px solid var(--color-line); padding: 9px; border-radius: 4px; }
+.publish-files { max-height: 32vh; overflow-y: auto; }
+.publish-files label { display: grid; grid-template-columns: auto 56px 1fr; border-top: 1px solid var(--color-line); padding-block: 9px; }
+.publish-files label:has(input:checked) { background: #edf4f6; }
+.publish-files code { overflow-wrap: anywhere; font-size: 12px; }
+.publish-panel [role=alert] { color: #983d26; }
