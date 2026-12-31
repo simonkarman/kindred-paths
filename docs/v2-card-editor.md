@@ -11,7 +11,7 @@ Status: proposed plan following the v1 audit and September 2026 editor discussio
 This document specifies behavior; it does not claim that the editor, persistent
 workspace, or AI service is implemented.
 
-Baseline: `docs/v1-card-editor-feature-inventory.md`. Architecture:
+The archived inventory is in Git at `873ada0:docs/v1-card-editor-feature-inventory.md`. Architecture:
 `docs/v2-architecture.md`. Later workspace integration: `docs/v2-workspace.md`.
 
 ## 1. Goal and scope

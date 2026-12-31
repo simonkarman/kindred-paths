@@ -4,14 +4,9 @@
   "description": "A tool for managing the cards in Kindred Paths, the custom Magic the Gathering set by Simon Karman.",
   "private": true,
   "scripts": {
-    "start": "npm --prefix shared run clean && npm --prefix shared run build && npm-run-all --parallel start:*",
-    "start:server": "npm --prefix server start",
-    "start:client": "npm --prefix client run build && npm --prefix client start",
+    "start": "npm run start -w @kindred-paths/web -- --hostname 127.0.0.1",
+    "build": "npm run build:packages && npm run build -w @kindred-paths/web",
     "dev": "npm run build:packages && npm run dev:web",
-    "dev:shared": "npm run --prefix shared dev",
-    "dev:server": "npm run --prefix server dev",
-    "dev:client": "npm run --prefix client dev",
-    "dev:mcp": "npm run --prefix mcp dev",
     "dev:web": "node scripts/local-web.mjs",
     "demo": "npm run build:packages && node scripts/local-web.mjs --demo",
     "demo:live": "npm run build:packages && node scripts/local-web.mjs --demo-live",
@@ -30,7 +25,6 @@
     "prepare": "husky",
     "test:core": "node --import ./scripts/register-typescript.mjs --test 'apps/web/src/core/**/__tests__/*.test.ts'",
     "test:browser-renderer": "node scripts/test-browser-renderer.mjs",
-    "dev:v1": "npm-run-all --parallel dev:shared dev:server dev:client dev:mcp",
     "typecheck:sdk": "npm run typecheck -w @kindred-paths/sdk",
     "test:sdk": "npm test -w @kindred-paths/sdk",
     "typecheck:cli": "npm run typecheck -w @kindred-paths/cli",
@@ -49,15 +43,10 @@
     "url": "https://github.com/simonkarman/kindred-paths/issues"
   },
   "homepage": "https://github.com/simonkarman/kindred-paths#readme",
-  "dependencies": {
-    "cors": "^2.8.5",
-    "npm-run-all": "^4.1.5"
-  },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
     "@eslint/js": "^9.39.0",
     "@kindred-paths/renderer": "*",
-    "@types/cors": "^2.8.19",
     "eslint": "^9",
     "globals": "^17.9.0",
     "husky": "^9",

@@ -1,6 +1,6 @@
 // CardConjurer pinned commit — see docs/v2-architecture.md §4 ("CardConjurer update workflow").
 //
-// Keep this SHA and repository in sync with server/card-conjurer.sh. After changing them, run
+// After changing this SHA or repository, run
 //   npm run build:packages && npm run setup:cardconjurer
 //   npm run setup:chromium && npm run test:golden
 // Review the report before regenerating affected PNGs. Commit the collection files separately.

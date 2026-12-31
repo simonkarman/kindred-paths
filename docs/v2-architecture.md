@@ -1,5 +1,7 @@
 # Kindred Paths v2 — Architecture & Refactor Plan
 
+> The legacy application and renderer experiments referenced below are archived in Git at `873ada0`. Run the app from `apps/web` using the [root npm commands](../README.md).
+
 > The editor stores completed per-card conversations separately from collection chats.
 > Both are accessible from Chats. Saving a card remains explicit.
 > See [the hosting proposal](v2-hosting.md) for a possible AWS migration.

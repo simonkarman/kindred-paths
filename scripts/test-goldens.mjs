@@ -28,7 +28,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
-import { checkTypography } from './v1-typography.mjs';
+import { checkTypography } from './typography-reference.mjs';
 
 import { renderers } from '../packages/renderer/dist/index.js';
 
@@ -50,7 +50,7 @@ if (!process.env.KP_RENDER_DATE) process.env.KP_RENDER_DATE = '2026-07-31';
 
 // Per-pixel diff tolerance (pixelmatch threshold 0..1, higher = more lenient). Overall
 // PASS/FAIL threshold is the fraction of differing pixels; anything above MAX_DIFF_RATIO
-// counts as a mismatch. Typography has a separate V1 reference in v1-typography.mjs.
+// counts as a mismatch. Typography has a separate V1 reference in typography-reference.mjs.
 const PIXELMATCH_THRESHOLD = 0.1;
 const MAX_DIFF_RATIO = 0.005; // 0.5% of pixels may differ before we fail a card
 

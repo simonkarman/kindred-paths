@@ -1,18 +1,4 @@
-// Root ESLint flat config — shared base for every v2 package/app.
-//
-// Adapted from v1 server/eslint.config.mjs (same rule set that has governed the shared/
-// server/mcp packages for the last two years) with two v2-specific deltas:
-//
-//   - no-process-env: 'off'   — v2 reads process.env.KP_* pervasively (see
-//                                apps/web/next.config.ts, packages/renderer/src/cardconjurer/
-//                                hosts/node-handle.ts, apps/web/scripts/export-static.mjs).
-//   - globalIgnores widened   — v2's generated/build/output dirs (apps/web/.next,
-//                                apps/web/generated, apps/web/out, packages/*/dist,
-//                                packages/renderer/external, collection/).
-//
-// Package-specific configs (packages/*/eslint.config.mjs, apps/web/eslint.config.mjs)
-// re-export this base — plus any additions (e.g. Next.js's core-web-vitals for the web app).
-
+// Shared lint rules for workspace packages and repository scripts.
 import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
@@ -28,14 +14,8 @@ export const baseIgnores = globalIgnores([
   '**/generated/',
   '**/out/',
   '**/external/',
-  // v1 packages we don't lint from v2's config (they have their own root-level configs
-  // that will be removed with v1 in Phase 5).
-  'client/',
-  'server/',
-  'shared/',
-  'mcp/',
   // apps/web has its own eslint.config.mjs (extends base + Next.js flat plugin) — lint it
-  // via `pnpm --filter @kindred-paths/web lint` (also invoked by `pnpm lint:all`). Ignoring
+  // via `npm run lint -w @kindred-paths/web` (also invoked by `npm run lint:all`). Ignoring
   // here avoids the root run trying to apply Next-specific rules with no plugin loaded.
   'apps/web/',
   // The collection is a separate repo cloned in; not our source. Leading slash anchors
@@ -45,7 +25,6 @@ export const baseIgnores = globalIgnores([
   // CardConjurer clone lives under packages/renderer/external (already covered by
   // '**/external/' above), plus rendered PNG cache and static-export artifacts.
   '.cache/',
-  'spike/',
 ]);
 
 /**

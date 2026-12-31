@@ -1,5 +1,7 @@
 # V2 browser renderer — current state and implementation plan
 
+> The legacy application and renderer experiments referenced below are archived in Git at `873ada0`. Run the app from `apps/web` using the [root npm commands](../README.md).
+
 Source inspection: 2026-09-12. This is a proposed implementation plan, not a shipped
 browser renderer or a new performance measurement.
 
