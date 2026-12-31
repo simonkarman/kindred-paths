@@ -5,6 +5,9 @@ import { filterDefinitions } from './filter-definitions';
 import { FilterQueryHandler } from './filter-query-handler';
 import { PermanentType, permanentTypes } from './card-face';
 
+export const isPublicCard = (card: Pick<SerializedCard, 'tags'>) =>
+  card.tags?.public === true && !card.tags.deleted;
+
 const check = (
   keys: string[],
   predicate: (needle: string) => boolean,
@@ -260,6 +263,7 @@ const cardFaceTermResolver = (_card: SerializedCard, faceIndex: number, term: st
           isHybridMana(key) && (cardFace.manaCost![key] ?? 0) > 0,
         );
       }
+      if (isNeedle === 'public') return isPublicCard(card);
       if (isNeedle === 'art') {
         // Card has art
         return cardFace.art !== undefined;

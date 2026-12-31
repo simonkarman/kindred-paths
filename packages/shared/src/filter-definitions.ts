@@ -96,8 +96,8 @@ export const filterDefinitions: FilterDefinition[] = [
   {
     keys: ['is'],
     description: 'card must match a named property (eq. "hybrid" for cards with hybrid mana in their cost or "art" for cards with art)',
-    validation: ['hybrid', 'art'],
-    examples: ['is:hybrid', 'is!:hybrid', 'is:art'],
+    validation: ['hybrid', 'art', 'public'],
+    examples: ['is:hybrid', 'is!:hybrid', 'is:art', 'is:public'],
   },
 ];
 

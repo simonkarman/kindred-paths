@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { ArrowUpRight, Layers } from 'lucide-react';
+import { isPublicCard } from '@kindred-paths/shared';
+import { ArrowUpRight, Globe, Layers } from 'lucide-react';
 import { browseCards } from '../browse-cards';
 
 export default async function Sets() {
@@ -16,6 +17,7 @@ export default async function Sets() {
       <div className="set-directory">
         <h1>Card collection</h1>
         <Link href="/search"><Layers size={17} />All cards <span>{cards.length}</span></Link>
+        <Link href="/search?q=is%3Apublic"><Globe size={17} />Public cards <span>{cards.filter(isPublicCard).length}</span></Link>
         <h2>Sets</h2>
         {[...sets].sort(([a], [b]) => a.localeCompare(b)).map(([set, count]) => (
           <Link key={set} href={'/search?q=' + encodeURIComponent('set:"' + set + '"')}>

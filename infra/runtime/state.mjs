@@ -3,7 +3,7 @@ import { join, dirname } from 'node:path';
 import { library as createLibrary } from './library.mjs';
 import { digest } from './images.mjs';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { getCidFromFilename, SerializedCardSchema } from '@kindred-paths/shared';
+import { getCidFromFilename, isPublicCard, SerializedCardSchema } from '@kindred-paths/shared';
 
 // Small single-editor pilot. One conditional write covers the card, undo history,
 // Git checkpoints and conversation together. Never include render caches or credentials.
@@ -132,7 +132,7 @@ export async function publicCards(root, query = 'public=true') {
 }
 
 export function scoped(cards, query) {
-  if (query === 'public=true') return cards.filter(card => !card.tags?.deleted && card.tags?.public === true);
+  if (query === 'public=true') return cards.filter(isPublicCard);
   // Only the synthetic seed uses a set filter. Never apply the gallery search as an access policy.
   const set = /^set:([a-z0-9_-]+)$/i.exec(query)?.[1]?.toLowerCase();
   if (!set) return [];

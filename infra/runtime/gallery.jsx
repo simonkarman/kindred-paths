@@ -6,6 +6,9 @@ import { Logo } from '../../apps/web/src/components/logo';
 
 const { cards, thumbs } = JSON.parse(document.getElementById('catalog').textContent);
 
+// Only published cards reach this catalog. Private metadata stays on the server.
+const searchable = cards.map(card => ({ ...card, tags: { ...card.tags, public: true } }));
+
 function Picture({ card, side, large = false }) {
   const [status, set] = useState('loading');
   const [attempt, retry] = useState(0);
@@ -50,7 +53,7 @@ function Gallery() {
     return () => removeEventListener('popstate', sync);
   }, []);
   const current = cards.find(card => card.cid === selected.cid);
-  const results = filterCardsBasedOnSearchWithFaces(cards, search);
+  const results = filterCardsBasedOnSearchWithFaces(searchable, search);
   const address = value => value ? '/?q=' + encodeURIComponent(value) : '/';
   function close() {
     if (history.state?.fromGrid) return history.back();
