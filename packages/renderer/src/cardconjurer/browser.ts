@@ -1,4 +1,5 @@
 /** Browser-only entry point. No Node imports or PNG encoding on the interactive path. */
+import { positionArt, type ArtFit } from './art-placement.js';
 import { applyText, driveRender } from './driver.js';
 import { computePlaneswalkerData } from './planeswalker-data.js';
 import type { CCContext } from './frame.js';
@@ -8,8 +9,8 @@ export type { Renderable, SetMetadata } from './renderable.js';
 
 /** Everything that can affect frame selection or geometry; uncertain changes rebuild. */
 export function structureKey(r: Renderable): string {
-  const { name, rules, manaCost, typeLine, pt, loyalty, loyaltyAbilities, adventure, transform, mdfc, ...structure } = r;
-  void name; void typeLine; void loyalty; void loyaltyAbilities;
+  const { name, rules, manaCost, typeLine, pt, loyalty, loyaltyAbilities, adventure, transform, mdfc, artPlacement, ...structure } = r;
+  void artPlacement; void name; void typeLine; void loyalty; void loyaltyAbilities;
   const pw = computePlaneswalkerData(r);
   return JSON.stringify({
     ...structure, pt: !!pt, hasRules: r.isToken || r.supertype === 'basic' ? r.hasRules : undefined,
@@ -24,7 +25,7 @@ export function structureKey(r: Renderable): string {
 }
 
 export type PreviewResult = { revision: number; mode: 'build' | 'text'; elapsedMs: number; source: string };
-type Host = { frame: HTMLIFrameElement; ctx: CCContext; dispose: () => void };
+type Host = { fit?: ArtFit; frame: HTMLIFrameElement; ctx: CCContext; dispose: () => void };
 
 /** Bound asynchronous CC work; disposal rejects immediately and frees the caller's queue. */
 function bounded<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -186,6 +187,11 @@ export class BrowserPreview {
             }
           })(), this.controller.signal);
         } finally { sandbox.drawFrames = drawFrames; sandbox.drawCard = drawCard; }
+        if (job.value.art) {
+          const { artX, artY, artZoom, artRotate } = sandbox.card;
+          host.fit ??= { artX, artY, artZoom, artRotate };
+          Object.assign(sandbox.card, positionArt(host.fit, sandbox.art, sandbox.card, job.value.artPlacement));
+        }
         if (rebuild || framesRequested) sandbox.drawFrames();
         else sandbox.drawCard();
         if (job.revision !== this.revision || this.controller.signal.aborted) { replacement?.dispose(); continue; }

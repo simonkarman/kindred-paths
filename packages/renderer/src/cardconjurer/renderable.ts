@@ -16,6 +16,8 @@
 // See docs/v2-architecture.md §4 (renderer architecture) and the Renderable type in
 // server/src/card-conjurer.ts:78-126 for the source-of-truth shape.
 
+import { readPlacement, type ArtPlacement } from './art-placement.js';
+export { artControls, placementTag, readPlacement, type ArtPlacement } from './art-placement.js';
 import { Card, CardFace, Layout, capitalize, colorToShort, enumerate } from '@kindred-paths/shared';
 import type {
   CardColor,
@@ -63,6 +65,7 @@ export type Renderable = {
   loyalty?: number;
   loyaltyAbilities: { cost: LoyaltyCost; content: string }[];
   art?: string;
+  artPlacement?: ArtPlacement;
   tags: {
     borderless: boolean;
     'fs/rules'?: number;
@@ -155,6 +158,8 @@ export function cardToRenderable(
     }
   }
 
+  const placement = readPlacement(card.tags, faceIndex);
+  const adjusted = placement.zoom !== 100 || placement.x || placement.y || placement.rotate;
   return {
     name: cardFace.name,
     isToken: card.isToken === true,
@@ -171,6 +176,7 @@ export function cardToRenderable(
     loyalty: cardFace.loyalty,
     loyaltyAbilities: cardFace.loyaltyAbilities(),
     art: cardFace.art,
+    ...(cardFace.art && adjusted ? { artPlacement: placement } : {}),
     tags: {
       borderless: card.getTagAsString('borderless') === 'true' || card.tags['borderless'] === true,
       'fs/rules': card.getTagAsNumber('fs/rules'),

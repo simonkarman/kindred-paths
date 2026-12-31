@@ -1,3 +1,4 @@
+import { positionArt } from '../cardconjurer/art-placement.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Card, SerializedCardSchema } from '@kindred-paths/shared';
@@ -41,4 +42,20 @@ test('both faces project dependencies; adventure produces one combined image', (
   const adventure = Card.new('adventure').toJson(); adventure.faces[1].name = 'A new spell';
   const combined = draftToRenderables(adventure, []);
   assert.equal(combined.length, 1); assert.equal(combined[0].adventure?.title, 'A new spell');
+});
+
+test('art placement is per face, bounded, and does not invalidate the loaded art', () => {
+  const draft = Card.new('transform').toJson();
+  for (const f of draft.faces) f.art = 'art.png';
+  const base = project(draft);
+  draft.tags = { 'art/zoom': 125, 'art/back/y': -99, 'art/back/rotate': 4 };
+  const [front, back] = draftToRenderables(draft, []);
+  assert.equal(structureKey(front), structureKey(base));
+  assert.deepEqual(front.artPlacement, { zoom: 125, x: 0, y: 0, rotate: 0 });
+  assert.deepEqual(back.artPlacement, { zoom: 100, x: 0, y: -35, rotate: 4 });
+  const fit = { artX: 0, artY: 0, artZoom: 2, artRotate: 0 };
+  const image = { width: 400, height: 200 }, size = { width: 1000, height: 2000 };
+  assert.deepEqual(positionArt(fit, image, size, front.artPlacement),
+    { artX: -0.1, artY: -0.025, artZoom: 2.5, artRotate: 0 });
+  assert.equal(positionArt(fit, image, size), fit);
 });
