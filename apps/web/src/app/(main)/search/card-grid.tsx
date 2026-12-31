@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { filterCardsBasedOnSearch, Layout, type SerializedCard } from '@kindred-paths/shared';
+import { LayoutGrid, List } from 'lucide-react';
+import { filterCardsBasedOnSearchWithFaces, Layout, type SerializedCard } from '@kindred-paths/shared';
 import { useCollectionActions } from '@/components/workspace/model';
 import { cardPreviewKey } from '@/lib/card-preview-key';
 import { FlipButton } from '@/components/flip-button';
@@ -10,157 +12,102 @@ import { assetPath, IS_STATIC_EXPORT } from '@/lib/asset-path';
 
 const BATCH_SIZE = 48;
 
-function CardTile({ card }: { card: SerializedCard }) {
+function Result({ card, match, index }: { card: SerializedCard; match: number; index: boolean }) {
   const workspace = useCollectionActions();
-  const [loaded, setLoaded] = useState(false);
-  const [faceIndex, setFaceIndex] = useState(0);
-  const isDual = useMemo(() => new Layout(card.layout).isDualRenderLayout(), [card.layout]);
-  const renderFace = isDual && faceIndex < card.faces.length ? faceIndex : 0;
+  const [face, setFace] = useState(match);
+  const dual = new Layout(card.layout).isDualRenderLayout();
+  const renderFace = dual ? face : 0;
+  const name = card.faces[face].name;
   const version = useMemo(() => cardPreviewKey(card), [card]);
-  const face = card.faces[renderFace];
-  const href = renderFace === 0 ? `/card/${card.cid}` : `/card/${card.cid}?face=${renderFace}`;
-  // Thumbnails: static → /renders/<cid>-<face>.thumb.webp; dynamic → /api/render with variant=thumb.
   const src = IS_STATIC_EXPORT
     ? assetPath(`/renders/${card.cid}-${renderFace}.thumb.webp`)
     : `/api/render/${card.cid}/${renderFace}?variant=thumb&v=${version}`;
+  const href = '/card/' + card.cid + (renderFace ? '?face=' + renderFace : '');
+  const selected = workspace?.selectedIds.includes(card.cid);
+  const edit = () => workspace?.openEditor(card.cid, false, face);
+  const [failed, setFailed] = useState('');
+  const image = failed === src ? <span className="thumb-error">{index ? '—' : name}</span> : (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={index ? '' : name} loading="lazy" decoding="async" onError={() => setFailed(src)} />
+  );
+  const selection = workspace?.gathering && (
+    <input className="card-selection" type="checkbox" aria-label={`Select ${name}`}
+      checked={selected} onChange={() => workspace.toggleSelection(card.cid)} />
+  );
 
-  return (
-    <div className={`collection-card ${workspace?.selectedIds.includes(card.cid) ? 'selected' : ''}`}>
-      <Link href={href} className="group relative block aspect-[488/684] w-full">
-        <div className="absolute inset-0 overflow-hidden rounded-lg border border-line bg-navy-50 shadow-sm transition-shadow group-hover:shadow-md">
-          {!loaded && <div className="absolute inset-0 animate-pulse bg-navy-100" />}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            key={src}
-            src={src}
-            alt={face.name}
-            loading="lazy"
-            decoding="async"
-            fetchPriority="low"
-            onLoad={() => setLoaded(true)}
-            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
-          />
-        </div>
-        {isDual && (
-          <FlipButton
-            size="sm"
-            className="absolute right-2 top-8"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setLoaded(false);
-              setFaceIndex((i) => (i + 1) % card.faces.length);
-            }}
-          />
-        )}
-      </Link>
-      {workspace && (
-        <button
-          className="card-edit-action"
-          aria-label={`Edit ${card.faces[0].name}`}
-          onClick={() => workspace.openEditor(card.cid)}
-        >
-          Edit
+  if (index && workspace) {
+    const number = card.collectorNumber == null ? '' : String(card.collectorNumber).padStart(3, '0');
+    return (
+      <div className="index-row" aria-current={workspace.activeEditor === card.cid}>
+        {selection}
+        <Link href={href} aria-label={name} title="Open card page">{image}</Link>
+        <button aria-label={`Edit ${name}`} onClick={edit}>
+          <span>{name}</span>
+          <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? 'Back' : ''].filter(Boolean).join(' · ')}</small>
         </button>
-      )}
-      {workspace?.gathering && (
-        <input
-          className="card-selection"
-          type="checkbox"
-          aria-label={`Select ${card.faces[0].name}`}
-          checked={workspace.selectedIds.includes(card.cid)}
-          onChange={() => workspace.toggleSelection(card.cid)}
-        />
-      )}
+      </div>
+    );
+  }
+  return (
+    <div className={`collection-card relative ${selected ? 'selected' : ''}`}>
+      <Link href={href} aria-label={name} className="block aspect-[488/684] overflow-hidden rounded-lg bg-canvas">
+        {image}
+      </Link>
+      {dual && <FlipButton size="sm" className="absolute right-2 top-8" onClick={() => setFace(face ? 0 : 1)} />}
+      {workspace && <button className="card-edit-action" aria-label={`Edit ${name}`} onClick={edit}>Edit</button>}
+      {selection}
     </div>
   );
 }
 
-export function CardGrid({
-  initialQuery,
-  initialCards,
-}: {
-  initialQuery: string;
-  initialCards: SerializedCard[];
-}) {
-  // Cards are provided as a prop by the server component (search/page.tsx) — no runtime
-  // fetch, works identically in dynamic and static export builds. See
-  // docs/v2-phase1d-static-export.md §5.2 for the rationale.
-  const [query, setQuery] = useState(initialQuery);
+export function CardGrid({ initialCards }: { initialCards: SerializedCard[] }) {
+  const workspace = useCollectionActions();
+  const query = useSearchParams().get('q') ?? '';
+  const [view, setView] = useState<'gallery' | 'index'>();
+  const index = !!workspace && (view ? view === 'index' : !!workspace.activeEditor);
+  const [sort, setSort] = useState('collection');
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
+  const sentinel = useRef<HTMLDivElement>(null);
+  const results = useMemo(() => {
+    const matches = filterCardsBasedOnSearchWithFaces(initialCards, query);
+    if (sort === 'name') matches.sort((a, b) =>
+      a.card.faces[a.matchingFaceIndices[0]].name.localeCompare(b.card.faces[b.matchingFaceIndices[0]].name));
+    return matches;
+  }, [initialCards, query, sort]);
 
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-
-  // The header's search bar drives navigation (?q=...); when it changes, sync local state.
-  useEffect(() => {
-    setQuery(initialQuery);
-  }, [initialQuery]);
-
-  // Static export cannot read searchParams at build time, so `initialQuery` is always ''
-  // in that mode. Pick up ?q= from the browser URL on mount so bookmarks + header search
-  // still work in the exported site.
-  useEffect(() => {
-    if (!IS_STATIC_EXPORT) return;
-    if (typeof window === 'undefined') return;
-    const q = new URLSearchParams(window.location.search).get('q');
-    if (q) setQuery(q);
-  }, []);
-
-  const filtered = useMemo(() => {
-    if (!query.trim()) return initialCards;
-    try {
-      return filterCardsBasedOnSearch(initialCards, query);
-    } catch {
-      // An invalid/partial query (e.g. a trailing "tag:") should never blank the grid.
-      return initialCards;
-    }
-  }, [initialCards, query]);
-
-  // A new search resets how far the progressive reveal has scrolled.
   useEffect(() => {
     setVisibleCount(BATCH_SIZE);
-  }, [query]);
-
-  const visibleCards = filtered.slice(0, visibleCount);
-  const hasMore = visibleCount < filtered.length;
-
-  // Progressive reveal: grow the visible window as the sentinel scrolls near the viewport,
-  // instead of mounting (and rendering <img> tags for) the whole collection at once.
+    sentinel.current?.closest('.workspace-collection')?.scrollTo(0, 0);
+  }, [query, sort]);
   useEffect(() => {
-    if (!hasMore) return;
-    const el = sentinelRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisibleCount((count) => count + BATCH_SIZE);
-        }
-      },
-      { rootMargin: '800px 0px' },
-    );
+    const el = sentinel.current;
+    if (!el || visibleCount >= results.length) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setVisibleCount(n => n + BATCH_SIZE);
+    }, { rootMargin: '400px' });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore]);
+  }, [results, visibleCount]);
 
   return (
-    <div>
-      <div
-        className={
-          IS_STATIC_EXPORT
-            ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6'
-            : 'workspace-card-grid'
-        }
-      >
-        {visibleCards.map((card) => (
-          <CardTile key={card.cid} card={card} />
+    <>
+      <div className="result-tools">
+        <span>{results.length} {results.length === 1 ? 'card' : 'cards'}</span>
+        <select aria-label="Sort cards" value={sort} onChange={e => setSort(e.target.value)}>
+          <option value="collection">Set / №</option><option value="name">Name</option>
+        </select>
+        {workspace && <>
+          <button title="Card index" aria-label="Card index" aria-pressed={index} onClick={() => setView('index')}><List size={17} /></button>
+          <button title="Gallery" aria-label="Gallery" aria-pressed={!index} onClick={() => setView('gallery')}><LayoutGrid size={16} /></button>
+        </>}
+      </div>
+      {!results.length && <p className="py-5 text-muted">No matching cards. <Link className="underline" href="/search">Clear search</Link></p>}
+      <div className={index ? 'card-index' : 'workspace-card-grid'}>
+        {results.slice(0, visibleCount).map(({ card, matchingFaceIndices: [match] }) => (
+          <Result key={card.cid + match + card.layout} card={card} match={match} index={index} />
         ))}
       </div>
-
-      {hasMore && <div ref={sentinelRef} className="h-1" />}
-
-      <p className="w-full text-right text-sm text-muted mt-4">
-        {filtered.length} of {initialCards.length} card{initialCards.length === 1 ? '' : 's'}
-      </p>
-    </div>
+      <div ref={sentinel} className="h-px" />
+    </>
   );
 }

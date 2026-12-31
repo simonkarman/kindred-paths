@@ -73,8 +73,11 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
     },
     [run],
   );
+  const [faceRequest, setFaceRequest] = useState<{ cid: string; index: number }>();
+  const activeEditor = editorHidden ? undefined : state?.activeEditor ?? undefined;
   const openEditor = useCallback(
-    (cid?: string, clone?: boolean) => {
+    (cid?: string, clone?: boolean, face?: number) => {
+      if (cid && !clone && face !== undefined) setFaceRequest({ cid, index: face });
       setEditorHidden(false);
       act({ type: 'editor.open', cid, clone });
     },
@@ -100,6 +103,7 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
     () =>
       enabled && !isolated
         ? {
+          activeEditor,
           openEditor,
           newChat,
           gathering,
@@ -107,7 +111,7 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
           toggleSelection,
         }
         : null,
-    [enabled, isolated, openEditor, newChat, gathering, selectionKey, toggleSelection],
+    [enabled, isolated, activeEditor, openEditor, newChat, gathering, selectionKey, toggleSelection],
   );
   const doneSelection = async () => {
     if (editingSelection) {
@@ -174,7 +178,7 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
         children
       ) : (
         <div
-          className={`workspace-shell ${hasEditor ? 'with-editor' : ''}`}
+          className={`workspace-shell ${hasEditor ? 'with-editor' : ''} ${pathname === '/search' ? 'searching' : ''}`}
           data-workspace-revision={state?.revision}
         >
           <div className="workspace-toolbar">
@@ -265,6 +269,7 @@ export function WorkspaceShell({ children, header }: { children: React.ReactNode
                 />
                 <CardEditor
                   key={active.card.cid}
+                  faceRequest={faceRequest?.cid === active.card.cid ? faceRequest : undefined}
                   state={active}
                   onChange={(command) => model.change(active.card.cid, command)}
                   onSave={() => save(active.card.cid)}

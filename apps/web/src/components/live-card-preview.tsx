@@ -28,7 +28,7 @@ function PreviewFace({ value, index, label, paused, selected, onSelect }: {
     // ready is presentation state, not a rendering dependency.
   }, [value, paused]);
   return <figure className="min-w-0 flex-1" aria-label={`${label} preview`} data-selected={selected}>
-    <div className="relative aspect-[2010/2814] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-navy-200/50">
+    <div className="relative aspect-[2010/2814] overflow-hidden rounded-lg bg-white">
       {!ready && <div className="absolute inset-0 grid place-items-center p-5 text-center text-sm text-muted">{status}</div>}
       <canvas ref={canvas} data-preview-face={index} data-input={value ? JSON.stringify(value) : undefined} aria-label={`${label} card image`} className={`h-full w-full ${ready ? '' : 'invisible'}`} />
       {onSelect && <button type="button" className="absolute inset-0 rounded-xl" aria-label={`Edit ${label.toLowerCase()}`} aria-pressed={selected} onClick={onSelect} />}

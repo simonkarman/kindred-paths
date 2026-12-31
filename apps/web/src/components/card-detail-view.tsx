@@ -90,10 +90,10 @@ export function CardDetailView({
 
       {/* Right: rules panel — for dual-faced cards, both faces are shown stacked, with the
           currently viewed face subtly highlighted rather than swapping the content out. */}
-      <div className="w-full space-y-4 rounded-lg border border-line bg-surface p-6 shadow-sm">
+      <div className="w-full space-y-4 bg-surface p-6">
         {workspace && (
           <div className="flex gap-4 text-sm text-navy-600">
-            <button onClick={() => workspace.openEditor(cid)}>Edit card</button>
+            <button onClick={() => workspace.openEditor(cid, false, renderFace)}>Edit card</button>
             <button onClick={() => workspace.openEditor(cid, true)}>Clone</button>
             {workspace.gathering && (
               <label className="flex gap-2">
@@ -125,9 +125,9 @@ export function CardDetailView({
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-2">
-                    <h1 className="text-2xl font-semibold text-ink">{face.name}</h1>
+                    <h1 className="font-serif text-2xl font-semibold text-ink">{face.name}</h1>
                     {isDual && (
-                      <span className="rounded-full bg-gold-500/15 px-2 py-0.5 text-xs font-medium uppercase tracking-wide text-gold-600">
+                      <span className="px-1 py-0.5 text-xs font-medium uppercase tracking-wide text-gold-600">
                         {index === 0 ? 'Front' : 'Back'}
                       </span>
                     )}

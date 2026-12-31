@@ -54,6 +54,7 @@ export type CardEditorProps = {
   onClose: () => void;
   onCompare?: () => void;
   context?: EditorContext;
+  faceRequest?: { index: number };
   saving?: boolean;
   saveError?: string;
 };
@@ -67,10 +68,11 @@ export function CardEditor({
   onClose,
   onCompare,
   context,
+  faceRequest,
   saving,
   saveError,
 }: CardEditorProps) {
-  const [face, setFace] = useState(0),
+  const [face, setFace] = useState(faceRequest?.index ?? 0),
     [dialog, setDialog] = useState<'commands' | 'mana' | 'types' | 'enlarge' | null>(null),
     [commandQuery, setCommandQuery] = useState('');
   const [commandIndex, setCommandIndex] = useState(0),
@@ -152,6 +154,9 @@ export function CardEditor({
       if (form.current) form.current.scrollTop = faceScroll.current[next] ?? 0;
     });
   };
+  useEffect(() => {
+    if (faceRequest) switchFace(faceRequest.index);
+  }, [faceRequest]);
   const focus = (property: EditorProperty | 'ai', targetFace = activeFace) => {
     if (targetFace !== activeFace) switchFace(targetFace);
     if (property === 'manaCost') {

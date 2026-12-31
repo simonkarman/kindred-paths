@@ -12,7 +12,8 @@ import {
 import { editorRequest } from '../editor/editor-host';
 
 export type CollectionActions = {
-  openEditor: (cid?: string, clone?: boolean) => void;
+  activeEditor?: string;
+  openEditor: (cid?: string, clone?: boolean, face?: number) => void;
   newChat: () => void;
   gathering: boolean;
   selectedIds: string[];
