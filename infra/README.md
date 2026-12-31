@@ -1,4 +1,4 @@
-# Hosted Harbor pilot
+# Hosted collection
 
 [Open Kindred Paths](https://kindred-paths.aws.karman.dev/) to browse the public gallery.
 [Sign in](https://kindred-paths.aws.karman.dev/auth/login) with the invited email address and set a personal password on first use.
@@ -8,29 +8,29 @@ Sign out clears this origin's browser storage. Save important work first.
 
 ## Access and publishing
 
-- The pilot starts with seven synthetic HRB cards and one LAB control. No private collection files, local chats, or GLD images are imported.
-- A saved card with the exact public set tag becomes public immediately. Changing the tag away from that set or deleting the card removes it from subsequent public reads. An already downloaded copy stays with its recipient.
-- Guests can search printed card data, view full images and open card links. The guest search runs on the server-approved subset. The scope is never supplied by a browser parameter. The server enforces the same scope on image URLs, including second faces.
-- `KP_PUBLIC_QUERY` accepts a single exact `set:CODE` expression. The runtime default is `set:KMR`. The pilot stack overrides it with `set:HRB`. Invalid expressions yield an empty collection. Do not remove the pilot override or import the real collection without a separate migration and publication review.
+- In the editor, open **Details → Tags**, check **Show in public gallery** and save. This sets the boolean `public` tag to `true`. Uncheck and save to withdraw. Saved changes to published cards are immediately visible. Clones start private.
+- Only active cards with `tags.public === true` are eligible. A set code, the string `"true"`, or a numeric value cannot grant access. The six initial Kimora cards were individually opted in. New KMR cards start private.
+- Guests can search printed card data, view images and open card links. The server checks the saved tag for every page, card link and image request, including second faces and conditional requests. The browser never supplies the visibility rule. Withdrawing a card cannot recall downloaded copies.
+- A fresh stack first serves synthetic Harbor data. Only that seed uses `KP_PUBLIC_QUERY` with `set:HRB`. The real library always uses the boolean tag.
 - Cognito self-registration is disabled. Membership of the `editors` group grants full shared editing access, including saved cards, notes, drafts, chats, history and billable AI. Use a single editor account for the pilot.
 - The browser editor accepts same-origin JSON writes only. CloudFront signs the private Lambda URL. Editor HTML, APIs and card images are uncached at the edge. The browser only receives the app's responses. The server reads the Anthropic key from an encrypted standard Parameter Store value on authenticated AI routes and refreshes it after five minutes.
 - Chromium and the browser preview use the pinned Card Conjurer checkout. Empty art windows on Harbor cards are intentional.
 
 ## Connect Codex or Claude
 
-1. [Sign in to the pilot](https://kindred-paths.aws.karman.dev/auth/login) and open **MCP** in the top bar.
+1. [Sign in to Kindred Paths](https://kindred-paths.aws.karman.dev/auth/login) and open **MCP** in the top bar.
 2. Name the key for one client, such as **Codex on Mac**. Start with **Read only**. Pick **Editor** only for a client you trust to save directly.
 3. Choose **Create key**, copy it into a secure location and dismiss the one-time view. Create a different key for each client.
 4. Use the **Codex**, **Claude** or **Claude Code** tab for setup. To disconnect a client, select **Revoke** and confirm. If you lose a key, revoke it and issue a new one.
 
-The Streamable HTTP endpoint is `https://kindred-paths.aws.karman.dev/mcp`. It operates on the **hosted Harbor collection**, independent of local tools and files. Bearer keys grant access to **all saved cards**, including private sets, artwork references and tags. They give no access to chats, drafts, design files, Git, AI or key management. Keep them out of messages, screenshots, source files and shared client configurations.
+The Streamable HTTP endpoint is `https://kindred-paths.aws.karman.dev/mcp`. It operates on the **hosted collection**, independent of local tools and files. Bearer keys grant access to **all saved cards**, including private sets, artwork references and tags. Editor keys can also read saved conversations and save card changes. Read-only keys cannot access chats. Neither role can open unsaved drafts, run AI, manage keys or access Git. Keep them out of messages, screenshots, source files and shared client configurations.
 
 ### Codex
 
-Set `KINDRED_PATHS_CODEX_KEY` in the environment that launches Codex. For a terminal-only test in zsh, use `read -rs 'KINDRED_PATHS_CODEX_KEY?Paste key and press Return: '` followed by `export KINDRED_PATHS_CODEX_KEY`. Run the following once. The pilot has its own server name so it can coexist with a local Kindred Paths server.
+Set `KINDRED_PATHS_CODEX_KEY` in the environment that launches Codex. For a terminal-only test in zsh, use `read -rs 'KINDRED_PATHS_CODEX_KEY?Paste key and press Return: '` followed by `export KINDRED_PATHS_CODEX_KEY`. Run the following once. The client name is `kindred-paths`. Remove any obsolete local entry with the same name before adding it. The bearer-token environment setting takes the variable name, never the secret value.
 
 ```sh
-codex mcp add kindred-paths-pilot --url https://kindred-paths.aws.karman.dev/mcp --bearer-token-env-var KINDRED_PATHS_CODEX_KEY
+codex mcp add kindred-paths --url https://kindred-paths.aws.karman.dev/mcp --bearer-token-env-var KINDRED_PATHS_CODEX_KEY
 ```
 
 Restart Codex with the variable available and check the tools under `/mcp`. A terminal export only reaches processes started from that environment. [Codex MCP configuration](https://developers.openai.com/codex/mcp/)
@@ -42,24 +42,32 @@ In **Settings → Connectors**, add a custom connector with the endpoint above. 
 For Claude Code, set `KINDRED_PATHS_CLAUDE_KEY` securely in your shell first. Run this in the intended project. The expanded header is saved in local client configuration. Keep the scope local. [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
 
 ```sh
-claude mcp add --transport http kindred-paths-pilot https://kindred-paths.aws.karman.dev/mcp --header "Authorization: Bearer $KINDRED_PATHS_CLAUDE_KEY"
+claude mcp add --transport http kindred-paths https://kindred-paths.aws.karman.dev/mcp --header "Authorization: Bearer $KINDRED_PATHS_CLAUDE_KEY"
 ```
 
 ### Verify access
 
-Try “Use kindred-paths-pilot to list the sets, find Beacon Keeper and show me its image.” Read-only clients get `list_sets`, `search_cards`, `get_card`, `get_card_image` and `validate_card`. Editor clients also get `create_card`, `update_card` and `delete_card`. The latter soft-deletes. Changes to public cards are immediately visible. Read a fresh card before updating or deleting and pass its version unchanged. If a save conflicts, review the new version before retrying.
+Try “Use kindred-paths to list the sets, find Reedbank Basket and show me its image.” Read-only clients get `list_sets`, `search_cards`, `get_card`, `get_card_image` and `validate_card`. Editor clients also get `list_chats`, `get_chat`, `create_card`, `update_card` and `delete_card`. The latter soft-deletes. Changes to public cards are immediately visible. Read a fresh card before updating or deleting and pass its version unchanged. If a save conflicts, review the new version before retrying.
 
 Only `/mcp` goes through the HTTP API origin so it can receive the client's Authorization header. Every request checks the current key registry in private S3. Only a SHA-256 digest and key metadata persist. Key administration requires an editor session at `/api/mcp/keys`. Restoring a collection snapshot leaves revocations intact. The endpoint shares the existing Lambda, renderer and snapshot store. [HTTP API usage charges](https://aws.amazon.com/api-gateway/pricing/) apply alongside Lambda and S3 requests.
 
+## Refer to a saved conversation
+
+Open **Chats** and use the copy icon beside a saved conversation. You can also copy the ID from the conversation itself. Paste the complete `chat:<id>` reference into a new message. For example, “Read chat:<id> and summarize the changes we agreed on.” An editor MCP client can search saved titles, message text and card IDs with `list_chats`, then use `get_chat` with the copied reference. Use `nextOffset` as the next `offset` for older or longer threads. The transcript excludes unsent composer text and draft snapshots.
+
+Kindred's card and collection chats accept up to three explicit references per message. Each contributes the last 12,000 characters to the AI request. References inside a transcript are never followed. Short questions and multi-card chats take their title from the first eight words, without a separate model request.
+
 ## Data and recovery
 
-The CDK stack owns a versioned, private S3 bucket. The first request initializes `pilot.json` from the synthetic image seed. Subsequent deployments keep the same bucket and data.
-An invocation restores the latest snapshot to disposable Lambda storage, then persists changes with an ETag precondition. A concurrent update can return HTTP 409. Reload and retry after checking the current draft. A long AI request can incur a charge even if a conflicting write prevents storing the answer.
+The private, versioned S3 bucket contains an immutable compressed collection in `library/bases/`, original artwork under `library/art/`, and precomputed thumbnails and previews under `library/views/`. Objects are addressed by SHA-256. The mutable `pilot.json` holds the library ID and subsequent changes. Lambda reads the catalog without extracting Git and lazily loads private assets. Writes use the prior ETag. If another save wins, review the current draft before retrying. An AI request may be billed even when a write conflicts.
 
-Recent changes compares saved cards against the pilot's own Git checkpoint. Committing updates that checkpoint. The pilot has no GitHub remote. No hosted edits sync to the local collection.
-Previous S3 versions expire after 30 days. For recovery, stop writes, inspect a prior version privately and restore it as a new version only after checking the current ETag. Restore only trusted snapshots, which include Git metadata.
+The 31 December 2026 import from collection revision `57cf52a6` included 935 cards (42 soft-deleted), 528 referenced images, set metadata, mechanics, symbols and 13 card checkpoints. Only the three hosted conversations were carried over. The Harbor snapshot remains under `backups/`. Demo card threads can be read without opening a fictitious card. Local chats, unused art and unrelated files were excluded.
 
-This whole-snapshot store is for a small pilot. Before importing a full collection, split records and artwork into independent storage, move larger rendered images to private object storage with access checks, and test cross-device conflicts, backups and cold starts. The pilot's frame packs are a sparse checkout. Test representative real layouts before expansion.
+**Recent changes** shows up to 12 comparisons, including a field diff for each changed card. Committing updates the hosted Git history. Hosted edits do not sync back to the local repository or GitHub.
+
+For recovery, stop writes and inspect the chosen S3 version privately. Check the current ETag before restoring as a new version. Restore only trusted snapshots including Git metadata. Preserve the referenced library and art. Prior S3 versions expire after 30 days.
+
+The one-time import tool runs from the project root after renderer setup and package builds. Its `prepare`, `stage` and `activate` modes each take the same private staging directory. Preparation requires a clean source collection. Staging requires `KP_BUCKET`, renders the printable faces, and verifies uploads. Review the staged publication list before activation. Activation requires the original pilot, six opted-in cards and an unchanged source. It saves a private backup and conditionally switches the pointer. It refuses to overwrite an existing library. Routine deployments do not run this tool.
 
 ## Caching and personal AWS costs
 
@@ -73,6 +81,8 @@ Use Node 22 and npm at the repository root. Deployment requires the approved AWS
 
 ```sh
 npm ci
+npm run setup:cardconjurer
+npm run setup:chromium
 npm run build:packages
 npm test -w @kindred-paths/infra
 npm run synth
@@ -96,5 +106,5 @@ npm run deploy -- "$APP_BUILD_NUMBER"
 node scripts/warm-pilot.mjs
 ```
 
-Roll back code only to an image compatible with the current configuration. Builds before 6 used the retired Secrets Manager configuration. A code rollback does not roll back data.
-After deploying, check anonymous scope, a private deep link, both faces of Tide Reader, editor login, a reversible synthetic save, live preview, model discovery and logout. Never test a production AI request with private content without permission.
+Use a release with explicit public tag enforcement (build 10 or later) for rollback. Older releases may expose untagged KMR cards or fail to read the library. A code rollback does not roll back data.
+After deploying, check the guest list, a private deep link, both faces of an opted-in card, editor login, history, chat references, model discovery and logout. Test save and withdrawal against an isolated copy.
