@@ -13,6 +13,9 @@ import {
 } from 'kindred-paths';
 import { computePlaneswalkerData } from './utils/compute-planeswalker-data';
 
+// Keep the editor's visible text code until it reaches Card Conjurer.
+const cardConjurerText = (text: string): string => text.replace(/\{nbsp\}/gi, '\u00a0');
+
 export type FrameColor = CardColorCharacter | 'a' | 'l' | 'm';
 type PowerToughnessColor = CardColorCharacter | 'm' | 'a' | 'c';
 
@@ -473,7 +476,7 @@ export class CardConjurer {
         await page.waitForLoadState('networkidle');
 
         await page.click('#text-options h4:has-text("Flipside Text")', { force: true });
-        await page.fill('#text-editor', renderable.mdfc.otherText);
+        await page.fill('#text-editor', cardConjurerText(renderable.mdfc.otherText));
         await page.waitForLoadState('networkidle');
       }
 
@@ -493,7 +496,7 @@ export class CardConjurer {
 
         await sleep(100);
         await page.click('#text-options h4:text-is("Rules Text")', { force: true });
-        await page.fill('#text-editor', renderable.adventure.rules);
+        await page.fill('#text-editor', cardConjurerText(renderable.adventure.rules));
         await page.waitForLoadState('networkidle');
         await sleep(100);
       }
@@ -526,7 +529,7 @@ export class CardConjurer {
 
         // Set the abilities texts
         for (let abilityIndex = 0; abilityIndex < planeswalkerData.abilities.length; abilityIndex++) {
-          const { content } = planeswalkerData.abilities[abilityIndex];
+          const content = cardConjurerText(planeswalkerData.abilities[abilityIndex].content);
           await page.click(`#text-options h4:has-text("Ability ${abilityIndex + 1}")`);
           const text_editor_ability = page.locator('#text-editor');
           await text_editor_ability.fill(content.slice(0, -1));
@@ -567,7 +570,7 @@ export class CardConjurer {
         }
       } else {
         // Set the rules text
-        const rules_text = renderable.rules;
+        const rules_text = cardConjurerText(renderable.rules);
         if (rules_text.length > 0) {
           await page.click(`#text-options h4:has-text("${rulesTextHeaderTitle}")`);
           const text_editor_rules = page.locator('#text-editor');
@@ -631,6 +634,54 @@ export class CardConjurer {
         await sleep(500);
         await page.waitForLoadState('networkidle');
       }
+
+      // Link multiline text to the boxes that can cover it. The frame pack supplies each
+      // source's bounds, so this also follows frame-specific P/T and flipside placement.
+      await page.evaluate(async ({ hasPt, transformFront, mdfc, planeswalker }) => {
+        type Area = { source: string, insetTop?: number, insetRight?: number, insetBottom?: number, insetLeft?: number };
+        type TextArea = { text: string, avoidAreas?: Area[] };
+        const cc = globalThis as unknown as {
+          card: { width: number, height: number, text: Record<string, TextArea> },
+          drawText: () => Promise<void>,
+        };
+        const { card } = cc;
+        let changed = false;
+        const add = (target: string, area: Area) => {
+          if (!card.text[target]?.text || !card.text[area.source]?.text) return;
+          (card.text[target].avoidAreas ??= []).push(area);
+          changed = true;
+        };
+        if (hasPt) {
+          const pt = {
+            source: 'pt', insetTop: -34 / card.height, insetRight: -38 / card.width,
+            insetBottom: -24 / card.height, insetLeft: -45 / card.width,
+          };
+          add('rules', pt);
+          add('rules2', pt);
+        }
+        if (transformFront) {
+          // Reverse PT's textbox spans the rules width. Reserve only the ink at the
+          // right edge of the tab, with room for a 9/9 value.
+          add('rules', { source: 'reminder', insetTop: 0.003, insetRight: 0.01, insetBottom: 0.003, insetLeft: 0.75 });
+        }
+        if (mdfc) {
+          const source = card.text.flipsideType?.text ? 'flipsideType' : 'flipSideReminder';
+          add('rules', { source, insetTop: -0.01, insetRight: -0.03, insetBottom: 0, insetLeft: -0.03 });
+        }
+        if (planeswalker) {
+          const loyalty = {
+            source: 'loyalty', insetTop: -34 / card.height, insetRight: -38 / card.width,
+            insetBottom: -24 / card.height, insetLeft: -45 / card.width,
+          };
+          for (let i = 0; i < 4; i++) add(`ability${i}`, loyalty);
+        }
+        if (changed) await cc.drawText();
+      }, {
+        hasPt: renderable.pt !== undefined,
+        transformFront: renderable.transform?.side === 'front',
+        mdfc: renderable.mdfc !== undefined,
+        planeswalker: planeswalkerData !== undefined,
+      });
 
       // Handle art section
       if (renderable.art) {

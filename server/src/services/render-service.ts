@@ -150,8 +150,10 @@ export class RenderService {
       transform,
     };
 
-    // Create a unique key for the renderable object and the content of the art file
+    // Invalidate renders made before linked text avoidance was applied. v1 cache keys
+    // otherwise depend only on card data and art, not renderer behavior.
     const key = hash(JSON.stringify({
+      rendererVersion: 'text-avoidance-areas-2',
       ...renderable,
       art: artHash,
     }));

@@ -1,4 +1,8 @@
 #!/bin/sh
+set -e
+
+CARDCONJURER_REPO="https://github.com/simonkarman/cardconjurer.git"
+CARDCONJURER_SHA="d600c21438abcbf37d9166bf2960f1cb8add2682"
 
 # Skip if CARD_CONJURER_URL is set
 if [ -n "$CARD_CONJURER_URL" ]; then
@@ -15,17 +19,19 @@ fi
 # Check if .cardconjurer directory exists
 if [ ! -d ".cardconjurer" ]; then
   echo "Cloning Card Conjurer to .cardconjurer directory"
-  git clone https://github.com/joshbirnholz/cardconjurer.git .cardconjurer
+  git clone --filter=blob:none --depth=1 --no-tags --branch text-avoidance-areas "$CARDCONJURER_REPO" .cardconjurer
 else
   echo ".cardconjurer exists"
 fi
 
 (
-  # Change to the .cardconjurer directory and pull the latest changes
+  # Pin the checkout so a later push to the fork cannot silently change renders.
   cd ".cardconjurer" || exit 1
-  git add --all
-  git reset --hard
-  git pull
+  git remote set-url origin "$CARDCONJURER_REPO"
+  if [ "$(git rev-parse HEAD)" != "$CARDCONJURER_SHA" ]; then
+    git fetch --depth=1 --filter=blob:none origin "$CARDCONJURER_SHA"
+    git checkout --detach "$CARDCONJURER_SHA"
+  fi
 
   # Check if local_art is in the .dockerignore file
   if ! grep -q "local_art/" .dockerignore; then
