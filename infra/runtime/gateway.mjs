@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { connect } from './keys.mjs';
 import { digest } from './images.mjs';
 import { readCards, publicCards, printed } from './state.mjs';
 
@@ -13,7 +14,7 @@ function reject(res, status = 404) {
 
 // Lambda dispatches one request per execution environment. Never proxy arbitrary
 // guest paths, headers, cookies, or query parameters into the editor.
-export function gateway({ auth, data, root, query, origin, loadKey, proxy, images }) {
+export function gateway({ auth, data, root, query, origin, loadKey, proxy, images, keys }) {
   async function guest(req, res, url) {
     const path = url.pathname;
     if (path === '/gallery.js' || path === '/gallery.css') {
@@ -56,6 +57,7 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
     const url = new URL(req.url, origin);
     const path = url.pathname;
     if (url.origin !== origin || path.startsWith('//')) return reject(res);
+    if (path === '/mcp') return connect(req, res, { keys, origin, data, proxy, images });
     const write = req.method === 'POST';
     if (!write && req.method !== 'GET' && req.method !== 'HEAD') return reject(res, 405);
     if (!write && path.startsWith('/auth/')) return auth.route(req, res, url);
@@ -64,6 +66,7 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
     if (write && (req.headers.origin !== origin || !/^application\/json\b/i.test(req.headers['content-type'] ?? ''))) {
       return reject(res, 403);
     }
+    if (path === '/api/mcp/keys') return keys.manage(req, res);
     const asset = !write && (path.startsWith('/_next/static/') || path.startsWith('/api/renderer/assets/')
       || path === '/api/renderer/bootstrap');
     if (!asset) await data.load();

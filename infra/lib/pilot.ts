@@ -1,4 +1,4 @@
-import { CfnOutput, Duration, RemovalPolicy, Size, Stack, type StackProps } from 'aws-cdk-lib';
+import { CfnOutput, Fn, Duration, RemovalPolicy, Size, Stack, type StackProps } from 'aws-cdk-lib';
 import { Certificate } from 'aws-cdk-lib/aws-certificatemanager';
 import { Bucket, BlockPublicAccess, BucketEncryption } from 'aws-cdk-lib/aws-s3';
 import { Repository } from 'aws-cdk-lib/aws-ecr';
@@ -8,7 +8,9 @@ import { AccountRecovery, OAuthScope, UserPool, UserPoolClient, CfnUserPoolGroup
 import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import { AllowedMethods, CachePolicy, Distribution, Function as EdgeFunction, FunctionCode, FunctionEventType,
   OriginRequestPolicy, SecurityPolicyProtocol, ViewerProtocolPolicy } from 'aws-cdk-lib/aws-cloudfront';
-import { FunctionUrlOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
+import { HttpApi, HttpMethod } from 'aws-cdk-lib/aws-apigatewayv2';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import { FunctionUrlOrigin, HttpOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
 import { ARecord, AaaaRecord, RecordTarget } from 'aws-cdk-lib/aws-route53';
 import { CloudFrontTarget } from 'aws-cdk-lib/aws-route53-targets';
 import type { Construct } from 'constructs';
@@ -67,6 +69,15 @@ export class PilotStack extends Stack {
     data.grantPut(fn, 'pilot.json');
     data.grantRead(fn, 'renders/*');
     data.grantPut(fn, 'renders/*');
+    data.grantRead(fn, 'mcp-keys.json');
+    data.grantPut(fn, 'mcp-keys.json');
+    // Function URL origin signing replaces Authorization and requires a payload hash.
+    // Forward only the MCP endpoint through HTTP API so standard clients can use Bearer.
+    const mcp = new HttpApi(this, 'McpApi');
+    mcp.addRoutes({
+      path: '/mcp', methods: [HttpMethod.POST, HttpMethod.GET, HttpMethod.DELETE],
+      integration: new HttpLambdaIntegration('Mcp', fn),
+    });
     const url = fn.addFunctionUrl({ authType: FunctionUrlAuthType.AWS_IAM });
     // A PKCE challenge cookie is host-only. Move visitors to Route 53 before
     // they start sign-in, even from a bookmark on the distribution hostname.
@@ -94,6 +105,16 @@ function handler(event) {
       domainNames: [config.domainName],
       certificate: Certificate.fromCertificateArn(this, 'TLS', props.certificateArn),
       minimumProtocolVersion: SecurityPolicyProtocol.TLS_V1_2_2021,
+      additionalBehaviors: {
+        '/mcp': {
+          origin: new HttpOrigin(Fn.select(2, Fn.split('/', mcp.apiEndpoint))),
+          allowedMethods: AllowedMethods.ALLOW_ALL,
+          functionAssociations: [{ function: canonical, eventType: FunctionEventType.VIEWER_REQUEST }],
+          viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
+          cachePolicy: CachePolicy.CACHING_DISABLED,
+          originRequestPolicy: OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        },
+      },
       defaultBehavior: {
         origin: FunctionUrlOrigin.withOriginAccessControl(url, { readTimeout: Duration.seconds(120) }),
         allowedMethods: AllowedMethods.ALLOW_ALL,

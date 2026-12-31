@@ -41,7 +41,12 @@ export function images(client, bucket, revision, assets, render = generate) {
     res.setHeader('Cache-Control', 'private, no-cache');
     res.setHeader('ETag', etag);
     if (req.headers['if-none-match'] === etag) return res.writeHead(304).end();
-    let body = await read(object);
+    const body = await bytes(card, side, variant);
+    res.writeHead(200, { 'Content-Type': formats[variant] }).end(body);
+  }
+
+  async function bytes(card, side, variant) {
+    let body = await read(key(card, side, variant));
     if (!body) {
       const files = await render(card, side);
       body = files[variant];
@@ -56,7 +61,12 @@ export function images(client, bucket, revision, assets, render = generate) {
         }
       }));
     }
-    res.writeHead(200, { 'Content-Type': formats[variant] }).end(body);
+    return body;
+  }
+
+  async function preview(card, side) {
+    const { default: sharp } = await import('sharp');
+    return sharp(await bytes(card, side, 'preview')).resize(820).jpeg({ quality: 90 }).toBuffer();
   }
 
   async function thumbnails(cards) {
@@ -75,5 +85,5 @@ export function images(client, bucket, revision, assets, render = generate) {
     return result;
   }
 
-  return { serve, thumbnails };
+  return { serve, thumbnails, preview };
 }

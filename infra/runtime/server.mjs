@@ -5,6 +5,7 @@ import { S3Client } from '@aws-sdk/client-s3';
 import { SSMClient, GetParameterCommand } from '@aws-sdk/client-ssm';
 import { store } from './state.mjs';
 import { authentication } from './auth.mjs';
+import { keyStore } from './keys.mjs';
 import { gateway } from './gateway.mjs';
 
 const root = '/tmp/kp-pilot/data';
@@ -28,7 +29,7 @@ const parameters = new SSMClient({});
 let expires = 0;
 const handle = gateway({
   root, query: env.KP_PUBLIC_QUERY, origin: env.KP_ORIGIN, auth: authentication(env),
-  data, images: images(s3, env.KP_BUCKET, env.KP_RELEASE, data.assets),
+  data, keys: keyStore(s3, env.KP_BUCKET), images: images(s3, env.KP_BUCKET, env.KP_RELEASE, data.assets),
   async loadKey() {
     if (Date.now() < expires) return;
     const { Parameter } = await parameters.send(new GetParameterCommand({ Name: env.KP_AI_PARAMETER, WithDecryption: true }));
