@@ -236,7 +236,9 @@ try {
   await button('Show editors').click();
   await waitState((s) => !s.drafts[createdId].card.tags.deleted);
   assert.equal((await get()).drafts[createdId].card.tags.deleted, undefined);
+  const restored = (await get()).drafts[createdId].revision;
   await button('Save').click();
+  await waitState(s => s.drafts[createdId].revision > restored);
   await page.screenshot({ path: output + '/creation-restored.png', fullPage: true });
   // Cleanup only the newly created fixture card: preserve soft-delete semantics.
   state = await get();
