@@ -56,8 +56,10 @@ export async function sendChatMessage(
         diskVersion: versions[cid],
       });
     }
+    // Freeze the model at send time. Older clients only provide a chat ID.
+    const selectedModel = input.model === undefined ? chat.model : input.model;
     const context = {
-      model: process.env.KP_DEMO === 'sample' ? 'sample' : chat.model ?? defaultModel(),
+      model: process.env.KP_DEMO === 'sample' ? 'sample' : selectedModel ?? defaultModel(),
       cardIds: [...chat.cardIds],
       versions,
       revisions,
@@ -72,7 +74,8 @@ export async function sendChatMessage(
       context,
       status: 'running',
     });
-    chat.prompt = '';
+    // A follow-up can be autosaved before a slow POST reaches this transaction.
+    if (chat.prompt.trim() === input.prompt || chat.prompt === input.previousPrompt) chat.prompt = '';
     chat.busy = { requestId: input.requestId, started: Date.now(), pid: process.pid };
     return {
       duplicate: false as const,

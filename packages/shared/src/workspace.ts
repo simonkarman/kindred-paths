@@ -99,6 +99,8 @@ export const ChatRequestSchema = z
   .object({
     chatId: id,
     requestId: id,
+    previousPrompt: z.string().max(8000).optional(),
+    model: ModelIdSchema.nullable().optional(),
     prompt: z.string().trim().min(1).max(8000),
     query: z.string().max(4000).optional(),
     useDrafts: z.boolean().default(false),

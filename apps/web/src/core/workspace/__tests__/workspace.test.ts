@@ -411,3 +411,19 @@ test('model choice belongs to the chat, persists and is captured for each reques
   assert.equal(chat.model, undefined);
   assert.equal(chat.messages[0].context?.model, model);
 });
+
+test('a late send preserves the next message and uses the model selected when Enter was pressed', async () => {
+  const id = await createChat();
+  await op({ type: 'chat.model', chatId: id, model: 'claude-haiku-4-5' });
+  await op({ type: 'chat.prompt', chatId: id, prompt: 'A new follow-up' });
+  const result = await sendChatMessage({
+    ...request(id), model: 'claude-sonnet-4-6', previousPrompt: 'Rename',
+  }, async input => {
+    assert.equal(input.model, 'claude-sonnet-4-6');
+    return rename();
+  });
+  const chat = result.chats.find(c => c.id === id)!;
+  assert.equal(chat.prompt, 'A new follow-up');
+  assert.equal(chat.model, 'claude-haiku-4-5');
+  assert.equal(chat.messages[0].context?.model, 'claude-sonnet-4-6');
+});
