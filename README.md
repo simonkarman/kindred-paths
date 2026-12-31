@@ -12,12 +12,44 @@ npm ci
 npm run build:packages
 npm run setup:cardconjurer
 npm run setup:chromium
-npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Pick a set and edit a card to see
-the index, live preview and fields. Use Inspect for a larger view. The initial
-Card Conjurer checkout takes several GB. Repeat setup after changing the pins.
+Choose a local session from the repository root. Stop a server with Ctrl+C.
+
+| npm command | Open | Data and AI |
+| --- | --- | --- |
+| `npm run demo` | [Guided tour](http://127.0.0.1:4210/tour) | Eight sample cards, scripted replies, no external AI requests |
+| `npm run demo:live` | [Live tour](http://127.0.0.1:4211/tour) | Separate sample cards and chats, real Anthropic API |
+| `npm run dev` | [Your collection](http://127.0.0.1:3000) | Your configured collection and live AI |
+
+Both tours run the editor beside a collapsible guide. Select a chapter to jump ahead.
+Each demo has its own Git snapshot for Recent changes. Cards, drafts and conversations
+survive restarts under `.workspace/demo` and `.workspace/demo-live` respectively.
+The optional example illustrations come from the local collection's GLD test artwork.
+To start over, stop that demo and move its directory aside before restarting.
+
+### AI and model selection
+
+The launcher uses `ANTHROPIC_API_KEY` from the process environment first. If absent,
+it reads a literal Anthropic key from the ignored root `.envrc` without executing shell
+commands. Restart the server after changing the key. If a shell still exports an older
+key, refresh or unset that variable before restarting. Keep credentials out of Git.
+Live prompts use Anthropic API credits. Requests can include selected cards, chat
+history, search results and design notes read by the assistant.
+
+- **New chat** opens the persistent composer. Select the main cards, then choose a
+  model next to Send. Each chat remembers its own selection. The request details
+  record the model used for new messages. Use Review and Apply to draft before Save.
+- **Editor** has an independent model selector above the single-card prompt. Change
+  can apply a validated edit straight to your draft. Options lets you choose a
+  suggestion. Save writes both faces.
+- The default is `claude-sonnet-4-6`. Set `KP_AI_MODEL` in the shell to change the
+  server default. The live picker lists Haiku, Sonnet and Opus options from the
+  account. The scripted tour uses fixed examples and has no model selector.
+
+Pick a set and edit a card to see the index, live preview and fields. Use Inspect
+for a larger view. The initial Card Conjurer checkout takes several GB. Repeat
+setup after changing the pins.
 
 The server uses pinned Playwright Chromium for saved renders, thumbnails and
 static exports. The live preview runs in your browser. Use Chromium for close
