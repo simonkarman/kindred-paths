@@ -44,6 +44,8 @@ export function ChatPanel({
   const [inspecting, setInspecting] = useState<ChatAction>();
   const [renaming, setRenaming] = useState(false),
     [title, setTitle] = useState(chat.title),
+    [renameError, setRenameError] = useState(''),
+    [savingTitle, setSavingTitle] = useState(false),
     [error, setError] = useState(''),
     [unsent, setUnsent] = useState('');
   const sending = !!pendingMessage;
@@ -220,7 +222,7 @@ export function ChatPanel({
           <span className="muted" aria-live="polite">{ids.length} selected</span>
           <button className="selection-done" onClick={onChangeCards}>Change cards</button>
           <span className="chat-heading-spacer" />
-          <button onClick={() => { setTitle(chat.title); setRenaming(true); }}>Rename chat</button>
+          <button onClick={() => { setTitle(chat.title); setRenameError(''); setRenaming(true); }}>Rename chat</button>
         </div>
         {!hasConversation && <div className="conversation-intro">
           <h2>{ids.length ? 'What would you like to explore?' : 'Ask about your collection'}</h2>
@@ -484,26 +486,40 @@ export function ChatPanel({
         </EditorDialog>
       )}
       {renaming && (
-        <EditorDialog title="Rename chat" onClose={() => setRenaming(false)}>
-          <input
-            aria-label="Chat name"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                act({ type: 'chat.title', chatId: chat.id, title });
-                setRenaming(false);
-              }
-            }}
-          />
-          <button
-            onClick={() => {
-              act({ type: 'chat.title', chatId: chat.id, title });
+        <EditorDialog title="Rename chat" initialFocus="name" onClose={() => !savingTitle && setRenaming(false)}>
+          <form className="rename-chat" onSubmit={async (event) => {
+            event.preventDefault();
+            if (!title.trim() || savingTitle || title.trim() === chat.title) return;
+            setSavingTitle(true);
+            try {
+              await run({ type: 'chat.title', chatId: chat.id, title: title.trim() });
               setRenaming(false);
-            }}
-          >
-            Rename
-          </button>
+            } catch (e) {
+              setRenameError((e as Error).message);
+            } finally {
+              setSavingTitle(false);
+            }
+          }}>
+            <label>
+              Chat name
+              <input
+                data-dialog-field="name"
+                value={title}
+                maxLength={80}
+                required
+                disabled={savingTitle}
+                onFocus={e => e.currentTarget.select()}
+                onChange={e => { setTitle(e.target.value); setRenameError(''); }}
+              />
+            </label>
+            {renameError && <p role="alert">{renameError}</p>}
+            <div>
+              <button type="button" disabled={savingTitle} onClick={() => setRenaming(false)}>Cancel</button>
+              <button className="save-button" disabled={savingTitle || !title.trim() || title.trim() === chat.title}>
+                {savingTitle ? 'Renaming…' : 'Rename'}
+              </button>
+            </div>
+          </form>
         </EditorDialog>
       )}
     </section>

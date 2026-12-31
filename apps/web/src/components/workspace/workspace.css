@@ -717,3 +717,19 @@
 .publish-files code { overflow-wrap: anywhere; font-size: 12px; }
 .publish-panel [role=alert] { color: #983d26; }
 .publish-row .quiet-button { width: auto; padding: 5px 8px; color: var(--color-navy-700); }
+
+.editor-dialog:has(.rename-chat) { padding: clamp(20px, 4vw, 28px); }
+.rename-chat { display: grid; gap: 24px; padding-top: 6px; }
+.rename-chat label { display: grid; gap: 8px; color: var(--color-muted); font-size: 12px; }
+.editor-dialog .rename-chat input {
+  width: 100%;
+  border: 1px solid var(--color-line);
+  border-radius: 5px;
+  padding: 10px 12px;
+  color: var(--color-ink);
+  font-size: 15px;
+}
+.rename-chat > div { display: flex; justify-content: flex-end; gap: 12px; }
+.rename-chat button { padding: 9px 18px; border-radius: 5px; }
+.rename-chat button[type=button]:hover { background: var(--color-canvas); }
+.rename-chat [role=alert] { color: #983d26; }

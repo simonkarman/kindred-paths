@@ -17,6 +17,12 @@ export function ChatScreen({ title, children, close, collection, active }: {
 }) {
   const workspace = useContext(ChatListContext);
   const [expanded, setExpanded] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 940);
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 939px)');
+    const collapse = () => { if (narrow.matches) setExpanded(false); };
+    narrow.addEventListener('change', collapse);
+    return () => narrow.removeEventListener('change', collapse);
+  }, []);
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current!;
