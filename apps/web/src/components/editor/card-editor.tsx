@@ -1,4 +1,5 @@
 'use client';
+import { Artwork } from './artwork';
 import { CardConversation, type CardThreads } from './card-conversation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
@@ -776,15 +777,7 @@ export function CardEditor({
                 <>
                   {property(
                     'art',
-                    <label>
-                      Artwork reference
-                      <input
-                        aria-label="Artwork reference"
-                        placeholder="filename.png"
-                        value={f.art ?? ''}
-                        onChange={(e) => set({ property: 'art', value: e.target.value || undefined }, 'art')}
-                      />
-                    </label>,
+                    <Artwork key={activeFace} face={activeFace} card={state.card} change={onChange} />,
                   )}
                   {property(
                     'setting',

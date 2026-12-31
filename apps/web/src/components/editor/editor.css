@@ -1160,3 +1160,27 @@
 @media (max-width: 939px) {
   .conversation-list { position: absolute; inset: 0 auto 0 0; z-index: 4; box-shadow: 6px 0 18px #13364112; }
 }
+
+.art-reference, .art-search { display: flex; align-items: flex-end; gap: 12px; }
+.art-reference label { flex: 1; min-width: 0; }
+.art-reference button { display: flex; gap: 6px; align-items: center; padding-bottom: 8px; }
+.art-search { align-items: center; margin-bottom: 15px; font-size: 12px; color: var(--color-muted); }
+.art-search input { flex: 1; min-width: 0; border: 1px solid var(--color-line); padding: 9px; border-radius: 5px; }
+.art-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(180px, 42%), 1fr));
+  overflow: auto;
+  max-height: min(515px, 60dvh);
+  gap: 16px 10px;
+}
+.art-grid button { min-width: 0; font-size: 12px; padding: 4px; text-align: left; }
+.art-grid img { width: 100%; aspect-ratio: 1.5; object-fit: contain; background: var(--color-canvas); }
+.art-grid span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 6px; }
+.art-grid button:is(:hover, [aria-pressed=true]) { background: #e6eff2; color: var(--color-navy-700); }
+.art-grid button[aria-pressed=true] { box-shadow: inset 0 -2px var(--color-navy-700); }
+.art-placement { margin-top: 9px; font-size: 12px; }
+.editor-details .art-placement summary { display: flex; justify-content: flex-start; align-items: center; gap: 7px; color: var(--color-navy-700); padding: 5px 0; }
+.art-placement label { display: grid; grid-template-columns: 62px minmax(0, 1fr) 40px; align-items: center; margin: 10px 0; }
+.art-placement input[type=range] { accent-color: var(--color-navy-700); padding: 0; cursor: pointer; }
+.art-placement output { text-align: right; font-variant-numeric: tabular-nums; }
+.artwork-field .quiet-button, .art-grid .quiet-button { width: auto; padding: 5px 8px; color: var(--color-navy-700); white-space: nowrap; }
