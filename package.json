@@ -78,7 +78,7 @@
     "scripts/**/*.mjs": [
       "eslint --max-warnings=0"
     ],
-    "eslint.config.mjs": [
+    "./eslint.config.mjs": [
       "eslint --max-warnings=0"
     ]
   },

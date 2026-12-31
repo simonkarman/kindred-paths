@@ -33,5 +33,5 @@ export default defineConfig([
   },
   // Additional local ignores on top of the base ones (which already cover .next, out,
   // generated).
-  globalIgnores(['public/renders/']),
+  globalIgnores(['public/renders/', 'next-env.d.ts']),
 ]);
