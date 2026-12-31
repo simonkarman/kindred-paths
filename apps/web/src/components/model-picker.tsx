@@ -11,8 +11,8 @@ function loadModels() {
   return pending;
 }
 
-export function ModelPicker({ label, value, disabled, onChange }: {
-  label: string; value?: string; disabled: boolean; onChange: (value?: string) => void;
+export function ModelPicker({ label, value, onChange }: {
+  label: string; value?: string; onChange: (value?: string) => void;
 }) {
   const [models, setModels] = useState<ModelOptions>();
   const [failed, setFailed] = useState(false);
@@ -31,7 +31,7 @@ export function ModelPicker({ label, value, disabled, onChange }: {
   const fallback = models ? name(models.defaultModel) : 'Default';
   return <div className="model-picker">
     <select aria-label={label} title={`${label} · ${value ?? models?.defaultModel ?? 'Default'}`}
-      disabled={disabled || !models} value={value ?? ''} onChange={e => onChange(e.target.value || undefined)}>
+      disabled={!models} value={value ?? ''} onChange={e => onChange(e.target.value || undefined)}>
       <option value="">{fallback} · Default</option>
       {value && !choices.some(m => m.id === value) && <option value={value}>{name(value)}</option>}
       {['Haiku', 'Sonnet', 'Opus'].map((family, i) => {

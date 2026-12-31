@@ -1101,3 +1101,64 @@
 .ai-context button:hover { color: var(--accent); }
 .card-turn + .card-turn { border-top: 1px solid var(--color-line); margin-top: 16px; padding-top: 14px; }
 .card-turn .ai-result-heading, .card-turn .ai-speaker { font-size: 12px; }
+
+.chat-screen[open] {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  color: var(--color-ink);
+  background: white;
+}
+.chat-screen > header {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 22px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--color-line);
+}
+.chat-screen > header button, .expand-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.chat-screen > .workspace-chat, .chat-screen > .editor-ai {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 990px);
+  margin: 0 auto;
+  max-height: none;
+  min-height: 0;
+  border: 0;
+}
+.chat-screen .chat-surface { border: 0; }
+.chat-screen .chat-heading { border-bottom: 1px solid var(--color-line); padding-block: 14px; }
+.chat-screen .chat-history, .chat-screen .ai-results {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+  padding-block: 26px;
+  overflow-y: auto;
+}
+.chat-screen .ai-context { border-top: 1px solid var(--color-line); padding-top: 14px; }
+.chat-screen .chat-composer-row, .chat-screen .ai-context { margin-top: auto; }
+.chat-screen .chat-message, .chat-screen .kindred-reply, .chat-screen .ai-question { font-size: 15px; }
+.chat-screen .card-turn { max-width: 80ch; margin-inline: auto; }
+.chat-screen .chat-input-row textarea, .chat-screen .ai-composer textarea { max-height: 25dvh; }
+.next-message { color: var(--accent); margin: 4px 0 7px; font-size: 12px; }
+@media (max-width: 600px) {
+  .chat-screen > header { padding: 12px; }
+  .chat-screen .chat-message, .chat-screen .kindred-reply, .chat-screen .ai-question { font-size: 14px; }
+}

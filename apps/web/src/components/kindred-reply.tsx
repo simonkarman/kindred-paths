@@ -76,12 +76,12 @@ export function KindredReply({ text, sources }: { text: string; sources?: Scryfa
 export function ScryfallSources({ sources }: { sources?: ScryfallLookup[] }) {
   return sources?.map(({ query, cards, total, error }, i) => (
     <details className="oracle-sources" key={i}>
-      <summary>Scryfall · {error ? 'lookup failed' : total === 0 ? 'no matches' : `${cards.length} read`} · {query}</summary>
+      <summary>Scryfall · {error ? 'lookup failed' : total === 0 ? 'no matches' : `${cards.length === total ? total : `${cards.length} of ${total}`} ${total === 1 ? 'card' : 'cards'}`} · {query}</summary>
       {error && <p>{error}</p>}
       {cards.map(card => (
         <div key={card.url}>
           <a href={card.url} target="_blank" rel="noopener noreferrer">{card.name} ↗</a> · {card.rarity}
-          <p>{card.oracle}</p>
+          <p>{references(card.oracle)}</p>
         </div>
       ))}
       <a href={'https://scryfall.com/search?q=' + encodeURIComponent(query)} target="_blank" rel="noopener noreferrer">Open search on Scryfall ↗</a>

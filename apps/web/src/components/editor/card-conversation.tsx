@@ -5,6 +5,7 @@ import {
   Layout, changedProperties, updateDraft, type DraftCommand, type DraftSession, type EditorAIResult,
 } from '@kindred-paths/shared';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
+import { ChatScreen, ExpandChat, NextMessage } from '../chat-screen';
 import { ModelPicker } from '../model-picker';
 
 type Turn = {
@@ -34,6 +35,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
   const [mode, setMode] = useState<'change' | 'options'>('change');
   const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState('');
+  const [full, setFull] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const aiController = useRef<AbortController | null>(null);
   const current = useRef(state);
@@ -49,7 +51,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
     const last = panel.lastElementChild;
     panel.scrollTop = last && last.clientHeight > panel.clientHeight
       ? panel.scrollHeight - last.clientHeight : panel.scrollHeight;
-  }, [turns, aiBusy, collapsed]);
+  }, [turns, aiBusy, collapsed, full]);
 
   const apply = (turn: Turn, index: number) => {
     const draft = current.current;
@@ -98,7 +100,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
     }
   };
   const hasMessages = turns.length > 0 || aiBusy || error;
-  return (
+  const panel = (
     <div className="editor-ai" data-field="ai">
       {hasMessages && !collapsed && (
         <div className="ai-results" ref={transcript}>
@@ -153,13 +155,15 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
           {layout.isDualRenderLayout() ? 'both faces' : layout.id === 'adventure' ? 'main + adventure' : 'one face'}
         </span>
         <ToolHelp editor />
+        {!full && <ExpandChat label="Full screen card chat" open={() => { setCollapsed(false); setFull(true); }} />}
         {!!turns.length && !aiBusy && <button title="Start a fresh conversation for this card" onClick={() => {
           setTurns([]); setError(''); setQuestion('');
         }}>New conversation</button>}
-        {hasMessages && <button aria-label={collapsed ? 'Show card conversation' : 'Hide card conversation'}
+        {hasMessages && !full && <button aria-label={collapsed ? 'Show card conversation' : 'Hide card conversation'}
           onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</button>}
-        <ModelPicker label="Editor model" value={model} disabled={aiBusy} onChange={setModel} />
+        <ModelPicker label="Editor model" value={model} onChange={setModel} />
       </div>
+      {aiBusy && <NextMessage />}
       <div className="ai-composer">
         <textarea
           aria-label="Ask AI to change this card"
@@ -203,4 +207,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
       </div>
     </div>
   );
+  return full ? <ChatScreen title={state.card.faces[0].name || 'This draft'} close={() => setFull(false)}>
+    {panel}
+  </ChatScreen> : panel;
 }

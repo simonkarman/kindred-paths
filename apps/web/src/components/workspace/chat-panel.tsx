@@ -1,5 +1,6 @@
 'use client';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
+import { ChatScreen, ExpandChat, NextMessage } from '../chat-screen';
 import { ModelPicker } from '../model-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Send, Plus, ChevronDown, ChevronUp, X } from 'lucide-react';
@@ -56,8 +57,13 @@ export function ChatPanel({
   onRemove,
   run,
   send,
-  openEditor,
+  openEditor: showCard,
 }: Props) {
+  const [full, setFull] = useState(false);
+  const openEditor = (cid: string) => {
+    setFull(false);
+    showCard(cid);
+  };
   const [prompt, setPrompt] = useState(chat.prompt),
     [pendingMessage, setPendingMessage] = useState<{ id: string; text: string }>(),
     [useDrafts, setUseDrafts] = useState(false);
@@ -68,7 +74,7 @@ export function ChatPanel({
     [error, setError] = useState(''),
     [unsent, setUnsent] = useState('');
   const sending = !!pendingMessage;
-  const effectiveCollapsed = collapsed || compactWithEditor;
+  const effectiveCollapsed = !full && (collapsed || compactWithEditor);
   const latestPrompt = useRef(prompt);
   latestPrompt.current = prompt;
   const promptDirty = useRef(false),
@@ -134,8 +140,8 @@ export function ChatPanel({
   }, [unsent, backupKey]);
   const act = (command: WorkspaceCommand) => void run(command).catch((e) => setError(e.message));
   useEffect(() => {
-    if (!promptDirty.current) setPrompt(chat.prompt);
-  }, [chat.prompt]);
+    if (!sending && !promptDirty.current) setPrompt(chat.prompt);
+  }, [chat.prompt, sending]);
   useEffect(() => {
     const panel = history.current;
     if (!panel) return;
@@ -144,7 +150,7 @@ export function ChatPanel({
     if (last instanceof HTMLElement && last.matches('.assistant') && last.offsetHeight > panel.clientHeight)
       panel.scrollTop += last.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8;
     else panel.scrollTop = panel.scrollHeight;
-  }, [chat.messages.length, chat.busy, sending, effectiveCollapsed]);
+  }, [chat.messages.length, chat.busy, sending, effectiveCollapsed, full]);
   useEffect(() => {
     if (!promptDirty.current) return;
     const timer = setTimeout(() => {
@@ -173,13 +179,12 @@ export function ChatPanel({
     if (!prompt.trim() || chat.busy || sending)
       return;
     setCollapsed(false);
-    if (compactWithEditor) onFocusConversation();
+    if (compactWithEditor && !full) onFocusConversation();
     setError('');
     const text = prompt,
       requestId = crypto.randomUUID();
     setPendingMessage({ id: requestId, text });
     try {
-      if (gathering) await commitSelection();
       try {
         sessionStorage.setItem(backupKey + ':pending', JSON.stringify({ id: requestId, text }));
         sessionStorage.setItem(backupKey, text);
@@ -188,7 +193,8 @@ export function ChatPanel({
       }
       promptDirty.current = false;
       setPrompt('');
-      await send({ chatId: chat.id, requestId, prompt: text, query, useDrafts });
+      if (gathering) await commitSelection();
+      await send({ chatId: chat.id, requestId, model: chat.model ?? null, previousPrompt: chat.prompt, prompt: text, query, useDrafts });
       try {
         const pending = JSON.parse(sessionStorage.getItem(backupKey + ':pending') ?? 'null');
         if (pending?.id === requestId) sessionStorage.removeItem(backupKey + ':pending');
@@ -240,10 +246,10 @@ export function ChatPanel({
       return draft && isDraftDirty(draft) ? 'Pending deletion' : 'Deleted by this chat';
     return draft && isDraftDirty(draft) ? 'Applied · unsaved' : 'Saved';
   };
-  return (
+  const panel = (
     <section
       className={`workspace-chat ${hasConversation && !effectiveCollapsed ? 'has-history' : ''}`}
-      aria-label="AI workspace"
+      aria-label="Collection chat"
     >
       <PanelTabs
         tabs={workspace.chats.filter((c) => !c.closed).map((c) => ({ id: c.id, title: c.title }))}
@@ -261,7 +267,7 @@ export function ChatPanel({
           <span className="muted" aria-live="polite">{ids.length} selected</span>
           {gathering ? (
             <>
-              <span className="gathering-label">Tick cards above to include them in this chat</span>
+              <span className="gathering-label">{full ? 'Exit full screen to pick cards' : 'Tick cards above to include them in this chat'}</span>
               {!!ids.length && <button disabled={selecting} onClick={onClear}>Clear all</button>}
               <button
                 className="selection-done"
@@ -272,13 +278,14 @@ export function ChatPanel({
               {onCancel && <button onClick={onCancel}>Cancel</button>}
             </>
           ) : (
-            <button className="selection-done" disabled={selecting} onClick={() => { setCollapsed(false); onChangeCards(); }}>Change cards</button>
+            <button className="selection-done" disabled={selecting} onClick={() => { setFull(false); setCollapsed(false); onChangeCards(); }}>Change cards</button>
           )}
           <span className="chat-heading-spacer" />
+          {!full && <ExpandChat label="Full screen chat" open={() => { setCollapsed(false); setFull(true); }} />}
           <button onClick={onNewChat} aria-label="New chat">
             <Plus size={15} />
           </button>
-          {hasConversation && (
+          {hasConversation && !full && (
             <button
               onClick={() => {
                 if (compactWithEditor) {
@@ -482,6 +489,7 @@ export function ChatPanel({
                   : 'Can explore the whole collection and read set notes'}
               </span>
             </div>
+            {(sending || chat.busy) && <NextMessage />}
             <div className="chat-input-row">
               <textarea
                 aria-label="Message Kindred"
@@ -499,7 +507,7 @@ export function ChatPanel({
                 title="Enter sends · ⌘/Ctrl + Enter adds a line"
                 onKeyDown={event => composerKey(event, submit, changePrompt)}
               />
-              <ModelPicker label="Chat model" value={chat.model} disabled={!!chat.busy || sending}
+              <ModelPicker label="Chat model" value={chat.model}
                 onChange={model => act({ type: 'chat.model', chatId: chat.id, model: model ?? null })} />
               <button
                 className="chat-send"
@@ -584,4 +592,5 @@ export function ChatPanel({
       )}
     </section>
   );
+  return full ? <ChatScreen title={chat.title} close={() => setFull(false)}>{panel}</ChatScreen> : panel;
 }
