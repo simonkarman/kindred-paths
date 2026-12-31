@@ -188,11 +188,13 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
       <div className="ai-composer">
         <textarea
           aria-label="Ask AI to change this card"
+          aria-keyshortcuts="Meta+J Control+J"
+          onFocus={() => setCollapsed(false)}
           placeholder="Ask Kindred to refine this card…"
           rows={1}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
-          title="Enter sends · ⌘/Ctrl + Enter adds a line"
+          title="⌘J focuses chat · Enter sends · ⌘/Ctrl + Enter adds a line"
           onKeyDown={event => composerKey(event, submitAI, setPrompt)}
         />
         <select

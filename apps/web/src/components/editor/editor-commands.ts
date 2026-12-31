@@ -32,7 +32,7 @@ export function editorCommands(state: DraftSession, face: number): EditorCommand
     p !== 'artFocus' && !(face && layout.id === 'adventure' && ['art', 'setting'].includes(p)));
   return [
     ...(layout.isDualFaceLayout() ? [{
-      id: 'flip', label: `Switch to ${layout.faceLabel(1 - face)} · Option/Alt + F`,
+      id: 'flip', label: `Switch to ${layout.faceLabel(1 - face)} · ⌘I`,
       keywords: 'flip other side face', action: { type: 'flip' as const },
     }] : []),
     ...properties.map((property) => ({
@@ -88,7 +88,7 @@ export function editorCommands(state: DraftSession, face: number): EditorCommand
     { id: 'close', label: 'Close editor', action: { type: 'close' } },
     { id: 'refresh', label: 'Refresh preview', action: { type: 'refresh' } },
     { id: 'enlarge', label: 'Enlarge preview', action: { type: 'enlarge' } },
-    { id: 'ask', label: 'Ask AI about this draft', action: { type: 'focus', property: 'ai', face } },
+    { id: 'ask', label: 'Ask AI about this draft · ⌘J', keywords: 'chat kindred', action: { type: 'focus', property: 'ai', face } },
     {
       id: 'delete',
       label: state.card.tags?.deleted ? 'Restore soft-deleted card' : 'Soft-delete this card',

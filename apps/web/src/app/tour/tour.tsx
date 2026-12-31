@@ -21,7 +21,7 @@ const steps: Step[] = [
   },
   {
     title: 'Edit both faces',
-    text: 'Open Tide Reader from the gallery or index. Press Option/Alt+F to switch sides. Edit the back and watch the live preview. Press ⌘K and type “enlarge” for a closer look.',
+    text: 'Open Tide Reader from the gallery or index. Press ⌘I to switch sides. Edit the back and watch the live preview. Press ⌘K and type “enlarge” for a closer look.',
     tip: 'Copy the ID or card link beside the save status. Gallery hides your tabs. Editors brings them back. Close all keeps unsaved work in Drafts.',
     links: [search, ['Transform', '/search?q=layout%3Atransform'], ['Modal', '/search?q=layout%3Amodal'], ['Adventure', '/search?q=layout%3Aadventure']],
   },
@@ -39,7 +39,7 @@ const steps: Step[] = [
   },
   {
     title: 'Ask about one card',
-    text: 'In an editor, switch Change to Options at the bottom. Paste the prompt, then press Enter. Use ⌘Enter for a new line. Pick a name and undo the suggestion. Open Chats to find the conversation.',
+    text: 'Press ⌘J to focus card chat. Switch Change to Options at the bottom. Paste the prompt, then press Enter. Use ⌘Enter for a new line. Pick a name and undo the suggestion. Open Chats to find the conversation.',
     tip: 'Expand to full screen. Ask what changed since the draft started. To resume after reload, open Chats → Card → Continue in editor. Only Save writes the card.',
     prompt: 'Suggest two short nautical names for the current face. Change only the name.',
     links: [search],

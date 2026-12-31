@@ -2,7 +2,7 @@
 import { Artwork } from './artwork';
 import { CardConversation, type CardThreads } from './card-conversation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, CircleHelp, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
 import {
   Card,
   Layout,
@@ -75,7 +75,7 @@ export function CardEditor({
   saveError,
 }: CardEditorProps) {
   const [face, setFace] = useState(faceRequest?.index ?? 0),
-    [dialog, setDialog] = useState<'commands' | 'mana' | 'types' | 'enlarge' | null>(null),
+    [dialog, setDialog] = useState<'commands' | 'mana' | 'types' | 'enlarge' | 'shortcuts' | null>(null),
     [commandQuery, setCommandQuery] = useState('');
   const [commandIndex, setCommandIndex] = useState(0),
     [dialogTarget, setDialogTarget] = useState('types'),
@@ -175,9 +175,11 @@ export function CardEditor({
     if (['collectorNumber', 'tags', 'art', 'setting', 'artFocus'].includes(property) && details.current)
       details.current.open = true;
     requestAnimationFrame(() => {
-      const target = root.current?.querySelector<HTMLElement>(
-        `[data-field="${property}"] input, [data-field="${property}"] textarea, [data-field="${property}"] select, [data-field="${property}"] button`,
-      );
+      const target = property === 'ai'
+        ? root.current?.querySelector<HTMLTextAreaElement>('.ai-composer textarea')
+        : root.current?.querySelector<HTMLElement>(
+          `[data-field="${property}"] input, [data-field="${property}"] textarea, [data-field="${property}"] select, [data-field="${property}"] button`,
+        );
       if (target) {
         target.focus();
         target.scrollIntoView({ block: 'nearest' });
@@ -292,14 +294,18 @@ export function CardEditor({
   useEffect(() => {
     const handleCommand = (event: KeyboardEvent) => {
       if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
-      if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyF' && layout.isDualFaceLayout()) {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.isComposing) return;
+      const key = event.key.toLowerCase();
+      if (key === 'i' && layout.isDualFaceLayout()) {
         event.preventDefault();
         switchFace(1 - activeFace);
-        return;
+      } else if (key === 'j') {
+        event.preventDefault();
+        focus('ai');
+      } else if (key === 'k') {
+        event.preventDefault();
+        openCommands();
       }
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
-      event.preventDefault();
-      openCommands();
     };
     window.addEventListener('keydown', handleCommand);
     return () => window.removeEventListener('keydown', handleCommand);
@@ -379,7 +385,11 @@ export function CardEditor({
           >
             <CornerUpLeft size={16} className="rotate-180" />
           </button>
-          <button className="command-trigger" onClick={openCommands}>
+          <button className="quiet-button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"
+            onClick={() => setDialog('shortcuts')}>
+            <CircleHelp size={16} />
+          </button>
+          <button className="command-trigger" onClick={openCommands} aria-keyshortcuts="Meta+K Control+K">
             Commands <kbd>⌘ K</kbd>
           </button>
           <button
@@ -401,7 +411,7 @@ export function CardEditor({
       </header>
       {state.card.faces.length > 1 && (
         <div className="face-switcher" role="group" aria-label="Editing face">
-          <button title="Switch face · Option/Alt + F" aria-label="Switch face" aria-keyshortcuts="Alt+F"
+          <button title="Switch face · ⌘I" aria-label="Switch face" aria-keyshortcuts="Meta+I Control+I"
             onClick={() => switchFace(1 - activeFace)}><ArrowLeftRight size={15} /></button>
           {state.card.faces.map((item, i) => (
             <button key={i} aria-pressed={activeFace === i} onClick={() => switchFace(i)}>
@@ -885,6 +895,26 @@ export function CardEditor({
         </div>
       )}
       <CardConversation state={state} activeFace={activeFace} onChange={onChange} threads={threads} />
+      {dialog === 'shortcuts' && (
+        <EditorDialog title="Keyboard shortcuts" onClose={() => setDialog(null)}>
+          <dl className="shortcut-list">
+            {[
+              ['Switch card faces', '⌘ I'],
+              ['Focus card chat', '⌘ J'],
+              ['Search commands', '⌘ K'],
+              ['Save card', '⌘ S'],
+              ['Undo', '⌘ Z'],
+              ['Redo', '⇧ ⌘ Z'],
+              ['Move a focused rule', '↑ / ↓'],
+              ['Send a message', 'Enter'],
+              ['Start a new line', '⌘ Enter'],
+            ].map(([label, keys]) => (
+              <div key={label}><dt>{label}</dt><dd><kbd>{keys}</kbd></dd></div>
+            ))}
+          </dl>
+          <p className="field-help">Use Ctrl in place of ⌘ on Windows and Linux. ⇧ means Shift.</p>
+        </EditorDialog>
+      )}
       {dialog === 'mana' && (
         <EditorDialog title="Mana cost" onClose={() => setDialog(null)}>
           <ManaEditor face={f} set={set} />

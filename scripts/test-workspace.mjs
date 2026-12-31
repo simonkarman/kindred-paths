@@ -193,6 +193,15 @@ try {
   await page.getByRole('combobox', { name: 'Layout', exact: true }).selectOption('transform');
   await ready();
   assert.equal(await page.locator('.workspace-editor canvas[data-preview-face]').count(), 2);
+  await page.keyboard.press('Meta+i');
+  await page.locator('figure[data-selected=true] canvas[data-preview-face="1"]').waitFor();
+  await page.keyboard.press('Control+i');
+  await page.locator('figure[data-selected=true] canvas[data-preview-face="0"]').waitFor();
+  await page.keyboard.press('Meta+j');
+  await page.waitForFunction(() => document.activeElement?.matches('.ai-composer textarea'));
+  await button('Keyboard shortcuts').click();
+  await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: output + '/compact-dual.png', fullPage: true });
   await reopen();
   await page.locator('.chat-history').waitFor();

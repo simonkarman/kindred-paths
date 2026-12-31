@@ -93,7 +93,7 @@ Middle-click closes a single tab and asks before discarding changes. **Close all
 editors** keeps unsaved cards available under **Drafts**.
 
 - Use Cmd/Ctrl+K to search commands such as Clone, Refresh preview or Enlarge preview.
-  Option/Alt+F switches faces. Drag a rule by its grip or focus it and press ↑ or ↓.
+  Cmd/Ctrl+I switches faces. Cmd/Ctrl+J focuses the card chat. The **?** button beside Commands lists shortcuts. Drag a rule by its grip or focus it and press ↑ or ↓.
 - Click the card ID to copy it. The link icon copies a URL for the active face of
   a saved card. A local URL requires access to the same server and collection.
 - Under **Details → Browse**, search PNG and JPEG files in the collection’s `art/`
