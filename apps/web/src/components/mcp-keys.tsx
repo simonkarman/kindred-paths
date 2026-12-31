@@ -31,8 +31,8 @@ function Setup() {
   const [tab, setTab] = useState('Codex');
   const endpoint = location.origin + '/mcp';
   const command = tab === 'Codex'
-    ? 'codex mcp add kindred_paths --url ' + endpoint + ' --bearer-token-env-var KINDRED_PATHS_CODEX_KEY'
-    : 'claude mcp add --transport http kindred_paths ' + endpoint + ' --header "Authorization: Bearer $KINDRED_PATHS_CLAUDE_KEY"';
+    ? 'codex mcp add kindred-paths --url ' + endpoint + ' --bearer-token-env-var KINDRED_PATHS_CODEX_KEY'
+    : 'claude mcp add --transport http kindred-paths ' + endpoint + ' --header "Authorization: Bearer $KINDRED_PATHS_CLAUDE_KEY"';
   return <section>
     <div className="mcp-tabs">
       {['Codex', 'Claude', 'Claude Code'].map(name =>
