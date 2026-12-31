@@ -10,7 +10,7 @@ const LINK_CLASS =
  */
 export function SocialLinks({ className }: { className?: string }) {
   return (
-    <div className={`flex items-center gap-1 ${className ?? ''}`}>
+    <div className={`items-center gap-1 ${className ?? ''}`}>
       <a
         href="https://github.com/simonkarman/kindred-paths"
         target="_blank"

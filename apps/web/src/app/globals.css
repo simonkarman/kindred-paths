@@ -1,17 +1,14 @@
 @import "tailwindcss";
 
-/* Kindred Paths palette — built around rgb(8 36 71) (#082447), a deep navy. Defined as
-   Tailwind v4 @theme tokens so utilities like `bg-navy-700`, `text-ink`, `border-line`,
-   `bg-gold-500` are available everywhere without a tailwind.config.js. */
 @theme {
-  --color-navy-50: #eef2f7;
+  --color-navy-50: #eaeeef;
   --color-navy-100: #dce4ee;
   --color-navy-200: #b9c9dd;
   --color-navy-300: #8ba7c4;
   --color-navy-400: #4d7099;
   --color-navy-500: #1c4570;
-  --color-navy-600: #123458;
-  --color-navy-700: #082447; /* brand base — rgb(8 36 71) */
+  --color-navy-600: #23566e;
+  --color-navy-700: #23566e; /* brand base — rgb(8 36 71) */
   --color-navy-800: #061c38;
   --color-navy-900: #041428;
 
@@ -19,18 +16,58 @@
   --color-gold-500: #c8a24a;
   --color-gold-600: #a9843a;
 
-  --color-ink: #0f172a;
-  --color-muted: #5b6b82;
+  --color-ink: #1a1f22;
+  --color-muted: #617078;
   --color-surface: #ffffff;
-  --color-canvas: #f8fafc;
-  --color-line: #e2e8f1;
+  --color-canvas: #f5f7f7;
+  --color-line: #e3e8ea;
 }
 
-body {
-  background:
-    radial-gradient(ellipse 900px 500px at 12% 8%, color-mix(in srgb, var(--color-gold-400) 12%, transparent) 0%, transparent 60%),
-    radial-gradient(ellipse 1000px 600px at 88% 100%, color-mix(in srgb, var(--color-navy-400) 18%, transparent) 0%, transparent 65%),
-    linear-gradient(180deg, var(--color-navy-100) 0%, var(--color-canvas) 45%, var(--color-canvas) 100%);
-  background-attachment: fixed;
-  color: var(--color-ink);
+:root {
+  --header-height: 56px;
+  --accent: var(--color-navy-700);
+  --heading: Georgia, serif;
+}
+body { background: white; color: var(--color-ink); font: 14px/1.5 system-ui, sans-serif; }
+button:not(:disabled) { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.site-header, .brand, .site-search, .set-directory a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 0 22px;
+  height: var(--header-height);
+  gap: 22px;
+  background: white;
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-muted);
+}
+.site-header a:hover { color: var(--accent); }
+.brand { font-weight: 600; font-size: 16px; letter-spacing: -.025em; color: var(--color-ink); }
+.site-search {
+  flex: 1;
+  min-width: 0;
+  max-width: 680px;
+  margin-right: auto;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-line);
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.site-search:focus-within { border-color: var(--accent); background: white; }
+.site-search input { flex: 1; min-width: 0; outline: none; color: var(--color-ink); }
+.set-directory { max-width: 700px; margin: 5vh auto; padding: 0 16px; }
+.set-directory h1 { font: 600 32px var(--heading); margin-bottom: 22px; }
+.set-directory h2 { font-weight: 600; margin: 30px 0 8px; }
+.set-directory a { padding: 13px 4px; border-bottom: 1px solid var(--color-line); color: var(--accent); }
+.set-directory a:hover { background: var(--color-canvas); }
+.set-directory a span { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--color-muted); }
+@media (max-width: 760px) {
+  .site-header { padding: 0 10px; gap: 10px; font-size: 13px; }
+  .brand span { display: none; }
 }
