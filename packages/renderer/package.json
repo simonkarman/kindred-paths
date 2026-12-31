@@ -10,7 +10,8 @@
     "build": "tsc",
     "clean": "rm -rf dist",
     "test": "npm run build && node --test 'dist/__tests__/**/*.test.js'",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
   },
   "exports": {
     ".": {
@@ -47,7 +48,7 @@
     }
   },
   "dependencies": {
-    "@kindred-paths/shared": "workspace:*",
+    "@kindred-paths/shared": "*",
     "@napi-rs/canvas": "^0.1.60",
     "sharp": "^0.35.3"
   },

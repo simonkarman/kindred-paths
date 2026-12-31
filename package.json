@@ -7,26 +7,27 @@
     "start": "npm --prefix shared run clean && npm --prefix shared run build && npm-run-all --parallel start:*",
     "start:server": "npm --prefix server start",
     "start:client": "npm --prefix client run build && npm --prefix client start",
-    "dev": "npm-run-all --parallel dev:*",
+    "dev": "npm run build:packages && npm run dev:web",
     "dev:shared": "npm run --prefix shared dev",
     "dev:server": "npm run --prefix server dev",
     "dev:client": "npm run --prefix client dev",
     "dev:mcp": "npm run --prefix mcp dev",
-    "dev:web": "pnpm --filter @kindred-paths/web dev",
+    "dev:web": "npm run dev -w @kindred-paths/web --",
     "setup:cardconjurer": "node packages/renderer/scripts/setup.mjs",
-    "build:packages": "pnpm --filter @kindred-paths/shared build && pnpm --filter @kindred-paths/renderer build",
-    "typecheck:web": "pnpm --filter @kindred-paths/web exec tsc --noEmit",
-    "typecheck:renderer": "pnpm --filter @kindred-paths/renderer exec tsc --noEmit",
-    "typecheck:shared": "pnpm --filter @kindred-paths/shared exec tsc --noEmit",
-    "typecheck": "pnpm typecheck:shared && pnpm typecheck:renderer && pnpm typecheck:web",
+    "build:packages": "npm run build -w @kindred-paths/shared && npm run build -w @kindred-paths/renderer",
+    "typecheck:web": "npm run typecheck -w @kindred-paths/web",
+    "typecheck:renderer": "npm run typecheck -w @kindred-paths/renderer",
+    "typecheck:shared": "npm run typecheck -w @kindred-paths/shared",
+    "typecheck": "npm run typecheck:shared && npm run typecheck:renderer && npm run typecheck:web",
     "lint": "eslint .",
-    "lint:all": "pnpm -r --workspace-concurrency=1 lint",
-    "generate-goldens": "pnpm build:packages && node scripts/generate-goldens.mjs",
-    "test:golden": "pnpm build:packages && node scripts/test-goldens.mjs",
+    "lint:all": "npm run lint --workspaces",
+    "generate-goldens": "npm run build:packages && node scripts/generate-goldens.mjs",
+    "test:golden": "npm run build:packages && node scripts/test-goldens.mjs",
     "cache:clear": "node scripts/clear-cache.mjs",
     "prepare": "husky",
     "test:core": "node --import ./scripts/register-typescript.mjs --test 'apps/web/src/core/**/__tests__/*.test.ts'",
-    "test:browser-renderer": "node scripts/test-browser-renderer.mjs"
+    "test:browser-renderer": "node scripts/test-browser-renderer.mjs",
+    "dev:v1": "npm-run-all --parallel dev:shared dev:server dev:client dev:mcp"
   },
   "repository": {
     "type": "git",
@@ -46,8 +47,8 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.6",
-    "@eslint/js": "^10.0.1",
-    "@kindred-paths/renderer": "workspace:*",
+    "@eslint/js": "^9.39.0",
+    "@kindred-paths/renderer": "*",
     "@types/cors": "^2.8.19",
     "eslint": "^9",
     "globals": "^17.9.0",
@@ -59,7 +60,7 @@
   },
   "lint-staged": {
     "apps/web/**/*.{ts,tsx,js,jsx,mjs}": [
-      "pnpm --filter @kindred-paths/web exec eslint --max-warnings=0"
+      "npm exec -w @kindred-paths/web -- eslint --max-warnings=0"
     ],
     "apps/web/**/*.{ts,tsx}": [
       "node scripts/lint-staged-typecheck.mjs web"
@@ -80,5 +81,9 @@
     "eslint.config.mjs": [
       "eslint --max-warnings=0"
     ]
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Wrapper invoked from lint-staged entries: runs `pnpm typecheck:<pkg>` and ignores any
+// Wrapper invoked from lint-staged entries: runs `npm run typecheck:<pkg>` and ignores any
 // filename args lint-staged appends. TypeScript project-wide checks can't sensibly run
 // on individual files (the tsc CLI's behavior with per-file args disables tsconfig
 // options like `paths`, `types`, etc.), so we always check the whole package.
@@ -14,7 +14,7 @@ if (!target || !['web', 'renderer', 'shared'].includes(target)) {
   process.exit(2);
 }
 
-const result = spawnSync('pnpm', ['run', `typecheck:${target}`], {
+const result = spawnSync('npm', ['run', `typecheck:${target}`], {
   stdio: 'inherit',
   shell: false,
 });

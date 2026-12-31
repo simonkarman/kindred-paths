@@ -5,4 +5,4 @@
 # See root package.json > "lint-staged" for the file→command mapping.
 # Bypass with `git commit --no-verify` if genuinely needed.
 
-pnpm exec lint-staged
+npm exec --offline -- lint-staged

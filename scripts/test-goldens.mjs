@@ -4,15 +4,15 @@
 // Pixel-diff each renderer's current output against its stored goldens. See
 // docs/v2-architecture.md §11 Phase 1a for the full semantics:
 //
-//   pnpm test:golden
+//   npm run test:golden
 //     Membership check (missing goldens / orphan PNGs) then pixel-diff every tag:golden card
 //     for every registered renderer via pixelmatch. Fails on any mismatch above the
 //     per-pixel tolerance.
 //
-//   pnpm test:golden --renderer <name>
+//   npm run test:golden -- --renderer <name>
 //     As above but scoped to a single renderer's subtree.
 //
-//   pnpm test:golden --card <cid>[,<cid>...]   (repeatable)
+//   npm run test:golden -- --card <cid>[,<cid>...]   (repeatable)
 //     Skips membership; diffs only the specified card(s). Fails with an actionable message
 //     if no golden PNG exists for a requested card.
 //
@@ -171,7 +171,7 @@ for (const [rendererName, factory] of rendererEntries) {
       console.log(`\n[${rendererName}] membership check:`);
       if (missing.length) console.log(`  MISSING (${missing.length}): ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ' …' : ''}`);
       if (orphan.length) console.log(`  ORPHAN  (${orphan.length}): ${orphan.slice(0, 5).join(', ')}${orphan.length > 5 ? ' …' : ''}`);
-      console.log(`  → run: pnpm generate-goldens --renderer ${rendererName}`);
+      console.log(`  → run: npm run generate-goldens -- --renderer ${rendererName}`);
       anyFail = true;
     }
   }
@@ -196,7 +196,7 @@ for (const [rendererName, factory] of rendererEntries) {
       process.stdout.write(`  ${cid} f${faceIndex} (${face0Name}) ... `);
 
       if (!existsSync(goldenPath)) {
-        console.log(scopedByCard ? 'MISSING GOLDEN — run: pnpm generate-goldens --card ' + cid : 'MISSING GOLDEN');
+        console.log(scopedByCard ? 'MISSING GOLDEN — run: npm run generate-goldens -- --card ' + cid : 'MISSING GOLDEN');
         results[rendererName].push({ cid, faceIndex, name: face0Name, status: 'missing-golden' });
         anyFail = true;
         continue;

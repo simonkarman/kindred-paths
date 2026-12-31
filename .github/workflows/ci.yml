@@ -19,32 +19,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: pnpm
+          node-version: '22'
+          cache: npm
 
-      - run: pnpm install --frozen-lockfile
+      - run: npm ci
 
       # Build packages first — apps/web (typecheck + build) and the goldens harness
       # both consume packages/{shared,renderer}/dist/.
       - name: Build workspace packages
-        run: pnpm build:packages
+        run: npm run build:packages
 
       - name: Lint (root + all packages)
         run: |
-          pnpm lint
-          pnpm lint:all
+          npm run lint
+          npm run lint:all
 
       - name: Typecheck (all packages)
-        run: pnpm typecheck
+        run: npm run typecheck
+
+      - run: npm run test:core
 
       - name: Build apps/web (dynamic mode)
-        run: pnpm --filter @kindred-paths/web build
+        run: npm run build -w @kindred-paths/web
 
   # ── Renderer unit tests (packages/renderer/src/__tests__/cache.test.ts).
   # No CardConjurer, no renders — a pure unit-test job.
@@ -54,19 +52,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: pnpm
+          node-version: '22'
+          cache: npm
 
-      - run: pnpm install --frozen-lockfile
+      - run: npm ci
 
       - name: Run renderer unit tests
-        run: pnpm --filter @kindred-paths/renderer test
+        run: npm run build:packages && npm test -w @kindred-paths/renderer
 
   # ── Full golden-image regression. Needs the CardConjurer clone; slow on cache miss.
   # Runs on pushes to v2 and on every PR. Skip elsewhere so branch-push feedback stays
@@ -111,38 +105,34 @@ jobs:
           path: collection
           # token: ${{ secrets.KP_COLLECTION_TOKEN }}
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: pnpm
-          cache-dependency-path: kindred-paths/pnpm-lock.yaml
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: kindred-paths/package-lock.json
 
       - name: Install dependencies
         working-directory: kindred-paths
-        run: pnpm install --frozen-lockfile
+        run: npm ci
 
       # setup:cardconjurer reads the pinned SHA from dist/cardconjurer/pin.js, and
       # test:golden imports the renderers from dist/index.js — both need a build first.
       - name: Build workspace packages
         working-directory: kindred-paths
-        run: pnpm build:packages
+        run: npm run build:packages
 
       - name: Read pinned CardConjurer SHA
         id: cc_pin
         working-directory: kindred-paths
         # Grep the SHA out of the pin.ts literal — avoids booting node just to import a
-        # single constant, and works before any pnpm install has happened.
+        # single constant, and works before any npm install has happened.
         run: |
           SHA=$(grep -oE "sha:\s*'[0-9a-f]{40}'" packages/renderer/src/cardconjurer/pin.ts | grep -oE "[0-9a-f]{40}")
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
           echo "Pinned CardConjurer SHA: $SHA"
 
       # Cache the CardConjurer partial clone, keyed on the pinned SHA. First run per pin
-      # takes ~4 min (blobless partial clone via `pnpm setup:cardconjurer`); cached runs
+      # takes ~4 min (blobless partial clone via `npm run setup:cardconjurer`); cached runs
       # skip the network entirely.
       - name: Restore CardConjurer clone cache
         uses: actions/cache@v4
@@ -164,13 +154,13 @@ jobs:
 
       - name: Setup CardConjurer
         working-directory: kindred-paths
-        run: pnpm setup:cardconjurer
+        run: npm run setup:cardconjurer
 
       - name: Run goldens
         working-directory: kindred-paths
         env:
           KP_COLLECTION_PATH: ${{ github.workspace }}/collection
-        run: pnpm test:golden
+        run: npm run test:golden
 
       # If goldens fail, upload the HTML report + diff PNGs as an artifact so we can
       # download and inspect them locally.

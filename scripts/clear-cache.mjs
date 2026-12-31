@@ -4,7 +4,7 @@
 // asset). Honors KP_CACHE_DIR (default: <repo root>/.cache), matching
 // packages/renderer/src/cache.ts and apps/web/src/core/config.ts's own default resolution.
 //
-// Usage: pnpm cache:clear
+// Usage: npm run cache:clear
 
 import { rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';

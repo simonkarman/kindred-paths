@@ -8,14 +8,14 @@
 //
 // See docs/v2-architecture.md §11 Phase 1a for the full semantics:
 //
-//   pnpm generate-goldens
+//   npm run generate-goldens
 //     For every registered renderer: WIPES collection/goldens/renderers/<name>/ and
 //     rewrites PNGs for every tag:golden card.
 //
-//   pnpm generate-goldens --renderer <name>
+//   npm run generate-goldens -- --renderer <name>
 //     As above but scoped to a single renderer's subtree (still wipes it).
 //
-//   pnpm generate-goldens --card <cid>[,<cid>...]   (repeatable)
+//   npm run generate-goldens -- --card <cid>[,<cid>...]   (repeatable)
 //     Surgical: overwrites only the specified card(s) for every (or the --renderer scoped)
 //     renderer. NO wipe. Missing cards fail with an actionable message.
 //
@@ -49,7 +49,7 @@ const GOLDENS_ROOT = join(COLLECTION, 'goldens/renderers');
 // The v1-captured goldens were rendered on this date. The collector info block includes
 // today's date via v1's `new Date().toISOString()`, so every renderer must render on the
 // same date or the diff on every card will include a shifting date stamp. Baked in here as
-// a default so `pnpm generate-goldens` and `pnpm test:golden` reproduce the v1 baseline
+// a default so `npm run generate-goldens` and `npm run test:golden` reproduce the v1 baseline
 // exactly. Override via KP_RENDER_DATE if you want to bless a new capture date across the
 // whole set (which then requires regenerating every card's golden). See driver.js.
 if (!process.env.KP_RENDER_DATE) process.env.KP_RENDER_DATE = '2026-07-31';
