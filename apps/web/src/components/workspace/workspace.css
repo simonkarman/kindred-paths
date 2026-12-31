@@ -716,3 +716,4 @@
 .publish-files label:has(input:checked) { background: #edf4f6; }
 .publish-files code { overflow-wrap: anywhere; font-size: 12px; }
 .publish-panel [role=alert] { color: #983d26; }
+.publish-row .quiet-button { width: auto; padding: 5px 8px; color: var(--color-navy-700); }
