@@ -1135,3 +1135,10 @@
   .chat-screen > header { padding: 12px; }
   .chat-screen .chat-message, .chat-screen .kindred-reply, .chat-screen .ai-question { font-size: 14px; }
 }
+.rule-label { display: flex; align-items: center; gap: 4px; }
+.rule-grip { margin: -4px 0 -4px -6px; padding: 4px; touch-action: none; user-select: none; }
+.rule-grip:not(:disabled) { cursor: grab; }
+.rule-grip:active { cursor: grabbing; }
+.drop-before, .drop-after { position: absolute; inset-inline: 8px; height: 2px; background: var(--accent); }
+.drop-before { top: -5px; }
+.drop-after { bottom: -5px; }

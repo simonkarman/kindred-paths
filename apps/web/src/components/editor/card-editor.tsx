@@ -1,7 +1,7 @@
 'use client';
 import { CardConversation, type CardThreads } from './card-conversation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, ArrowLeftRight, Check } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
 import {
   Card,
   Layout,
@@ -82,6 +82,7 @@ export function CardEditor({
   const [keywords, setKeywords] = useState<SerializableKeyword[]>([]),
     [notice, setNotice] = useState(''),
     [focusedRule, setFocusedRule] = useState(0);
+  const [drag, setDrag] = useState<{ from: number; to: number; revision: number }>();
   const root = useRef<HTMLDivElement>(null),
     form = useRef<HTMLDivElement>(null),
     details = useRef<HTMLDetailsElement>(null),
@@ -149,6 +150,7 @@ export function CardEditor({
       coalesce: coalesce ? `${activeFace}:${coalesce}` : undefined,
     });
   const switchFace = (next: number) => {
+    setDrag(undefined);
     faceScroll.current[activeFace] = form.current?.scrollTop ?? 0;
     setFace(next);
     requestAnimationFrame(() => {
@@ -602,7 +604,45 @@ export function CardEditor({
               <p className="rules-editor-hint">Use {'{nbsp}'} to keep words and mana symbols together on one line.</p>
               {(f.rules ?? []).map((rule, i) => (
                 <div className={`rule-block ${rule.variant}`} key={i} onFocus={() => setFocusedRule(i)}>
-                  <span className="rule-label">{rule.variant.replaceAll('-', ' ')}</span>
+                  {drag && drag.to === i && i !== drag.from && (
+                    <span className={drag.from < i ? 'drop-after' : 'drop-before'} />
+                  )}
+                  <span className="rule-label">
+                    {f.rules!.length > 1 && <button className="rule-grip" aria-label={`Drag rule ${i + 1}`}
+                      title="Drag to reorder · use ↑ or ↓ to move"
+                      onKeyDown={e => {
+                        if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+                        e.preventDefault();
+                        const offset = e.key === 'ArrowUp' ? -1 : 1;
+                        if (!f.rules?.[i + offset]) return;
+                        run(ruleActions.find(c => c.id === 'move-rule-' + offset)!);
+                        form.current?.querySelectorAll<HTMLButtonElement>('.rule-grip')[i + offset]?.focus();
+                      }}
+                      onPointerDown={e => {
+                        if (e.button || !e.isPrimary) return;
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        setDrag({ from: i, to: i, revision: state.revision });
+                      }}
+                      onPointerMove={e => {
+                        if (!drag || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+                        const region = form.current!;
+                        const bounds = region.getBoundingClientRect();
+                        if (e.clientY < bounds.top + 30) region.scrollTop -= 14;
+                        if (e.clientY > bounds.bottom - 30) region.scrollTop += 14;
+                        const blocks = [...region.querySelectorAll('.rule-block')];
+                        const to = blocks.findIndex(block => e.clientY < block.getBoundingClientRect().bottom + 4);
+                        setDrag({ ...drag, to: to < 0 ? blocks.length - 1 : to });
+                      }}
+                      onLostPointerCapture={() => setDrag(undefined)}
+                      onPointerUp={() => {
+                        if (!drag || drag.from === drag.to || state.revision !== drag.revision) return;
+                        const blocks = [...f.rules!];
+                        blocks.splice(drag.to, 0, ...blocks.splice(drag.from, 1));
+                        set({ property: 'rules', value: blocks });
+                        setFocusedRule(drag.to);
+                      }}><GripVertical size={14} /></button>}
+                    {rule.variant.replaceAll('-', ' ')}
+                  </span>
                   <textarea
                     rows={Math.max(1, Math.min(7, Math.ceil(rule.content.length / 52)))}
                     aria-label={`Rule ${i + 1} ${rule.variant}`}
