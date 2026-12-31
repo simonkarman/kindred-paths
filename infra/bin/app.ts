@@ -1,3 +1,4 @@
+import { GithubStack } from '../lib/github-stack.ts';
 import { PilotStack } from '../lib/pilot.ts';
 import { App, Tags } from 'aws-cdk-lib';
 import { config, n } from '../lib/config.ts';
@@ -10,6 +11,10 @@ new CertificateStack(app, 'CertificateStack', {
   stackName: n('certificate'), env: { ...env, region: 'us-east-1' },
 });
 new BuildStack(app, 'BuildStack', { stackName: n('build'), env });
+
+new GithubStack(app, 'GithubStack', {
+  env, stackName: n('github'), sourceBucket: app.node.tryGetContext('sourceBucket') ?? 'synth-only',
+});
 
 new PilotStack(app, 'PilotStack', {
   env, stackName: config.prefix, terminationProtection: true,

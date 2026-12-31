@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import { App } from 'aws-cdk-lib';
 import { Template, Match } from 'aws-cdk-lib/assertions';
+import { GithubStack } from '../lib/github-stack.ts';
 import { PilotStack } from '../lib/pilot.ts';
 
 test('private data, invite-only users, signed Lambda origin and uncached CloudFront routes', () => {
@@ -33,4 +34,26 @@ test('private data, invite-only users, signed Lambda origin and uncached CloudFr
     },
     Origins: Match.arrayWith([Match.objectLike({ OriginAccessControlId: Match.anyValue() })]),
   } });
+});
+
+test('GitHub deployment reuses the OIDC provider and trusts only this repository on main', () => {
+  const stack = new GithubStack(new App(), 'GitHubTest', {
+    env: { account: '111111111111', region: 'eu-west-1' }, sourceBucket: 'app-source',
+  });
+  const t = Template.fromStack(stack);
+  t.resourceCountIs('AWS::IAM::OIDCProvider', 0);
+  t.hasResourceProperties('AWS::IAM::Role', {
+    RoleName: 'kindred-paths-github-deploy',
+    AssumeRolePolicyDocument: { Statement: [{
+      Action: 'sts:AssumeRoleWithWebIdentity', Effect: 'Allow',
+      Principal: { Federated: 'arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com' },
+      Condition: { StringEquals: {
+        'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+        'token.actions.githubusercontent.com:sub': 'repo:simonkarman/kindred-paths:ref:refs/heads/main',
+      } },
+    }] },
+    Policies: [Match.objectLike({ PolicyDocument: { Statement: Match.arrayWith([
+      { Action: 's3:PutObject', Effect: 'Allow', Resource: 'arn:aws:s3:::app-source/source.zip' },
+    ]) } })],
+  });
 });
