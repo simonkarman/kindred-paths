@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
+import { askAboutCard } from '../apps/web/src/core/ai/card-threads.ts';
 import { sendChatMessage } from '../apps/web/src/core/workspace/chat.ts';
 import { getWorkspace, workspacePath } from '../apps/web/src/core/workspace/store.ts';
 const base = process.env.KP_TEST_URL ?? 'http://127.0.0.1:4205';
@@ -245,6 +246,31 @@ try {
   await page.getByRole('combobox', { name: 'Layout', exact: true }).selectOption('normal');
   await ready();
   await page.setViewportSize({ width: 1600, height: 1080 });
+  await page.getByText('Drafts up to date', { exact: true }).waitFor();
+  await page.route('**/api/editor/ai', async route => {
+    const input = route.request().postDataJSON();
+    const card = structuredClone(input.card);
+    card.faces[0].name = 'Review Sentinel';
+    card.rarity = card.rarity === 'rare' ? 'common' : 'rare';
+    const result = await askAboutCard(input, async () => ({
+      message: 'A new name and rarity.',
+      options: [{ label: 'Redesign', reason: 'Two changes', card }],
+    }));
+    await route.fulfill({ json: result });
+  });
+  const title = page.getByLabel('Card name', { exact: true });
+  const previous = await title.inputValue();
+  const prompt = page.getByLabel('Ask AI to change this card');
+  await prompt.fill('Redesign this card');
+  await prompt.press('Enter');
+  await button('Preview').click();
+  await review.locator('canvas[data-rendered]').first().waitFor();
+  assert.equal(await title.inputValue(), previous);
+  await review.getByRole('button', { name: 'Apply to draft' }).click();
+  await button('Undo this suggestion').waitFor();
+  assert.equal(await title.inputValue(), 'Review Sentinel');
+  await button('Undo this suggestion').click();
+  assert.equal(await title.inputValue(), previous);
   await page.getByText('Drafts up to date', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   await writeFile(

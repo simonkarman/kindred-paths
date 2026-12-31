@@ -45,6 +45,13 @@ const steps: Step[] = [
     links: [search],
   },
   {
+    title: 'Preview a redesign',
+    text: 'Open Beacon Keeper and use Change. Send the prompt below. Choose Preview to see the proposed render beside each changed field. Use Back to chat to leave your draft alone, or apply and undo the redesign.',
+    tip: 'A single rename in Change mode applies immediately and has Undo. Redesigns wait for your review. Save remains separate.',
+    prompt: 'Redesign this card as a more defensive creature. Give it a new name, change its rarity and increase its toughness by one.',
+    links: [search],
+  },
+  {
     title: 'Start a chat',
     text: 'Click Select in the gallery and tick Beacon Keeper. Choose Start chat, then send the prompt below. Use Change cards to revise the selection.',
     tip: 'You can also start a New Chat from the gallery. It appears in Chats and the left sidebar after your first message.',

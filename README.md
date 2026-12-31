@@ -48,8 +48,13 @@ history, search results and design notes read by the assistant.
   to 600 characters from the prompt. Set `KP_TITLE_MODEL` to change the title model.
   The sample demo and failed title requests use an excerpt. Manual renames win.
 - **Editor** has an independent model selector above the single-card prompt. Change
-  can apply a validated edit straight to your draft. Options lets you choose a
-  suggestion. Save writes both faces.
+  applies a single small edit such as a rename with Undo. Redesigns and edits
+  affecting multiple fields wait for approval. Options always lets you choose.
+  Try “Redesign this card” in the sample app. Preview shows a render and the
+  exact changes. Apply to draft accepts one suggestion. Save writes both faces.
+- Both chats validate proposals and allow one correction attempt. A failed
+  suggestion leaves the draft unchanged. Collection chat reviews each card
+  separately, including small edits.
 - The default is `claude-sonnet-4-6`. Set `KP_AI_MODEL` in the shell to change the
   server default. The live picker lists Haiku, Sonnet and Opus options from the
   account. The scripted tour uses fixed examples and has no model selector.

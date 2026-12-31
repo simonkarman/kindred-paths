@@ -78,9 +78,13 @@ unpersisted creation creates no file; removing a saved creation uses soft-delete
 
 ### Edit
 
-Exchange typed field patches with the AI for edits; new cards carry complete card data
-without a CID. Validate schema and domain invariants before applying; request a corrected
-response if validation fails. Show exactly which
+Both chats accept a field patch list or a complete redesign with its original CID.
+New cards carry complete data without a CID. Validate the candidate against the
+source snapshot and the domain rules. Send a bounded copy of a rejected answer
+and its validation error back once for correction. Reject out-of-scope targets.
+Only a single small field edit in card chat's Change mode can apply immediately.
+Redesigns, Options and collection proposals wait for review. Each accepted change
+creates one undoable draft edit. Show exactly which
 cards changed, deriving before/after comparisons from full snapshots. Unchanged main
 cards remain attached without an edited marker. Apply accepted changes to the shared
 draft/history and save explicitly. Multi-card proposals have an affected-card review.
@@ -121,7 +125,7 @@ proposal may proceed separately with their individual statuses visible.
 ## 5. Assistant-to-frontend contract
 
 The assistant returns validated `{ blocks, actions }`. Blocks are `text`, `card_link`
-(CID, optional label), or `card_preview` (CID). Actions are `edit` (CID and field patches),
+(CID, optional label), or `card_preview` (CID). Actions are `edit` (CID with either field patches or a complete card),
 `create` (full card without CID), or `delete` (CID), each with a reason. The backend
 assigns action IDs, validates scope, and records before/after snapshots and base versions.
 The application owns action status, routes, images, comparisons, and controls.

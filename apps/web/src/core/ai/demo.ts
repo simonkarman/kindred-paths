@@ -7,6 +7,27 @@ import { readDesignDocument } from './provider';
 export const sampleProvider: AIProvider = async ({ prompt, documents }) => {
   const request = JSON.parse(prompt);
   const names = ['First Light Sentinel', 'Beacon of the Shoals', 'Harbor Lookout'];
+  if (/\bredesign\b/i.test(request.prompt)) {
+    const redesign = (card: SerializedCard, index = 0) => {
+      const after = structuredClone(card);
+      const face = after.faces[request.face ?? 0];
+      const name = ['Harbor Warden', 'Watchful Tidecaller', 'Sheltering Gull'][index] ?? 'Harbor Guard ' + (index + 1);
+      face.name = face.name === name ? names[0] : name;
+      after.rarity = card.rarity === 'rare' ? 'uncommon' : 'rare';
+      if (face.pt && typeof face.pt.toughness === 'number') face.pt.toughness += 1;
+      return after;
+    };
+    const reason = 'A new name and rarity for a more defensive role in Harbor.';
+    if (request.card) return {
+      message: 'Sample response · Review the redesign before applying it.',
+      options: [{ label: 'Protect the harbor', reason, card: redesign(request.card) }],
+    };
+    if (request.mainCards.length) return {
+      blocks: [{ type: 'text', text: 'Sample response · Review each redesign separately.' }],
+      actions: request.mainCards.map(({ card }: { card: SerializedCard }, i: number) =>
+        ({ type: 'edit', cid: card.cid, card: redesign(card, i), reason })),
+    };
+  }
   if (request.card) {
     const face = request.face;
     return {
@@ -25,7 +46,7 @@ export const sampleProvider: AIProvider = async ({ prompt, documents }) => {
     return {
       blocks: [reply('A cheap instant for the Harbor set. Review it before adding it to your drafts.')],
       actions: [{ type: 'create', reason: 'A small reward for waiting until the tide turns.', card: {
-        layout: 'normal', rarity: 'common', tags: { set: 'har', status: 'concept' },
+        layout: 'normal', rarity: 'common', collectorNumber: 9, tags: { set: 'har', status: 'concept' },
         faces: [{ name: 'Sail by Starlight', types: ['instant'], manaCost: { blue: 1 },
           rules: [{ variant: 'ability', content: 'Scry 1, then draw a card.' }] }],
       } }],
