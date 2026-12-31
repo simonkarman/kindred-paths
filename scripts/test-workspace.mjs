@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { sendChatMessage } from '../apps/web/src/core/workspace/chat.ts';
 import { getWorkspace, workspacePath } from '../apps/web/src/core/workspace/store.ts';
 const base = process.env.KP_TEST_URL ?? 'http://127.0.0.1:4205';
@@ -45,6 +45,7 @@ try {
     (await getWorkspace()).revision,
     'Browser server must use the same isolated workspace',
   );
+  await mkdir(dirname(workspacePath()), { recursive: true });
   await writeFile(
     workspacePath(),
     JSON.stringify({
@@ -79,13 +80,12 @@ try {
     Object.values((await state()).drafts).some((d) => d.card.faces[0].name === 'Manual workspace draft'),
   );
   await page.screenshot({ path: output + '/editor-and-collection.png', fullPage: true });
-  // Clicking the card page keeps the independent editor and prompt alive.
+  // A detail page fills the workspace. Drafts remain available when returning to the index.
   await page.getByRole('link', { name: 'Golden Thirteen', exact: true }).click();
   await page.waitForURL('**/card/**');
-  assert.equal(
-    await page.getByRole('textbox', { name: 'Card name', exact: true }).inputValue(),
-    'Manual workspace draft',
-  );
+  await page.getByRole('button', { name: 'Show editors' }).waitFor();
+  assert.equal(await page.locator('.workspace-editor').count(), 0);
+  assert(Object.values((await state()).drafts).some(d => d.card.faces[0].name === 'Manual workspace draft'));
   await page.getByRole('button', { name: 'Edit card', exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector('input[aria-label="Card name"]')?.value === 'Golden Thirteen',
@@ -122,7 +122,10 @@ try {
     await route.fulfill({ json: next });
   });
   await page.getByRole('textbox', { name: 'Message Kindred' }).fill('Suggest a shorter name');
-  await page.getByRole('button', { name: 'Send message' }).click();
+  const composer = page.getByRole('textbox', { name: 'Message Kindred' });
+  await composer.press('Meta+Enter');
+  assert.equal(await composer.inputValue(), 'Suggest a shorter name\n');
+  await composer.press('Enter');
   await page.getByText(/Unsaved editor changes exist/).waitFor();
   assert.equal(await page.locator('.card-selection').count(), 0);
   await page.screenshot({ path: output + '/dirty-draft-conflict.png', fullPage: true });

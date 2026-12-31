@@ -37,6 +37,9 @@ key, refresh or unset that variable before restarting. Keep credentials out of G
 Live prompts use Anthropic API credits. Requests can include selected cards, chat
 history, search results and design notes read by the assistant.
 
+- **Select for chat** shows checkboxes beside the cards. Select cards and press
+  **Done**. Use **Change cards** to revise an existing chat’s selection. Only
+  selected cards can be edited. The **?** button explains the available tools.
 - **New chat** opens the persistent composer. Select the main cards, then choose a
   model next to Send. Each chat remembers its own selection. The request details
   record the model used for new messages. Use Review and Apply to draft before Save.
@@ -47,7 +50,14 @@ history, search results and design notes read by the assistant.
   server default. The live picker lists Haiku, Sonnet and Opus options from the
   account. The scripted tour uses fixed examples and has no model selector.
 
-Pick a set and edit a card to see the index, live preview and fields. Use Inspect
+In both composers, Enter sends and Cmd/Ctrl+Enter or Shift+Enter adds a line.
+Kindred can display mana like `{2}{W}`, link to local cards with `[demo0001|Beacon Keeper]`
+and link to printed examples with `[scryfall|Serra Angel]`. Scryfall references open
+an external lookup. The AI does not verify the printed card text.
+
+The home page shows your cards. Use Sets to narrow the results or search directly.
+Choose Edit to see the index, live preview and fields. Cmd/Ctrl+K opens commands.
+Middle-click a tab to close it. Unsaved drafts still ask for confirmation. Use Inspect
 for a larger view. The initial Card Conjurer checkout takes several GB. Repeat
 setup after changing the pins.
 
