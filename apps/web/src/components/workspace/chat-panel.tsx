@@ -1,4 +1,5 @@
 'use client';
+import { ModelPicker } from '../model-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Send, Plus, ChevronDown, ChevronUp, X } from 'lucide-react';
 import {
@@ -289,7 +290,7 @@ export function ChatPanel({
                   {message.context && (
                     <details className="request-context">
                       <summary>
-                        {message.context.cardIds.length} main cards ·{' '}
+                        {message.context.model && [message.context.model, ' · ']}{message.context.cardIds.length} main cards ·{' '}
                         {message.context.useDrafts ? 'current drafts' : 'saved versions'}
                         {message.context.query ? ' · search included as reference' : ''}
                       </summary>
@@ -472,6 +473,8 @@ export function ChatPanel({
                   }
                 }}
               />
+              <ModelPicker label="Chat model" value={chat.model} disabled={!!chat.busy || sending}
+                onChange={model => act({ type: 'chat.model', chatId: chat.id, model: model ?? null })} />
               <button
                 className="chat-send"
                 aria-label="Send message"

@@ -1,5 +1,6 @@
 /** Workspace wire contract. State is stored by the backend; editor commands stay isomorphic. */
 import { z } from 'zod';
+import { ModelIdSchema } from './ai';
 import { CardIdSchema } from './card-id';
 import {
   updateDraft,
@@ -75,6 +76,7 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     })
     .strict(),
   z.object({ type: z.literal('chat.toggle'), chatId: id, cid: CardIdSchema, selected: z.boolean() }).strict(),
+  z.object({ type: z.literal('chat.model'), chatId: id, model: ModelIdSchema.nullable() }).strict(),
   z.object({ type: z.literal('chat.prompt'), chatId: id, prompt: z.string().max(8000) }).strict(),
   z.object({ type: z.literal('chat.title'), chatId: id, title: z.string().trim().min(1).max(80) }).strict(),
   z
@@ -159,6 +161,7 @@ export type ChatMessage = {
   actionIds?: string[];
   documents?: string[];
   context?: {
+    model?: string;
     cardIds: string[];
     versions: Record<string, string | null>;
     revisions: Record<string, number>;
@@ -169,6 +172,7 @@ export type ChatMessage = {
   error?: string;
 };
 export type WorkspaceChat = {
+  model?: string;
   id: string;
   title: string;
   cardIds: string[];

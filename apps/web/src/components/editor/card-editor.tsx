@@ -1,4 +1,5 @@
 'use client';
+import { ModelPicker } from '../model-picker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, Send, Sparkles, X, ZoomIn } from 'lucide-react';
 import {
@@ -84,6 +85,7 @@ export function CardEditor({
   const [keywords, setKeywords] = useState<SerializableKeyword[]>([]),
     [notice, setNotice] = useState(''),
     [focusedRule, setFocusedRule] = useState(0);
+  const [model, setModel] = useState<string>();
   const [prompt, setPrompt] = useState(''),
     [mode, setMode] = useState<'change' | 'options'>('change'),
     [aiBusy, setAiBusy] = useState(false),
@@ -322,6 +324,7 @@ export function CardEditor({
           card: submitted.card,
           revision: submitted.revision,
           face: activeFace,
+          model,
           mode,
           prompt,
         }),
@@ -997,7 +1000,7 @@ export function CardEditor({
             <Sparkles size={12} /> This card · current draft ·{' '}
             {state.card.faces.length > 1 ? 'both faces' : 'one face'}
           </span>
-          <span>Suggestions stay here</span>
+          <ModelPicker label="Editor model" value={model} disabled={aiBusy} onChange={setModel} />
         </div>
         <div className="ai-composer">
           <textarea

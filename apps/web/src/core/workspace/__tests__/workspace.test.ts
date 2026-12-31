@@ -379,3 +379,23 @@ test('client snapshots reject old polling results and never rebase pending edits
   assert.equal(acknowledged.state.drafts[cid].version, 'next-disk-version');
   assert.equal(acknowledged.pending[cid].expectedRevision, ownSaved.drafts[cid].revision);
 });
+
+test('model choice belongs to the chat, persists and is captured for each request', async () => {
+  const first = await createChat(), second = await createChat();
+  const model = 'claude-haiku-5-5';
+  await op({ type: 'chat.model', chatId: first, model });
+  await op({ type: 'chat.close', chatId: first });
+  const state = await op({ type: 'chat.reopen', chatId: first });
+  assert.equal(state.chats.find(c => c.id === first)?.model, model);
+  assert.equal(state.chats.find(c => c.id === second)?.model, undefined);
+  const next = await sendChatMessage(request(first), async input => {
+    assert.equal(input.model, model);
+    return rename();
+  });
+  assert.equal(next.chats.find(c => c.id === first)?.messages[0].context?.model, model);
+  await assert.rejects(op({ type: 'chat.model', chatId: first, model: 'not a model' }));
+  const reset = await op({ type: 'chat.model', chatId: first, model: null });
+  const chat = reset.chats.find(c => c.id === first)!;
+  assert.equal(chat.model, undefined);
+  assert.equal(chat.messages[0].context?.model, model);
+});

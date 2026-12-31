@@ -17,6 +17,7 @@ import { readVersionedCard } from '../collection/mutations';
 import { getCardByCid } from '../collection/cards';
 import { OperationError } from '../operations';
 import { workspaceTransaction } from './store';
+import { defaultModel } from '../ai/models';
 import { chatById, ensureDraft } from './operations';
 
 /** Persist the conversation, release the lock during inference, and produce reviewable scoped proposals. */
@@ -51,6 +52,7 @@ export async function sendChatMessage(
       });
     }
     const context = {
+      model: process.env.KP_DEMO === 'sample' ? 'sample' : chat.model ?? defaultModel(),
       cardIds: [...chat.cardIds],
       versions,
       revisions,
@@ -92,6 +94,7 @@ export async function sendChatMessage(
       correction = '';
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const response = await provider({
+        model: prepared.context.model,
         system:
           cardAIInstructions +
           `\nThis is a persistent collection chat. Return {blocks:[],actions:[]}.

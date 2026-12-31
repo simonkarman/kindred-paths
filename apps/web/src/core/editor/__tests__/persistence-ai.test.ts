@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { Card, type SerializedCard } from '@kindred-paths/shared';
 import { readVersionedCard, saveCard } from '../../collection/mutations';
 import { requestEditorAI } from '../../ai/editor';
+import { listModels } from '../../ai/models';
 import { anthropicProvider } from '../../ai/provider';
 import { contentVersion, withOperationLock } from '../../storage';
 let fixture: string, card: SerializedCard;
@@ -155,6 +156,31 @@ test('AI billing failures identify the next step without storing raw provider er
       assert.doesNotMatch(error.message, /Private details/);
       return true;
     });
+  } finally {
+    globalThis.fetch = previous;
+    if (original === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = original;
+  }
+});
+
+test('the picker lists supported account models and editor requests honor the selected ID', async () => {
+  const previous = globalThis.fetch, original = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'test-only';
+  const model = 'claude-opus-5-6';
+  try {
+    globalThis.fetch = async (url, init) => {
+      if (String(url).includes('/v1/models')) return Response.json({ data: [
+        { id: model, display_name: 'Claude Opus 5.6' },
+        { id: 'invalid ID', display_name: 'Claude Haiku' },
+      ] });
+      assert.equal(JSON.parse(String(init?.body)).model, model);
+      return Response.json({ content: [{ type: 'text', text: '{"message":"Looks good.","options":[]}' }] });
+    };
+    assert.deepEqual((await listModels()).choices, [{ id: model, label: 'Opus 5.6' }]);
+    const result = await requestEditorAI({ card, face: 0, mode: 'change', prompt: 'Check the name', model, revision: 0 });
+    assert.equal(result.message, 'Looks good.');
+    globalThis.fetch = async () => Response.json({}, { status: 503 });
+    assert.equal((await listModels()).status, 'unavailable');
   } finally {
     globalThis.fetch = previous;
     if (original === undefined) delete process.env.ANTHROPIC_API_KEY;

@@ -300,6 +300,9 @@ export async function applyWorkspaceCommand(raw: WorkspaceCommand): Promise<Work
         chat.scopeRevision += 1;
         break;
       }
+      case 'chat.model':
+        chatById(state, command.chatId).model = command.model ?? undefined;
+        break;
       case 'chat.prompt':
         chatById(state, command.chatId).prompt = command.prompt;
         break;

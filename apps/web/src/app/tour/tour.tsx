@@ -77,7 +77,7 @@ const steps: Step[] = [
   },
   {
     title: 'Run it locally',
-    text: 'From the repository, run npm run demo for scripted replies or npm run demo:live for Anthropic. Stop the demo with Ctrl+C before switching modes. Each keeps separate files and chats.',
+    text: 'From the repository, run npm run demo for scripted replies or npm run demo:live for Anthropic. Use port 4210 for samples or 4211 for live AI. Each keeps separate files and chats.',
     tip: 'npm run dev opens your real collection on port 3000. AI reads ANTHROPIC_API_KEY on startup. Restart after changing the key. Live requests use API credits and can include cards and set notes.',
     links: [search],
   },
@@ -106,6 +106,9 @@ export function Tour({ sample, configured }: { sample: boolean; configured: bool
         <section key={index} aria-live="polite">
           <h1>{step.title}</h1>
           <p>{step.text}</p>
+          {(index === 5 || index === 6) && <p className="tour-tip">{sample
+            ? 'Sample replies are scripted. For a model picker, use npm run demo:live.'
+            : 'Pick Haiku for quick edits, Sonnet for everyday work or Opus for a deeper review. The chat remembers its own choice. Each send may cost credits.'}</p>}
           {step.links && <nav>{step.links.map(([label, url]) =>
             <a key={url} target="harbor" href={url}>{label}<ArrowUpRight size={14} /></a>)}</nav>}
           {step.prompt && <div className="tour-prompt">

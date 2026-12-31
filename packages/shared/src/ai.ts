@@ -1,10 +1,18 @@
 import { z } from 'zod';
 import { DraftCardSchema, FieldPatchSchema } from './editor';
+export const ModelIdSchema = z.string().max(100).regex(/^claude-[a-z0-9-]+$/);
+export type ModelOptions = {
+  defaultModel: string;
+  choices: { id: string; label: string }[];
+  status: 'available' | 'sample' | 'unconfigured' | 'unavailable';
+};
+
 export const EditorAIRequestSchema = z
   .object({
     card: DraftCardSchema,
     revision: z.number().int().nonnegative(),
     face: z.number().int().min(0).max(1),
+    model: ModelIdSchema.optional(),
     mode: z.enum(['change', 'options']),
     prompt: z.string().trim().min(1).max(8000),
   })

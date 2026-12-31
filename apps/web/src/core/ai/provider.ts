@@ -3,9 +3,10 @@ import { join, relative, isAbsolute } from 'node:path';
 import { filterCardsBasedOnSearch } from '@kindred-paths/shared';
 import { getAllCards, getCardByCid } from '../collection/cards';
 import { getCollectionPath } from '../config';
+import { defaultModel } from './models';
 import { OperationError } from '../operations';
 
-export type AIInput = { system: string; prompt: string; signal?: AbortSignal; documents: string[] };
+export type AIInput = { model?: string; system: string; prompt: string; signal?: AbortSignal; documents: string[] };
 export type AIProvider = (input: AIInput) => Promise<unknown>;
 export async function listDesignDocuments(set?: string): Promise<string[]> {
   const root = join(getCollectionPath(), 'design');
@@ -63,7 +64,7 @@ const tools = [
 ];
 type Content = { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> };
 /** Real provider boundary; tests inject an AIProvider instead of calling an external model. */
-export const anthropicProvider: AIProvider = async ({ system, prompt, signal, documents }) => {
+export const anthropicProvider: AIProvider = async ({ system, prompt, signal, documents, model }) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key)
     throw new OperationError(
@@ -79,7 +80,7 @@ export const anthropicProvider: AIProvider = async ({ system, prompt, signal, do
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify({
-        model: process.env.KP_AI_MODEL ?? 'claude-sonnet-4-6',
+        model: model ?? defaultModel(),
         max_tokens: 6000,
         system,
         messages,
