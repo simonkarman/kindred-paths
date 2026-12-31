@@ -16,9 +16,10 @@ concurrency:
 jobs:
   # ── Fast job: lint, typecheck, per-package builds, apps/web build.
   # Runs on every push/PR. No CardConjurer needed; no renders.
+  # The renderer pins Playwright 1.53, which has no Ubuntu 26.04 browser build.
   quick:
     name: Lint / typecheck / build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
@@ -83,7 +84,7 @@ jobs:
   # Exercise the renderer against synthetic data. Full private regression runs locally.
   goldens:
     name: Golden image regression
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
