@@ -22,3 +22,11 @@ test('renderer asset operation rejects traversal and unsupported content', async
     await assert.rejects(readRendererAsset(path));
   }
 });
+
+test('missing official set symbols are blank, other missing assets still fail', async () => {
+  const symbol = await readRendererAsset(['img', 'setSymbols', 'official', 'zzz-u.svg']);
+  assert.equal(symbol.contentType, 'image/svg+xml');
+  assert.match(Buffer.from(symbol.bytes).toString(), /width="1" height="1"/);
+  await assert.rejects(readRendererAsset(['local_art', 'zzz-u.svg']));
+  await assert.rejects(readRendererAsset(['img', 'setSymbols', 'official', 'custom', 'zzz-u.svg']));
+});

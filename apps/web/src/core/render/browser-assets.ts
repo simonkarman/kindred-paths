@@ -19,7 +19,19 @@ export async function readRendererAsset(parts: string[]): Promise<{ bytes: Uint8
   }
   if (!['js', 'css', 'fonts', 'img', 'local_art'].includes(parts[0])) throw new Error('Unsupported asset');
   const base = await realpath(root);
-  const file = await realpath(resolve(base, ...path));
+  let file: string;
+  try {
+    file = await realpath(resolve(base, ...path));
+  } catch (error) {
+    // Card Conjurer tries the official symbol for every three-letter set without a custom SVG.
+    // Unpublished sets often have none. Match the Node renderer's blank symbol without
+    // swallowing failures for artwork, custom symbols or broken frame assets.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT'
+      && /^img\/setSymbols\/official\/[a-z0-9]{3}-[curm]\.svg$/.test(parts.join('/'))) {
+      return { bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'), contentType: 'image/svg+xml' };
+    }
+    throw error;
+  }
   if (!file.startsWith(base + sep)) throw new Error('Invalid asset path');
   const contentType = types[extname(file).toLowerCase()];
   if (!contentType) throw new Error('Unsupported asset type');
