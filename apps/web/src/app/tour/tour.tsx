@@ -21,14 +21,14 @@ const steps: Step[] = [
   },
   {
     title: 'Edit both faces',
-    text: 'Open Tide Reader from the gallery or index. Switch to Back, change the name and watch the live preview. Try Inspect, pause Live, then Refresh.',
-    tip: 'Open another card to make a tab. Use the panel icon to hide the editor and return to it later. Drafts persist automatically. Save writes both faces to the collection.',
+    text: 'Open Tide Reader from the gallery or index. Press Option/Alt+F to switch sides. Edit the back and watch the live preview. Press ⌘K and type “enlarge” for a closer look.',
+    tip: 'Copy the ID or card link beside the save status. Gallery hides your tabs. Editors brings them back. Close all keeps unsaved work in Drafts.',
     links: [search, ['Transform', '/search?q=layout%3Atransform'], ['Modal', '/search?q=layout%3Amodal'], ['Adventure', '/search?q=layout%3Aadventure']],
   },
   {
     title: 'Shape the card',
-    text: 'Click the mana symbols or type line. Try a new cost, subtype, rarity or power and toughness. Add an ability, keyword or flavor text. The menu beside a rule moves, inserts or removes it.',
-    tip: 'Details holds tags, collector number, artwork reference, art focus, rules size and raw card data. Use {nbsp} to keep words together. The art field takes an existing file reference.',
+    text: 'Click the mana symbols or type line. Try a new cost, subtype, rarity or power and toughness. Add an ability, keyword or flavor text. Drag the grip to move a rule or focus it and press ↑ or ↓.',
+    tip: 'Open Details → Browse to search the artwork. Use Adjust framing to zoom, shift, or rotate the image on this face. Reset framing returns to the original fit.',
     links: [search],
   },
   {
@@ -47,7 +47,7 @@ const steps: Step[] = [
   {
     title: 'Start a chat',
     text: 'Click Select in the gallery and tick Beacon Keeper. Choose Start chat, then send the prompt below. Use Change cards to revise the selection.',
-    tip: 'The first message gives the chat a title. Use Rename chat to change it. Close returns to the gallery. Open Chats to find it again.',
+    tip: 'You can also start a New Chat from the gallery. It appears in Chats and the left sidebar after your first message.',
     prompt: 'Rename this card to evoke a lighthouse at dawn. Only change the name.',
     links: [search],
   },
@@ -66,7 +66,7 @@ const steps: Step[] = [
   {
     title: 'Save and restore',
     text: 'Rename a sample card and press ⌘S. Open Recent changes to see the difference from the demo Git snapshot. Revert to HEAD loads the original into a draft. Save again to restore the file.',
-    tip: 'Details also offers soft deletion and restoration. For outside edits, use Commands → Compare or reload saved version to review both versions before choosing.',
+    tip: 'Choose one file, several, or Select all. Demos commit locally. A collection with an upstream offers Commit and push. A clean collection shows No changes.',
     links: [search],
   },
   {

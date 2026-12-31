@@ -41,7 +41,9 @@ history, search results and design notes read by the assistant.
   is created until you click **Start chat**. It opens full screen. Use **Change cards**
   to revise the selection and **Done** to confirm. Only selected cards can be edited.
 - Open **Chats** to find previous conversations, filter by Card or Collection, or
-  start a **New Chat** without choosing cards. Use Review and Apply to draft before Save.
+  start a **New Chat** without choosing cards. New Chat is also available on the
+  gallery. The list and the chat sidebar only show conversations with sent messages.
+  Use Review and Apply to draft before Save.
 - Each first live message starts a small parallel title request to Haiku using up
   to 600 characters from the prompt. Set `KP_TITLE_MODEL` to change the title model.
   The sample demo and failed title requests use an excerpt. Manual renames win.
@@ -70,8 +72,9 @@ a search shortcut. Only the source panel shows what Kindred actually fetched.
   started from, updated on Save. **Recent changes** compares saved files with Git HEAD.
 - Starting a chat copies your **selection** into that chat. The chat uses saved cards
   unless you choose **Use current drafts**. It can research the rest of the collection.
-- **Workspace** means the tabs, drafts and collection chats remembered automatically
-  for this collection. There is nothing to create or manage separately.
+- **Workspace** is the local record of drafts, conversations and recently open cards.
+  Each browser tab remembers its own view. You can browse in one and edit in another.
+  Both share the same drafts.
 - A **card conversation** follows the current draft and its baseline. Each request
   includes up to 12 earlier exchanges. Switching editor tabs keeps completed turns.
   Reopen a completed thread from **Chats → Card → Continue in editor** after reloading.
@@ -85,10 +88,33 @@ starts as Artifact — Equipment. Create draft opens the editor. Save writes the
 The home page shows your cards. Use Sets to narrow the results or search directly.
 Click an image to open its editor with the index, live preview and fields. While
 choosing cards for chat, a click toggles membership instead. Click the logo to return
-to the gallery. Cmd/Ctrl+K opens commands including Clone.
-Middle-click a tab to close it. Unsaved drafts still ask for confirmation. Use Inspect
-for a larger view. The initial Card Conjurer checkout takes several GB. Repeat
-setup after changing the pins.
+to the gallery. **Gallery** hides your editor tabs. **Editors** brings them back.
+Middle-click closes a single tab and asks before discarding changes. **Close all
+editors** keeps unsaved cards available under **Drafts**.
+
+- Use Cmd/Ctrl+K to search commands such as Clone, Refresh preview or Enlarge preview.
+  Option/Alt+F switches faces. Drag a rule by its grip or focus it and press ↑ or ↓.
+- Click the card ID to copy it. The link icon copies a URL for the active face of
+  a saved card. A local URL requires access to the same server and collection.
+- Under **Details → Browse**, search PNG and JPEG files in the collection’s `art/`
+  folder. **Adjust framing** zooms, shifts or rotates the fitted image per face.
+  Replacing the art clears that face’s adjustments. Reset restores the original fit,
+  including legacy focus settings. The source file stays intact. The tags list
+  displays `createdAt` and `art/*` as read-only metadata.
+
+### Publishing collection changes
+
+Save writes a local card. **Recent changes** lists changed files, including untracked
+files Git sees. Check one, several, or **Select all**, enter a message and review
+the branch before **Commit and push**. A renamed card links both paths. Unrelated
+staged files stay staged. Resolve partial staging or merge conflicts in Git first.
+The push includes earlier unpushed commits on the branch. **Push pending** retries
+a failed push. Without a configured upstream the action is **Commit locally**.
+A clean checkout shows **No changes**. Uncommitted drafts remain outside Git.
+
+### Rendering
+
+The initial Card Conjurer checkout takes several GB. Repeat setup after changing the pins.
 
 The server uses pinned Playwright Chromium for saved renders, thumbnails and
 static exports. The live preview runs in your browser. Use Chromium for close
