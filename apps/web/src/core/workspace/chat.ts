@@ -92,7 +92,7 @@ export async function sendChatMessage(
     };
   });
   if (prepared.duplicate) return prepared.state;
-  const naming = prepared.first ? chatTitle(input.prompt, provider === anthropicProvider, requestSignal) : undefined;
+  const naming = prepared.first ? chatTitle(input.prompt, provider === anthropicProvider, requestSignal, prepared.cards.length) : undefined;
   const documents: string[] = [];
   const sources: ScryfallLookup[] = [];
   try {

@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 import { Card, isDraftDirty, type SerializedCard, type Workspace } from '@kindred-paths/shared';
 import { applyWorkspaceCommand as op, getWorkspace, getRecentChanges } from '../operations';
 import { askAboutCard, listThreads, readThread, recordChoice } from '../../ai/card-threads';
+import { chatTitle } from '../../ai/chat-title';
 import { sendChatMessage } from '../chat';
 import { workspacePath, workspaceTransaction } from '../store';
 import { readVersionedCard, saveCard } from '../../collection/mutations';
@@ -599,4 +600,22 @@ test('saved chat references bridge both chat types without disclosing unsent tex
   assert.doesNotMatch(JSON.stringify(thread), /private composer|baseline|before/);
   assert.equal(await referencedChats('No references'), undefined);
   await assert.rejects(referencedChats('chat:' + randomUUID()), /Could not find/);
+});
+
+test('short questions and multi-card chats get a first-message title without a model call', async t => {
+  const prior = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'test';
+  t.after(() => {
+    if (prior === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = prior;
+  });
+  const api = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    content: [{ type: 'text', text: 'I cannot determine the title' }],
+  }));
+  assert.equal(await chatTitle('  Are these balanced? ', true, undefined, 3), 'Are these balanced');
+  assert.equal(await chatTitle('Compare these three?', true), 'Compare these three');
+  const prompt = 'Which of these cards would work best together in our draft?';
+  assert.equal(await chatTitle(prompt, true, undefined, 3), 'Which of these cards would work best together');
+  assert.equal(api.mock.callCount(), 0);
+  assert.equal(await chatTitle(prompt, true), 'Which of these cards would work best together');
 });
