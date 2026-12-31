@@ -1,9 +1,9 @@
 'use client';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
-import { ChatScreen, ExpandChat, NextMessage } from '../chat-screen';
+import { ChatScreen, NextMessage } from '../chat-screen';
 import { ModelPicker } from '../model-picker';
 import { useEffect, useRef, useState } from 'react';
-import { Send, Plus, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { Send } from 'lucide-react';
 import {
   changedProperties,
   canonical,
@@ -16,25 +16,14 @@ import {
 } from '@kindred-paths/shared';
 import { LiveCardPreview } from '../live-card-preview';
 import { EditorDialog } from '../editor/dialog';
-import { PanelTabs } from '../editor/panel-tabs';
 import { editorRequest } from '../editor/editor-host';
 import { CardReference, WorkspaceCardImage } from './card-reference';
 type Props = {
   workspace: Workspace;
   chat: WorkspaceChat;
   query?: string;
-  gathering: boolean;
-  selection: string[];
   onChangeCards: () => void;
-  onNewChat: () => void;
-  selecting: boolean;
-  compactWithEditor: boolean;
-  onFocusConversation: () => void;
-  onDone: () => Promise<void>;
-  onCancel?: () => void;
-  onClear: () => void;
-  pickedNames: Record<string, string>;
-  onRemove: (cid: string) => void;
+  close: () => void;
   run: (command: WorkspaceCommand) => Promise<Workspace>;
   send: (input: ChatRequest) => Promise<Workspace>;
   openEditor: (cid: string) => void;
@@ -43,38 +32,21 @@ export function ChatPanel({
   workspace,
   chat,
   query,
-  gathering,
-  selection,
   onChangeCards,
-  onNewChat,
-  selecting,
-  compactWithEditor,
-  onFocusConversation,
-  onDone,
-  onCancel,
-  onClear,
-  pickedNames,
-  onRemove,
+  close,
   run,
   send,
-  openEditor: showCard,
+  openEditor,
 }: Props) {
-  const [full, setFull] = useState(false);
-  const openEditor = (cid: string) => {
-    setFull(false);
-    showCard(cid);
-  };
   const [prompt, setPrompt] = useState(chat.prompt),
     [pendingMessage, setPendingMessage] = useState<{ id: string; text: string }>(),
     [useDrafts, setUseDrafts] = useState(false);
-  const [collapsed, setCollapsed] = useState(false),
-    [inspecting, setInspecting] = useState<ChatAction>();
+  const [inspecting, setInspecting] = useState<ChatAction>();
   const [renaming, setRenaming] = useState(false),
     [title, setTitle] = useState(chat.title),
     [error, setError] = useState(''),
     [unsent, setUnsent] = useState('');
   const sending = !!pendingMessage;
-  const effectiveCollapsed = !full && (collapsed || compactWithEditor);
   const latestPrompt = useRef(prompt);
   latestPrompt.current = prompt;
   const promptDirty = useRef(false),
@@ -150,7 +122,7 @@ export function ChatPanel({
     if (last instanceof HTMLElement && last.matches('.assistant') && last.offsetHeight > panel.clientHeight)
       panel.scrollTop += last.getBoundingClientRect().top - panel.getBoundingClientRect().top - 8;
     else panel.scrollTop = panel.scrollHeight;
-  }, [chat.messages.length, chat.busy, sending, effectiveCollapsed, full]);
+  }, [chat.messages.length, chat.busy, sending]);
   useEffect(() => {
     if (!promptDirty.current) return;
     const timer = setTimeout(() => {
@@ -169,17 +141,9 @@ export function ChatPanel({
     }, 250);
     return () => clearTimeout(timer);
   }, [prompt, chat.id, run, backupKey]);
-  // A fast Enter immediately after Done must wait for that exact scope write.
-  const committing = useRef<Promise<void> | null>(null);
-  const commitSelection = () => {
-    committing.current ??= onDone().finally(() => { committing.current = null; });
-    return committing.current;
-  };
   const submit = async () => {
     if (!prompt.trim() || chat.busy || sending)
       return;
-    setCollapsed(false);
-    if (compactWithEditor && !full) onFocusConversation();
     setError('');
     const text = prompt,
       requestId = crypto.randomUUID();
@@ -193,7 +157,6 @@ export function ChatPanel({
       }
       promptDirty.current = false;
       setPrompt('');
-      if (gathering) await commitSelection();
       await send({ chatId: chat.id, requestId, model: chat.model ?? null, previousPrompt: chat.prompt, prompt: text, query, useDrafts });
       try {
         const pending = JSON.parse(sessionStorage.getItem(backupKey + ':pending') ?? 'null');
@@ -236,7 +199,7 @@ export function ChatPanel({
       setPendingMessage(undefined);
     }
   };
-  const ids = gathering ? selection : chat.cardIds;
+  const ids = chat.cardIds;
   const hasConversation = sending || chat.messages.some((m) => m.role === 'user');
   const status = (action: ChatAction) => {
     if (action.status !== 'applied') return action.status;
@@ -248,61 +211,23 @@ export function ChatPanel({
   };
   const panel = (
     <section
-      className={`workspace-chat ${hasConversation && !effectiveCollapsed ? 'has-history' : ''}`}
+      className={`workspace-chat ${hasConversation ? 'has-history' : ''}`}
       aria-label="Collection chat"
     >
-      <PanelTabs
-        tabs={workspace.chats.filter((c) => !c.closed).map((c) => ({ id: c.id, title: c.title }))}
-        active={chat.id}
-        label="Open chats"
-        onSelect={(id) => act({ type: 'panel.select', panel: 'chat', id })}
-        onClose={(chatId) => act({ type: 'chat.close', chatId })}
-      />
       <div className="chat-surface">
         <div className="chat-heading">
-          <button className="chat-title" onClick={() => setRenaming(true)} aria-label="Rename chat">
-            {chat.title}
-          </button>
           <ToolHelp />
           <span className="muted" aria-live="polite">{ids.length} selected</span>
-          {gathering ? (
-            <>
-              <span className="gathering-label">{full ? 'Exit full screen to pick cards' : 'Tick cards above to include them in this chat'}</span>
-              {!!ids.length && <button disabled={selecting} onClick={onClear}>Clear all</button>}
-              <button
-                className="selection-done"
-                onClick={() => void commitSelection().catch((e) => setError(e.message))}
-              >
-                Done
-              </button>
-              {onCancel && <button onClick={onCancel}>Cancel</button>}
-            </>
-          ) : (
-            <button className="selection-done" disabled={selecting} onClick={() => { setFull(false); setCollapsed(false); onChangeCards(); }}>Change cards</button>
-          )}
+          <button className="selection-done" onClick={onChangeCards}>Change cards</button>
           <span className="chat-heading-spacer" />
-          {!full && <ExpandChat label="Full screen chat" open={() => { setCollapsed(false); setFull(true); }} />}
-          <button onClick={onNewChat} aria-label="New chat">
-            <Plus size={15} />
-          </button>
-          {hasConversation && !full && (
-            <button
-              onClick={() => {
-                if (compactWithEditor) {
-                  setCollapsed(false);
-                  onFocusConversation();
-                } else setCollapsed(!collapsed);
-              }}
-              aria-label={effectiveCollapsed ? 'Expand conversation' : 'Collapse conversation'}
-            >
-              {effectiveCollapsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            </button>
-          )}
-          <button onClick={() => act({ type: 'chat.close', chatId: chat.id })} aria-label="Close chat">
-            <X size={15} />
-          </button>
+          <button onClick={() => { setTitle(chat.title); setRenaming(true); }}>Rename chat</button>
         </div>
-        {hasConversation && !effectiveCollapsed && (
+        {!hasConversation && <div className="conversation-intro">
+          <h2>{ids.length ? 'What would you like to explore?' : 'Ask about your collection'}</h2>
+          <p>{ids.length ? 'Compare these cards, check wording or request edits. Review each proposal before applying it.'
+            : 'Ask for research or a new design. Choose cards to request changes to existing ones.'}</p>
+        </div>}
+        {hasConversation && (
           <div className="chat-history" ref={history}>
             {chat.messages.map((message) => (
               <article key={message.id} className={`chat-message ${message.role}`}>
@@ -444,11 +369,11 @@ export function ChatPanel({
             {(chat.busy || sending) && <Thinking />}
           </div>
         )}
-        <div className="chat-composer-row" hidden={collapsed && !gathering}>
+        <div className="chat-composer-row">
           <div className="main-card-strip" aria-label="Main cards">
             {ids.map((cid) => {
               const draft = workspace.drafts[cid];
-              const name = draft?.card.faces[0].name ?? pickedNames[cid] ?? cid;
+              const name = draft?.card.faces[0].name ?? cid;
               return (
                 <div className="main-card" key={cid}>
                   <span className="picked-name">{name}</span>
@@ -467,22 +392,13 @@ export function ChatPanel({
                     </span>
                   )}
                   {draft && isDraftDirty(draft) && <span className="main-card-dirty" title="Unsaved draft" />}
-                  {gathering && (
-                    <button
-                      className="remove-main-card"
-                      aria-label={`Remove ${name} from selection`}
-                      onClick={() => onRemove(cid)}
-                    >
-                      ×
-                    </button>
-                  )}
                 </div>
               );
             })}
           </div>
           <div className="chat-composer">
             <div className="composer-context">
-              <span>{gathering ? 'Done or send to confirm selection' : 'Main cards stay with this chat'}</span>
+              <span>{ids.length ? 'Only selected cards can be edited' : 'No cards selected'}</span>
               <span title={query}>
                 {query
                   ? `Search: ${query} · only used when you refer to it`
@@ -518,7 +434,7 @@ export function ChatPanel({
                 <Send size={17} />
               </button>
             </div>
-            {hasConversation && (
+            {!!ids.length && (
               <label className="use-drafts">
                 <input type="checkbox" checked={useDrafts} onChange={(e) => setUseDrafts(e.target.checked)} />{' '}
                 Use current drafts for this request
@@ -592,5 +508,5 @@ export function ChatPanel({
       )}
     </section>
   );
-  return full ? <ChatScreen title={chat.title} close={() => setFull(false)}>{panel}</ChatScreen> : panel;
+  return <ChatScreen title={chat.title} close={close} collection>{panel}</ChatScreen>;
 }

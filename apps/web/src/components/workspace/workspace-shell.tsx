@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SiteHeader } from '../site-header';
-import { MessagesSquare, MessageSquare, Plus, History, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { MessagesSquare, Plus, History, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import {
   isDraftDirty,
   type DraftSession,
@@ -18,6 +18,7 @@ import { PanelTabs } from '../editor/panel-tabs';
 import { EditorDialog } from '../editor/dialog';
 import { editorRequest } from '../editor/editor-host';
 import { CollectionContext, useWorkspaceModel } from './model';
+import { ChatDirectoryContext } from './chat-directory';
 import { ChatPanel } from './chat-panel';
 import './workspace.css';
 import '../editor/editor.css';
@@ -32,24 +33,13 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     enabled = !IS_STATIC_EXPORT;
   const model = useWorkspaceModel(enabled),
     { state, current, run } = model;
-  const [editingSelection, setEditingSelection] = useState<{
-    chatId: string;
-    ids: string[];
-    revision: number;
-  }>();
+  const [selection, setSelection] = useState<{ ids: string[]; chatId?: string; revision?: number }>();
+  const [pickedNames, setPickedNames] = useState<Record<string, string>>({});
+  const [selecting, setSelecting] = useState(false);
   const [closing, setClosing] = useState<{ cid: string; revision: number }>(),
     [saving, setSaving] = useState(false);
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia('(max-width: 760px), (max-height: 760px)');
-    const update = () => setCompact(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
   const [remoteComparison, setRemoteComparison] = useState<Workspace>();
-  const [editorHidden, setEditorHidden] = useState(false),
-    [historyOpen, setHistoryOpen] = useState(false);
+  const [editorHidden, setEditorHidden] = useState(false);
   const [recent, setRecent] = useState<RecentChanges>(),
     [recentOpen, setRecentOpen] = useState(false);
   useEffect(() => {
@@ -71,25 +61,17 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     card: DraftSession['card'];
     version: string;
   }>();
-  const chat = state?.chats.find((c) => c.id === state.activeChat && !c.closed);
-  // Keep the first chat selection responsive while its writes are serialized.
-  type Toggle = { chatId: string; cid: string; selected: boolean };
-  const [pendingToggles, setPendingToggles] = useState<Toggle[]>([]);
-  const [pickedNames, setPickedNames] = useState<Record<string, string>>({});
-  const [finished, setFinished] = useState<string[]>([]);
-  const started = !!chat?.messages.some((m) => m.role === 'user');
-  const gathering = !!chat && ((!started && !finished.includes(chat.id)) || editingSelection?.chatId === chat.id);
-  const selecting = !!chat && pendingToggles.some(toggle => toggle.chatId === chat.id);
-  const selectedIds = useMemo(() => {
-    if (editingSelection && editingSelection.chatId === chat?.id) return editingSelection.ids;
-    const ids = new Set(chat?.cardIds);
-    for (const toggle of pendingToggles) {
-      if (toggle.chatId !== chat?.id) continue;
-      if (toggle.selected) ids.add(toggle.cid);
-      else ids.delete(toggle.cid);
-    }
-    return [...ids];
-  }, [chat?.id, chat?.cardIds, editingSelection, pendingToggles]);
+  const chat = state?.chats.find(c => c.id === params.get('chat'));
+  const closeChat = useCallback(() => {
+    const next = new URLSearchParams(params);
+    next.delete('chat');
+    router.replace(pathname + (next.size ? '?' + next.toString() : ''));
+  }, [params, pathname, router]);
+  const showChat = (id: string) => {
+    const next = new URLSearchParams(params);
+    next.set('chat', id);
+    router.replace(pathname + '?' + next.toString());
+  };
   const runAndRefresh = useCallback(
     async (command: WorkspaceCommand) => {
       const next = await run(command);
@@ -108,14 +90,16 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const browsing = pathname === '/' || pathname === '/search';
   const [lastSearch, setLastSearch] = useState('/');
   useEffect(() => {
-    if (browsing) setLastSearch(pathname + (params.size ? '?' + params.toString() : ''));
+    if (browsing && !params.has('chat')) setLastSearch(pathname + (params.size ? '?' + params.toString() : ''));
   }, [browsing, pathname, params]);
-  const activeEditor = editorHidden || !browsing ? undefined : state?.activeEditor ?? undefined;
+  const activeEditor = selection || editorHidden || !browsing ? undefined : state?.activeEditor ?? undefined;
   const showEditor = useCallback(() => {
     setEditorHidden(false);
+    setSelection(undefined);
+    if (browsing && params.has('chat')) closeChat();
     if (pathname.startsWith('/card/')) router.replace(lastSearch);
     else if (!browsing) router.push(lastSearch);
-  }, [browsing, pathname, lastSearch, router]);
+  }, [browsing, pathname, lastSearch, router, params, closeChat]);
   const openEditor = useCallback(
     (cid?: string, clone?: boolean, face?: number) => {
       if (cid && !clone && face !== undefined) setFaceRequest({ cid, index: face });
@@ -125,64 +109,33 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     },
     [run, showEditor, pathname, router, lastSearch],
   );
-  const newChat = useCallback(() => {
-    if (window.matchMedia('(max-width: 760px)').matches) setEditorHidden(true);
-    if (!browsing && !pathname.startsWith('/card/')) router.push(lastSearch);
-    setEditingSelection(undefined);
-    act({ type: 'chat.create' });
-  }, [act, browsing, pathname, router, lastSearch]);
-  const chooseCards = useCallback(() => {
-    if (!chat) return newChat();
-    if (window.matchMedia('(max-width: 760px)').matches) setEditorHidden(true);
-    if (!browsing && !pathname.startsWith('/card/')) router.push(lastSearch);
-    if (!gathering)
-      setEditingSelection({ chatId: chat.id, ids: [...chat.cardIds], revision: chat.scopeRevision });
-  }, [chat, gathering, newChat, browsing, pathname, router, lastSearch]);
-  const toggleSelection = useCallback(
-    (cid: string, name?: string) => {
-      if (name) setPickedNames(names => ({ ...names, [cid]: name }));
-      const active = current.current?.chats.find((c) => c.id === current.current?.activeChat);
-      if (!active) return;
-      if (editingSelection?.chatId === active.id)
-        setEditingSelection(
-          (s) => s && { ...s, ids: s.ids.includes(cid) ? s.ids.filter((id) => id !== cid) : [...s.ids, cid] },
-        );
-      else {
-        const toggle = { chatId: active.id, cid, selected: !selectedIds.includes(cid) };
-        setPendingToggles(items => [...items, toggle]);
-        void run({ type: 'chat.toggle', ...toggle }).catch(() => {}).finally(() => {
-          setPendingToggles(items => items.filter(item => item !== toggle));
-        });
-      }
-    },
-    [current, editingSelection, run, selectedIds],
-  );
-  const collectionActions = useMemo(
-    () =>
-      enabled && !isolated
-        ? {
-          activeEditor,
-          openEditor,
-          chooseCards,
-          gathering,
-          selectedIds,
-          toggleSelection,
-        }
-        : null,
-    [enabled, isolated, activeEditor, openEditor, chooseCards, gathering, selectedIds, toggleSelection],
-  );
-  const doneSelection = async () => {
-    if (editingSelection && editingSelection.chatId === chat?.id) {
-      await run({
-        type: 'chat.scope',
-        chatId: editingSelection.chatId,
-        cardIds: editingSelection.ids,
-        expectedScopeRevision: editingSelection.revision,
-      });
-      setEditingSelection(undefined);
-    }
-    if (chat && !started) setFinished(ids => [...new Set([...ids, chat.id])]);
+  const chooseCards = useCallback(() => setSelection({ ids: [] }), []);
+  const changeCards = () => {
+    if (!chat) return;
+    setSelection({ ids: [...chat.cardIds], chatId: chat.id, revision: chat.scopeRevision });
+    if (browsing) closeChat();
+    else router.push(lastSearch);
   };
+  const toggleSelection = useCallback((cid: string, name?: string) => {
+    if (selecting) return;
+    if (name) setPickedNames(names => ({ ...names, [cid]: name }));
+    setSelection(s => s && {
+      ...s, ids: s.ids.includes(cid) ? s.ids.filter(id => id !== cid) : [...s.ids, cid],
+    });
+  }, [selecting]);
+  const startChat = async (ids: string[], chatId?: string, revision?: number) => {
+    setSelecting(true);
+    try {
+      const updated = chatId ? await run({ type: 'chat.scope', chatId, cardIds: ids, expectedScopeRevision: revision! })
+        : await run({ type: 'chat.create', cardIds: ids });
+      setSelection(undefined);
+      showChat(chatId ?? updated.activeChat!);
+    } catch { /* The workspace error keeps the selection available for retry. */ }
+    finally { setSelecting(false); }
+  };
+  const collectionActions = useMemo(() => enabled && !isolated ? {
+    activeEditor, openEditor, chooseCards, gathering: !!selection, selectedIds: selection?.ids ?? [], toggleSelection,
+  } : null, [enabled, isolated, activeEditor, openEditor, chooseCards, selection, toggleSelection]);
   const close = (cid: string) => {
     const draft = current.current?.drafts[cid];
     if (!draft) return;
@@ -240,9 +193,6 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           <button title="Create card" aria-label="Create" onClick={() => setCreating(true)}>
             <Plus size={16} /> <span>Create</span>
           </button>
-          <button title="New chat" aria-label="New chat" onClick={newChat}>
-            <MessageSquare size={15} /> <span>New chat</span>
-          </button>
           <button aria-label="Recent changes" title="Recent changes"
             onClick={() => {
               setRecentOpen(true);
@@ -250,7 +200,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           >
             <History size={16} /> <span>Recent changes</span>
           </button>
-          <button aria-label="Chats" title="Chat history" onClick={() => setHistoryOpen(true)}><MessagesSquare size={16} /><span>Chats</span></button>
+          <button aria-label="Chats" title="Chat history" onClick={() => router.push('/chats')}><MessagesSquare size={16} /><span>Chats</span></button>
           {state?.editors.length ? (
             <button
               onClick={() => hasEditor ? setEditorHidden(true) : showEditor()}
@@ -306,8 +256,29 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
               </button>
             </div>
           )}
+          {selection && browsing && !chat && <div className="selection-bar" aria-label="Card selection">
+            <strong role="status">{selection.ids.length} selected</strong>
+            <div className="selection-names">{selection.ids.map(cid => {
+              const name = pickedNames[cid] || state?.drafts[cid]?.card.faces[0].name || cid;
+              return <button key={cid} disabled={selecting} onClick={() => toggleSelection(cid)}
+                aria-label={'Remove ' + name + ' from selection'}>{name} ×</button>;
+            })}</div>
+            {selection.ids.length > 100 && <span>Choose up to 100</span>}
+            <button disabled={selecting} onClick={() => {
+              setSelection(undefined);
+              if (selection.chatId) showChat(selection.chatId);
+            }}>Cancel</button>
+            <button className="selection-start" disabled={selecting || selection.ids.length > 100 || (!selection.chatId && !selection.ids.length)}
+              onClick={() => void startChat(selection.ids, selection.chatId, selection.revision)}>
+              {selection.chatId ? 'Done' : 'Start chat'}
+            </button>
+          </div>}
           <div className="workspace-middle">
-            <div className="workspace-collection">{children}</div>
+            <div className="workspace-collection">
+              <ChatDirectoryContext.Provider value={{ state, showChat, newChat: () => void startChat([]), selecting }}>
+                {children}
+              </ChatDirectoryContext.Provider>
+            </div>
             {hasEditor && active && state && (
               <aside className="workspace-editor" aria-label="Card editors">
                 <PanelTabs
@@ -343,21 +314,8 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
               workspace={state}
               chat={chat}
               query={browsing ? (params.get('q') ?? '') : undefined}
-              gathering={gathering}
-              compactWithEditor={compact && hasEditor}
-              onFocusConversation={() => setEditorHidden(true)}
-              selection={selectedIds}
-              onNewChat={newChat}
-              onChangeCards={chooseCards}
-              pickedNames={pickedNames}
-              selecting={selecting}
-              onClear={() => {
-                if (editingSelection?.chatId === chat.id) setEditingSelection({ ...editingSelection, ids: [] });
-                else act({ type: 'chat.scope', chatId: chat.id, cardIds: [], expectedScopeRevision: chat.scopeRevision });
-              }}
-              onDone={doneSelection}
-              onCancel={editingSelection?.chatId === chat.id ? () => setEditingSelection(undefined) : undefined}
-              onRemove={toggleSelection}
+              onChangeCards={changeCards}
+              close={closeChat}
               run={runAndRefresh}
               send={model.send}
               openEditor={openEditor}
@@ -424,29 +382,6 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
             <button onClick={() => setComparison(undefined)}>Keep editing</button>
             <button onClick={() => void rebase(false).catch(() => {})}>Load saved version</button>
             <button onClick={() => void rebase(true).catch(() => {})}>Keep my draft over this version</button>
-          </div>
-        </EditorDialog>
-      )}
-      {historyOpen && (
-        <EditorDialog title="Chat history" onClose={() => setHistoryOpen(false)}>
-          <div className="chat-history-list">
-            {state?.chats.map((c) => (
-              <button
-                key={c.id}
-                onClick={() =>
-                  void run({ type: 'chat.reopen', chatId: c.id })
-                    .then(() => setHistoryOpen(false))
-                    .catch(() => {})
-                }
-              >
-                <strong>{c.title}</strong>
-                <span>
-                  {c.messages.filter((m) => m.role === 'user').length} messages · {c.cardIds.length} main
-                  cards {c.busy ? '· thinking' : ''}
-                </span>
-              </button>
-            ))}
-            {!state?.chats.length && <p>No conversations yet.</p>}
           </div>
         </EditorDialog>
       )}

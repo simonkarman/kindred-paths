@@ -45,21 +45,22 @@ const ready = () =>
 const input = () => page.getByRole('textbox', { name: 'Card name', exact: true });
 const prompt = () => page.getByRole('textbox', { name: 'Message Kindred' });
 const button = (name) => page.getByRole('button', { name, exact: true });
+const directory = async () => {
+  if (await button('Close chat').count()) await button('Close chat').click();
+  await button('Chats').click();
+  await button('New Chat').waitFor();
+};
 const newChat = async () => {
   const previous = (await get()).activeChat;
-  await button('New chat').first().click();
-  const next = await waitState((s) => s.activeChat !== previous);
-  const chat = next.chats.find((c) => c.id === next.activeChat);
-  await page.waitForFunction(
-    (title) => document.querySelector('.chat-title')?.textContent === title,
-    chat.title,
-  );
-  return chat.id;
+  await directory();
+  await button('New Chat').click();
+  await prompt().waitFor();
+  return (await waitState(s => s.activeChat !== previous)).activeChat;
 };
-const selectChat = async (id) => {
-  const title = (await get()).chats.find((c) => c.id === id).title;
-  await page.getByRole('tab', { name: title, exact: true }).click();
-  await page.waitForFunction((title) => document.querySelector('.chat-title')?.textContent === title, title);
+const selectChat = async id => {
+  await directory();
+  await page.locator(`[data-chat-id="${id}"]`).click();
+  await prompt().waitFor();
 };
 
 try {
@@ -193,12 +194,12 @@ try {
   await prompt().fill('Show the draft');
   await button('Send message').click();
   await button('Chat-born Herald · draft ↗').waitFor();
+  await page.locator('.chat-card-reference canvas').waitFor();
   await button('Chat-born Herald · draft ↗').click();
   await page.waitForFunction(
     () => document.querySelector('input[aria-label="Card name"]')?.value === 'Chat-born Herald',
   );
   await ready();
-  assert.equal(await page.locator('.chat-card-reference canvas').count(), 1);
   await button('Save').click();
   await waitState((s) => !s.drafts[createdId].isNew);
   await page.getByRole('link', { name: 'Chat-born Herald' }).first().click();
@@ -214,19 +215,25 @@ try {
     },
     { old: beforeSrc, cid: createdId },
   );
+  await selectChat(chatId);
   await prompt().fill('Delete the new card');
   await button('Send message').click();
   await button('Apply to draft').click();
   await page.getByText('Pending deletion', { exact: true }).waitFor();
   assert.deepEqual((await get()).chats.find((c) => c.id === chatId).cardIds, []);
+  await button('Close chat').click();
+  await button('Show editors').click();
   // Generic editor Undo also restores the originating chat's membership.
   await button('Undo').first().click();
   await waitState((s) => s.chats.find((c) => c.id === chatId).cardIds.includes(createdId));
   await button('Redo').first().click();
+  await selectChat(chatId);
   await page.getByText('Pending deletion', { exact: true }).waitFor();
   await button('Save card').last().click();
   await page.getByText('Deleted by this chat', { exact: true }).waitFor();
   await button('Restore').click();
+  await button('Close chat').click();
+  await button('Show editors').click();
   await waitState((s) => !s.drafts[createdId].card.tags.deleted);
   assert.equal((await get()).drafts[createdId].card.tags.deleted, undefined);
   await button('Save').click();

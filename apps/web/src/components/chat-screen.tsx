@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Maximize2, Minimize2, X } from 'lucide-react';
 
 export function ExpandChat({ label, open }: { label: string; open: () => void }) {
   return <button className="expand-chat" title="Full screen" aria-label={label} onClick={open}>
@@ -9,7 +9,8 @@ export function ExpandChat({ label, open }: { label: string; open: () => void })
 }
 
 /** Native modal keeps keyboard focus, nested dialogs and Escape in the expanded conversation. */
-export function ChatScreen({ title, children, close }: {
+export function ChatScreen({ title, children, close, collection }: {
+  collection?: boolean;
   title: string; children: ReactNode; close: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -28,7 +29,8 @@ export function ChatScreen({ title, children, close }: {
   }}>
     <header>
       <strong>{title}</strong>
-      <button onClick={close} aria-label="Exit full screen" title="Exit full screen · Esc"><Minimize2 size={16} /> Esc</button>
+      {collection ? <button onClick={close} aria-label="Close chat" title="Close chat · Esc"><X size={17} /> Close</button>
+        : <button onClick={close} aria-label="Exit full screen" title="Exit full screen · Esc"><Minimize2 size={16} /> Esc</button>}
     </header>
     {children}
   </dialog>;

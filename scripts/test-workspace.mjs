@@ -61,16 +61,20 @@ try {
   );
   await page.goto(base + '/search?q=set:gld', { waitUntil: 'domcontentloaded' });
   await page.getByText('Drafts up to date', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'New chat', exact: true }).first().click();
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('Select').click();
   await page.getByRole('checkbox', { name: 'Select Golden Eleven', exact: true }).click();
-  await page.waitForFunction(() => document.querySelectorAll('.main-card').length === 1);
+  await page.waitForFunction(() => document.querySelectorAll('.selection-names button').length === 1);
   await page.getByRole('checkbox', { name: 'Select Golden Thirteen', exact: true }).click();
-  await page.waitForFunction(() => document.querySelectorAll('.main-card').length === 2);
+  await page.waitForFunction(() => document.querySelectorAll('.selection-names button').length === 2);
   assert.equal(await page.locator('.chat-history').count(), 0);
   await page.screenshot({ path: output + '/gathering.png', fullPage: true });
+  assert.equal((await state()).chats.length, 0);
+  await button('Start chat').click();
+  await page.getByRole('dialog', { name: 'New Chat' }).waitFor();
   const firstChat = (await state()).activeChat;
   await page.getByRole('textbox', { name: 'Message Kindred' }).fill('A persistent unfinished thought');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await button('Close chat').click();
   await page.getByRole('link', { name: 'Golden Eleven', exact: true }).click();
   await ready();
   assert.equal(await page.getByRole('tablist', { name: 'Open editors' }).count(), 0);
@@ -91,6 +95,12 @@ try {
   assert.equal(await page.getByRole('tablist', { name: 'Open editors' }).count(), 1);
   await page.reload();
   await ready();
+  const reopen = async () => {
+    await button('Chats').click();
+    await page.locator(`[data-chat-id="${firstChat}"]`).click();
+    await button('Close chat').waitFor();
+  };
+  await reopen();
   assert.equal(
     await page.getByRole('textbox', { name: 'Message Kindred' }).inputValue(),
     'A persistent unfinished thought',
@@ -128,14 +138,13 @@ try {
   await page.screenshot({ path: output + '/dirty-draft-conflict.png', fullPage: true });
   await page.getByRole('button', { name: 'Use current drafts', exact: true }).click();
   await page.getByRole('button', { name: 'Send message' }).click();
-  await page.getByRole('button', { name: 'Full screen chat', exact: true }).click();
   await page.getByRole('button', { name: 'Review', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Review proposed change' });
   await review.waitFor();
   await page.keyboard.press('Escape');
   await review.waitFor({ state: 'hidden' });
   // Escape in a nested review must leave the conversation open.
-  await page.getByRole('button', { name: 'Exit full screen' }).click();
+  await button('Close chat').waitFor();
   await page.getByRole('button', { name: 'Apply to draft', exact: true }).click();
   await page.getByText('Applied · unsaved', { exact: true }).waitFor();
   const after = await state();
@@ -145,8 +154,10 @@ try {
     (await (await page.request.get(base + '/api/editor/card/' + cid)).json()).card.faces[0].name,
     'Golden Eleven',
   );
-  await page.getByRole('button', { name: 'New chat', exact: true }).first().click();
-  await page.getByRole('tab', { name: /Chat 1/ }).click();
+  await button('Close chat').click();
+  await button('New Chat').click();
+  await button('Close chat').click();
+  await reopen();
   assert.equal((await state()).chats.find((c) => c.id === firstChat).cardIds.length, 2);
   await page.getByRole('button', { name: 'Change cards', exact: true }).click();
   await page
@@ -160,6 +171,7 @@ try {
     return canvases.length && canvases.every((c) => c.dataset.input === c.dataset.rendered && c.dataset.mode);
   });
   await page.screenshot({ path: output + '/workspace.png', fullPage: true });
+  await button('Close chat').click();
   // Preview stays warm when the same shared reducer is connected to backend persistence.
   await page.getByRole('tab', { name: 'Ledger Hound', exact: false }).click();
   await page.waitForFunction(
@@ -178,10 +190,11 @@ try {
   await ready();
   assert.equal(await page.locator('.workspace-editor canvas[data-preview-face]').count(), 2);
   await page.screenshot({ path: output + '/compact-dual.png', fullPage: true });
-  await page.getByRole('button', { name: 'Expand conversation', exact: true }).click();
+  await reopen();
   await page.locator('.chat-history').waitFor();
   assert.equal(await page.locator('.workspace-editor').count(), 0);
-  await page.getByRole('button', { name: 'Show editors', exact: true }).click();
+  await button('Close chat').click();
+  await button('Show editors').click();
   await ready();
   await page.getByRole('combobox', { name: 'Layout', exact: true }).selectOption('normal');
   await ready();

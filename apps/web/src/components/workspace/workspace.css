@@ -38,7 +38,7 @@
   container-type: inline-size;
   container-name: collection;
 }
-.workspace-collection > main {
+.workspace-collection > main:not(.chat-directory) {
   max-width: none;
   padding: 24px;
 }
@@ -462,7 +462,7 @@
   border-radius: 8px;
 }
 @container collection (max-width:650px) {
-  .workspace-collection > main {
+  .workspace-collection > main:not(.chat-directory) {
     padding: 16px;
   }
 }
@@ -683,4 +683,39 @@
 }
 @media (max-width: 760px) {
   .message-speaker { display: block; margin-bottom: 4px; }
+}
+
+.selection-bar {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  font-size: 13px;
+  padding: 10px clamp(10px, 2vw, 26px);
+  background: white;
+  border-bottom: 1px solid var(--color-line);
+}
+.selection-bar strong { font-weight: 600; white-space: nowrap; }
+.selection-names { flex: 1; display: flex; gap: 14px; white-space: nowrap; overflow-x: auto; }
+.selection-names button, .result-tools .select-cards { color: var(--accent); }
+.selection-start { padding: 6px 12px; color: white; border-radius: 5px; background: var(--accent); white-space: nowrap; }
+.selection-start:disabled { opacity: .48; }
+.conversation-intro { margin: auto; padding: 30px 16px; text-align: center; }
+.conversation-intro h2, .chat-directory h1 { font: 28px var(--heading); }
+.conversation-intro p, .chat-directory p { color: var(--color-muted); margin-top: 12px; }
+.chat-directory { max-width: 800px; margin: 6vh auto; padding: 0 20px; }
+.chat-directory > div, .chat-directory button { display: flex; align-items: center; gap: 10px; }
+.chat-directory > div { justify-content: space-between; }
+.chat-directory > div button { color: var(--accent); }
+.chat-directory > input { margin-top: 24px; width: 100%; padding: 10px; background: white; border: 1px solid var(--color-line); border-radius: 5px; }
+.chat-directory > button { padding: 18px 4px; width: 100%; text-align: left; border-bottom: 1px solid var(--color-line); }
+.chat-directory > button:hover { color: var(--accent); }
+.chat-directory span { min-width: 0; flex: 1; }
+.chat-directory small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.chat-directory small, .chat-directory time { font-size: 12px; color: var(--color-muted); }
+.chat-directory strong { font-weight: 550; overflow-wrap: anywhere; }
+@media (max-width: 550px) {
+  .selection-bar { flex-wrap: wrap; gap: 10px; }
+  .selection-names { flex-basis: 100%; order: 2; }
+  .selection-bar strong { margin-right: auto; }
+  .conversation-intro h2 { font-size: 22px; }
 }

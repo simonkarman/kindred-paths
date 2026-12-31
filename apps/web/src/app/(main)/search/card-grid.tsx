@@ -47,7 +47,7 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
       <div className="index-row" data-picked={selected} aria-current={workspace.activeEditor === card.cid}>
         {selection}
         <Link href={href} prefetch={false} aria-label={name} onNavigate={open}>{image}</Link>
-        <button aria-label={`Edit ${name}`} onClick={edit}>
+        <button aria-label={`Edit ${name}`} onClick={() => workspace.gathering ? workspace.toggleSelection(card.cid, name) : edit()}>
           <span>{name}</span>
           <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? new Layout(card.layout).faceLabel(face) : ''].filter(Boolean).join(' · ')}</small>
         </button>
@@ -103,6 +103,7 @@ export function CardGrid({ initialCards }: { initialCards: SerializedCard[] }) {
     <>
       <div className="result-tools">
         <span>{results.length} {results.length === 1 ? 'card' : 'cards'}</span>
+        {workspace && !workspace.gathering && <button className="select-cards" onClick={workspace.chooseCards}>Select</button>}
         <select aria-label="Sort cards" value={sort} onChange={e => setSort(e.target.value)}>
           <option value="collection">Set / №</option><option value="name">Name</option>
         </select>
@@ -111,11 +112,6 @@ export function CardGrid({ initialCards }: { initialCards: SerializedCard[] }) {
           <button title="Gallery" aria-label="Gallery" aria-pressed={!index} onClick={() => setView('gallery')}><LayoutGrid size={16} /></button>
         </>}
       </div>
-      {workspace && <div className="selection-tools">
-        {workspace.gathering
-          ? <span role="status">Select cards for chat · {workspace.selectedIds.length} selected</span>
-          : <button onClick={workspace.chooseCards}>Select for chat{workspace.selectedIds.length ? ` · ${workspace.selectedIds.length}` : ''}</button>}
-      </div>}
       {!results.length && <p className="py-5 text-muted">No matching cards. <Link className="underline" href="/search">Clear search</Link></p>}
       <div className={index ? 'card-index' : 'workspace-card-grid'}>
         {results.slice(0, visibleCount).map(({ card, matchingFaceIndices: [match] }) => (
