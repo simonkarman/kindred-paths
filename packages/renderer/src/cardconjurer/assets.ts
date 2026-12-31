@@ -1,5 +1,5 @@
 /** Node-callable resource operations. HTTP only translates bytes and content types. */
-import { readFile, realpath } from 'node:fs/promises';
+import { readFile, realpath, readdir } from 'node:fs/promises';
 import { resolve, sep, extname, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -48,10 +48,25 @@ export async function readRendererAsset(parts: string[]): Promise<{ bytes: Uint8
   return { bytes, contentType };
 }
 
+// Hosted Card Conjurer eagerly loads over a hundred small symbols. Bundle the
+// pinned base symbols once to avoid a separate Lambda invocation for each one.
+let symbols: Promise<string> | undefined;
+async function inlineSymbols() {
+  const dir = resolve(ccRoot(), 'img/manaSymbols');
+  const files = (await readdir(dir)).filter(file => /\.(svg|png)$/i.test(file)).sort();
+  const entries = await Promise.all(files.map(async file => {
+    const data = await readFile(resolve(dir, file), 'base64');
+    return [prefix + '/img/manaSymbols/' + file, 'data:' + types[extname(file)] + ';base64,' + data];
+  }));
+  return JSON.stringify(Object.fromEntries(entries)).replaceAll('<', '\\u003c');
+}
+
 export async function rendererBootstrap(): Promise<string> {
   let body = await readFile(resolve(ccRoot(), 'creator/index.html'), 'utf8');
   body = body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe>/gi, '');
   body = body.replace(/(['"])\/(js|img|fonts|css)\//g, `$1${prefix}/$2/`);
+  const hosted = process.env.KP_HOSTED === '1';
+  const manaImages = hosted ? await (symbols ??= inlineSymbols()) : '{}';
   const date = process.env.KP_RENDER_DATE ?? new Date().toISOString().slice(0, 10);
   return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="${prefix}/css/style-9.css">
 <script>
@@ -64,9 +79,13 @@ Object.defineProperty(window, 'localStorage', {value: {
 window.kpRenderDate = ${JSON.stringify(date)};
 window.kpImages = new Set();
 window.kpImageLoads = new WeakMap();
+const kpSymbols = ${manaImages};
 const imageSrc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
 Object.defineProperty(HTMLImageElement.prototype, 'src', {get: imageSrc.get, set(value) {
  if (/^\\/(img|fonts|local_art)\\//.test(value)) value = '${prefix}' + value;
+ if (Object.hasOwn(kpSymbols, value)) value = kpSymbols[value];
+ // The hidden picker uses the URL to identify frames, but never displays thumbnails.
+ if (${hosted} && this.parentElement && value.endsWith('Thumb.png')) this.loading = 'lazy';
  const previous = window.kpImageLoads.get(this); previous?.cancel();
  let finish;
  const promise = new Promise(resolve => { finish = resolve; });
