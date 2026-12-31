@@ -19,6 +19,17 @@ try {
     const c = document.querySelector('canvas[data-preview-face]');
     return c.dataset.input === c.dataset.rendered && document.querySelector('[data-live-preview] [role=status]').textContent === 'Live preview';
   });
+  // An absent @font-face rule resolves document.fonts.load() with an empty list.
+  // Never publish that fallback as a successful render.
+  const stylesheet = '**/api/renderer/assets/css/style-9.css';
+  await page.route(stylesheet, route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.getByRole('button', { name: 'Rebuild preview', exact: true }).click();
+  await page.getByRole('button', { name: 'Retry preview', exact: true }).waitFor({ timeout: 45000 });
+  assert.match(await page.locator('main').innerText(), /Missing card font/);
+  await page.unroute(stylesheet);
+  await page.getByRole('button', { name: 'Retry preview', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('canvas[data-preview-face]')?.dataset.mode, undefined, { timeout: 45000 });
+  console.log('PASS missing font blocks fallback and recovers after retry');
   const held = [];
   await page.route('**/api/renderer/bootstrap', route => { held.push(route); });
   await page.getByRole('button', { name: 'Rebuild preview', exact: true }).click();
