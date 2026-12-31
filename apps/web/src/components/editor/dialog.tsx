@@ -32,6 +32,7 @@ export function EditorDialog({
       className={`editor-dialog ${wide ? 'wide' : ''}`}
       aria-label={title}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         onClose();
       }}

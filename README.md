@@ -105,7 +105,9 @@ editors** keeps unsaved cards available under **Drafts**.
 ### Publishing collection changes
 
 Save writes a local card. **Recent changes** lists changed files, including untracked
-files Git sees. Check one, several, or **Select all**, enter a message and review
+files Git sees. Click a changed card name for a field-by-field JSON comparison of
+the last commit and the saved file. Escape returns to the list with your checkboxes
+and message intact. Check one, several, or **Select all**, enter a message and review
 the branch before **Commit and push**. A renamed card links both paths. Unrelated
 staged files stay staged. Resolve partial staging or merge conflicts in Git first.
 The push includes earlier unpushed commits on the branch. **Push pending** retries

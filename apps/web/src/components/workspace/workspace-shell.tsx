@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { CardDiffDialog } from './card-diff-dialog';
 import { PublishPanel, useCollectionGit } from './collection-git';
 import { useEditorView } from './editor-view';
 import { SiteHeader } from '../site-header';
@@ -44,8 +45,10 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const [remoteComparison, setRemoteComparison] = useState<Workspace>();
   const view = useEditorView(state);
   const [draftsOpen, setDraftsOpen] = useState(false);
+  const [reviewId, setReviewId] = useState<string>();
   const [recent, setRecent] = useState<RecentChanges>(),
     [recentOpen, setRecentOpen] = useState(false);
+  const review = recent?.changes.find(change => change.cid === reviewId);
   const git = useCollectionGit(enabled && !isolated, recentOpen);
   const [gitRevision, setGitRevision] = useState(0);
   useEffect(() => {
@@ -152,8 +155,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     if (!draft) return;
     setSaving(true);
     try {
-      await run({ type: 'draft.save', cid, expectedRevision: draft.revision });
-      router.refresh();
+      await runAndRefresh({ type: 'draft.save', cid, expectedRevision: draft.revision });
     } finally {
       setSaving(false);
     }
@@ -416,60 +418,37 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
       )}
       {recentOpen && (
         <EditorDialog title="Recent collection changes" wide onClose={() => { if (!git.busy) setRecentOpen(false); }}>
-          <PublishPanel git={git} onPublished={() => setGitRevision(v => v + 1)} />
-          <p>
-            Saved cards compared with the last commit{recent?.head ? ` · ${recent.head.slice(0, 8)}` : ''}.
-            Revert loads a draft. Save updates the card file.
-          </p>
+          <PublishPanel git={git} recent={recent} inspect={setReviewId} onPublished={() => setGitRevision(v => v + 1)} />
           {!recent && <p role="status">Reading Git…</p>}
           {recent?.error && <p role="alert">{recent.error}</p>}
-          <div className="recent-list" inert={git.busy}>
-            {recent?.changes.map((change) => (
-              <div key={change.cid}>
-                <div>
-                  <strong>{change.name}</strong>
-                  <span>
-                    {change.status} · {change.properties.join(', ')}
-                  </span>
-                </div>
-                <button
-                  onClick={() => {
-                    openEditor(change.cid);
-                    setRecentOpen(false);
-                  }}
-                >
-                  Edit
-                </button>
-                <button
-                  onClick={() => {
-                    const draft = current.current?.drafts[change.cid];
-                    if (
-                      draft &&
-                      isDraftDirty(draft) &&
-                      !window.confirm(
-                        'Replace this unsaved draft with the Git HEAD version? You can undo this draft operation in the editor.',
-                      )
-                    )
-                      return;
-                    void run({
-                      type: 'git.revert',
-                      cid: change.cid,
-                      expectedRevision: draft?.revision,
-                      expectedHead: recent.head!,
-                    })
-                      .then(next => {
-                        setRecentOpen(false);
-                        reveal(next);
-                      })
-                      .catch(() => {});
-                  }}
-                >
-                  {change.before ? 'Revert to HEAD' : 'Remove creation'}
-                </button>
-              </div>
-            ))}
-          </div>
-          {recent && !recent.error && !recent.changes.length && <p>No card changes since Git HEAD.</p>}
+          {review && recent?.head && (
+            <CardDiffDialog change={review} head={recent.head} close={() => setReviewId(undefined)}
+              edit={() => {
+                openEditor(review.cid);
+                setReviewId(undefined);
+                setRecentOpen(false);
+              }}
+              revert={() => {
+                const draft = current.current?.drafts[review.cid];
+                if (draft && isDraftDirty(draft) && !window.confirm(
+                  'Replace this unsaved draft with the Git HEAD version? You can undo this draft operation in the editor.',
+                )) return;
+                void run({
+                  type: 'git.revert',
+                  cid: review.cid,
+                  expectedRevision: draft?.revision,
+                  expectedHead: recent.head!,
+                }).then(next => {
+                  setReviewId(undefined);
+                  setRecentOpen(false);
+                  reveal(next);
+                }).catch(() => {
+                  setReviewId(undefined);
+                  setRecentOpen(false);
+                });
+              }}
+            />
+          )}
         </EditorDialog>
       )}
       {remoteComparison && (

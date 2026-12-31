@@ -65,7 +65,7 @@ const steps: Step[] = [
   },
   {
     title: 'Save and restore',
-    text: 'Rename a sample card and press ⌘S. Open Recent changes to see the difference from the demo Git snapshot. Revert to HEAD loads the original into a draft. Save again to restore the file.',
+    text: 'Rename a sample card and press ⌘S. Open Recent changes and click the card name to see changed JSON values. Revert to HEAD loads the original into a draft. Save again to restore the file.',
     tip: 'Choose one file, several, or Select all. Demos commit locally. A collection with an upstream offers Commit and push. A clean collection shows No changes.',
     links: [search],
   },

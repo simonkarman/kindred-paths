@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
+import type { RecentChanges } from '@kindred-paths/shared';
 import type { CollectionStatus } from '@/core/workspace/publish';
 import { editorRequest } from '../editor/editor-host';
 
@@ -56,9 +58,13 @@ export function useCollectionGit(enabled: boolean, open: boolean) {
 
 export function PublishPanel({
   git,
+  recent,
+  inspect,
   onPublished,
 }: {
   git: ReturnType<typeof useCollectionGit>;
+  recent?: RecentChanges;
+  inspect: (cid: string) => void;
   onPublished: () => void;
 }) {
   const { status, error, busy, setBusy, refresh } = git;
@@ -68,6 +74,7 @@ export function PublishPanel({
   const [failure, setFailure] = useState('');
   if (!status) return <p role="status">{error || 'Checking collection files…'}</p>;
   const { files, token, branch, upstream, ahead, blocked } = status;
+  const cards = new Map(recent?.head === status.head ? recent.changes.map(c => [c.cid, c]) : []);
   const selected = choice?.token === token ? choice.paths : new Set<string>();
   const partial = new Set(files.filter((f) => f.partial).map((f) => f.group || f.path));
   const available = files.filter((f) => !partial.has(f.group || f.path));
@@ -84,10 +91,10 @@ export function PublishPanel({
       });
       setNotice(result.notice);
       if (!pushOnly) setMessage('');
-      onPublished();
     } catch (e) {
       setFailure((e as Error).message);
     } finally {
+      onPublished();
       await refresh();
       setBusy(false);
     }
@@ -110,6 +117,7 @@ export function PublishPanel({
           </button>
         )}
       </div>
+      {!files.length && !busy && !notice && <p>No local file changes.</p>}
       {!!files.length && (
         <>
           <label>
@@ -123,15 +131,17 @@ export function PublishPanel({
             />{' '}
             Select all{' '}
             <span>
-              {selected.size} of {files.length} files selected
+              {selected.size} of {files.length} {files.length === 1 ? 'file' : 'files'} selected
             </span>
           </label>
+          {!!cards.size && <p className="diff-hint">Open a card to review its saved changes. Check files to include them in the commit.</p>}
           <div className="publish-files">
             {files.map((f) => {
               const linked = f.group ? files.filter((other) => other.group === f.group) : [f];
+              const change = f.group && cards.get(f.group);
               const disabled = partial.has(f.group || f.path);
               return (
-                <label key={f.path}>
+                <div className="publish-file" key={f.path}>
                   <input
                     type="checkbox"
                     aria-label={f.path}
@@ -154,11 +164,17 @@ export function PublishPanel({
                           ? 'Added'
                           : 'Modified'}
                   </span>
-                  <code>
-                    {f.path}
-                    {linked.length > 1 ? ' · linked' : ''}
-                  </code>
-                </label>
+                  {change ? (
+                    <button className="review-file" disabled={busy} onClick={() => inspect(change.cid)}
+                      aria-label={'Review changes to ' + change.name} title={f.path}>
+                      <span>
+                        <strong>{change.name}</strong>
+                        <code>{f.path}{linked.length > 1 ? ' · linked' : ''}</code>
+                      </span>
+                      <ChevronRight size={16} />
+                    </button>
+                  ) : <code>{f.path}{linked.length > 1 ? ' · linked' : ''}</code>}
+                </div>
               );
             })}
           </div>
