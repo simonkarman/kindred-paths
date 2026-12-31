@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Checkpoints } from './checkpoints';
 import { ChevronRight } from 'lucide-react';
 import type { RecentChanges } from '@kindred-paths/shared';
 import type { CollectionStatus } from '@/core/workspace/publish';
@@ -105,7 +106,7 @@ export function PublishPanel({
         <strong>
           {branch} {upstream && '→ ' + upstream}
         </strong>
-        {!upstream && <span>No upstream · local commits only</span>}
+        {!upstream && <span>{process.env.NEXT_PUBLIC_KP_HOSTED === '1' ? 'Saved on AWS' : 'No upstream · local commits only'}</span>}
         {!!ahead && (
           <span>
             Push includes {ahead} pending {ahead === 1 ? 'commit' : 'commits'}
@@ -194,11 +195,12 @@ export function PublishPanel({
               disabled={busy || !!blocked || !selected.size || !message.trim()}
               onClick={() => void publish(false)}
             >
-              {upstream ? 'Commit and push' : 'Commit locally'}
+              {upstream ? 'Commit and push' : process.env.NEXT_PUBLIC_KP_HOSTED === '1' ? 'Commit changes' : 'Commit locally'}
             </button>
           </div>
         </>
       )}
+      <Checkpoints key={status.head} />
       {blocked && <p role="alert">{blocked}</p>}
       {failure && <p role="alert">{failure}</p>}
       {(busy || notice) && <p role="status">{busy ? 'Updating Git…' : notice}</p>}

@@ -89,3 +89,40 @@ export async function getRecentChanges(): Promise<RecentChanges> {
     return { head: null, changes: [], error: 'Recent changes need a readable Git HEAD in this collection.' };
   }
 }
+
+export type Checkpoint = { revision: string; date: string; subject: string; previous: string };
+export async function cardCheckpoints(): Promise<Checkpoint[]> {
+  const log = await git('log', '--first-parent', '-13', '--format=%H%x00%cI%x00%s', '--', 'cards');
+  const revisions = log.trimEnd().split('\n').map(line => line.split('\0'));
+  return revisions.slice(0, -1).map(([revision, date, subject], index) => ({
+    revision, date, subject, previous: revisions[index + 1][0],
+  }));
+}
+
+export async function checkpointChanges(revision: string): Promise<RecentChanges> {
+  const checkpoint = (await cardCheckpoints()).find(row => row.revision === revision);
+  if (!checkpoint) throw new Error('Checkpoint unavailable. Refresh recent changes.');
+  const raw = await git('diff', '--raw', '--no-abbrev', '--no-renames', '--no-ext-diff', '-z', checkpoint.previous, revision, '--', 'cards/');
+  const fields = raw.split('\0'), ids = new Map<string, { before?: string; after?: string }>();
+  const hashes = new Set<string>();
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const cid = cidOf(fields[i + 1]);
+    if (!cid) continue;
+    const [, , before, after] = fields[i].split(' ');
+    const pair = ids.get(cid) ?? {};
+    if (!/^0+$/.test(before)) { hashes.add(before); pair.before = before; }
+    if (!/^0+$/.test(after)) { hashes.add(after); pair.after = after; }
+    ids.set(cid, pair);
+  }
+  const texts = await readBlobs([...hashes]);
+  const blobs = new Map([...hashes].map((hash, i) => [hash, texts[i]]));
+  const changes: RecentChanges['changes'] = [];
+  for (const [cid, pair] of ids) {
+    const before = pair.before ? parseCard(cid, blobs.get(pair.before)!) : undefined;
+    const after = pair.after ? parseCard(cid, blobs.get(pair.after)!) : undefined;
+    changes.push({ cid, name: (after ?? before)!.faces[0].name, before, after,
+      properties: before && after ? changedProperties(before, after) : ['card'],
+      status: !before ? 'created' : !after ? 'missing' : 'modified' });
+  }
+  return { head: checkpoint.previous, changes };
+}

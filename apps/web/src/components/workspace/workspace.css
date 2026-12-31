@@ -807,3 +807,11 @@
 .card-diff-actions button:first-child { margin-right: auto; }
 .card-diff-actions button:last-child { color: #984832; }
 .card-diff-actions button:hover { text-decoration: underline; }
+.card-checkpoints { border-top: 1px solid var(--color-line); padding-top: 16px; }
+.card-checkpoints > strong { display: block; margin-bottom: 10px; }
+.card-checkpoints details { border-bottom: 1px solid var(--color-line); }
+.card-checkpoints summary { cursor: pointer; padding: 11px 0; }
+.card-checkpoints time { color: var(--color-muted); font-size: 12px; margin-right: 14px; font-variant-numeric: tabular-nums; }
+.card-checkpoints details > button { display: flex; gap: 8px; align-items: center; padding: 7px 8px 7px 18px; width: 100%; color: var(--accent); }
+.card-checkpoints details > button span { margin-left: auto; }
+.card-checkpoints details > button:hover { background: var(--color-canvas); }

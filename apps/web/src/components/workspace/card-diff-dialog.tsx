@@ -2,18 +2,19 @@ import { Layout, type RecentCardChange } from '@kindred-paths/shared';
 import { cardDiff } from '@/core/workspace/card-diff';
 import { EditorDialog } from '../editor/dialog';
 
-export function CardDiffDialog({ change, head, close, edit, revert }: {
+export function CardDiffDialog({ change, head, close, edit, revert, revision }: {
   change: RecentCardChange;
   head: string;
   close: () => void;
-  edit: () => void;
-  revert: () => void;
+  edit?: () => void;
+  revert?: () => void;
+  revision?: string;
 }) {
   const changes = cardDiff(change);
   return <EditorDialog title={change.name} wide onClose={close}>
     <div className="card-diff-key">
-      <span>− Last commit · {head.slice(0, 8)}</span>
-      <span>+ Saved file</span>
+      <span>− {revision ? 'Previous' : 'Last commit'} · {head.slice(0, 8)}</span>
+      <span>+ {revision ? 'Commit · ' + revision.slice(0, 8) : 'Saved file'}</span>
       <span>{change.cid}</span>
     </div>
     <div className="card-diff" tabIndex={0} role="region" aria-label="JSON changes">
@@ -32,9 +33,9 @@ export function CardDiffDialog({ change, head, close, edit, revert }: {
     </div>
     <div className="card-diff-actions">
       <button onClick={close}>Back to changes</button>
-      {change.after && <button onClick={edit}>Edit card</button>}
-      <button onClick={revert}>{change.before ? 'Revert to HEAD' : 'Remove creation'}</button>
+      {edit && change.after && <button onClick={edit}>Edit card</button>}
+      {revert && <button onClick={revert}>{change.before ? 'Revert to HEAD' : 'Remove creation'}</button>}
     </div>
-    <p className="field-help">Reverting opens a draft. Save the draft to update the file.</p>
+    {revert && <p className="field-help">Reverting opens a draft. Save the draft to update the file.</p>}
   </EditorDialog>;
 }
