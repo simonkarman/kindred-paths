@@ -12,7 +12,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     );
   return (
     <Suspense fallback={null}>
-      <WorkspaceShell header={<SiteHeader />}>{children}</WorkspaceShell>
+      <WorkspaceShell header={<SiteHeader demo={process.env.KP_DEMO} />}>{children}</WorkspaceShell>
     </Suspense>
   );
 }

@@ -13,3 +13,6 @@ node_modules
 # Transient staging populated by scripts/export-static.mjs during a static build; the
 # script deletes it after the build, but list it here in case a build is interrupted.
 /public/renders/
+
+.next-demo/
+.env*.local

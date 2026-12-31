@@ -10,7 +10,7 @@ import { SocialLinks } from './social-links';
 
 const DEBOUNCE_MS = 350;
 
-export function SiteHeader() {
+export function SiteHeader({ demo }: { demo?: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -77,7 +77,9 @@ export function SiteHeader() {
       </div>
       <Link href="/search">Cards</Link>
       <Link href="/">Sets</Link>
-      <SocialLinks className="hidden sm:flex" />
+      {demo ? (
+        <a href="/tour" target="_top" className="text-xs text-navy-700">{demo === 'sample' ? 'Demo · Samples' : 'Demo · Live AI'}</a>
+      ) : <SocialLinks className="hidden sm:flex" />}
     </header>
   );
 }
