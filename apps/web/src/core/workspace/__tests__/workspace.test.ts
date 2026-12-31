@@ -572,3 +572,31 @@ test('correct invalid collection proposals as one response without leaking parti
   assert.equal(action(state, id).after.faces[0].name, 'Corrected');
   assert.equal(JSON.stringify(state).includes('Bad ID'), false);
 });
+
+test('saved chat references bridge both chat types without disclosing unsent text or drafts', async () => {
+  const { savedConversations, referencedChats } = await import('../../ai/archive');
+  const chatId = await createChat();
+  await sendChatMessage(request(chatId, 'Review the lighthouse'), async () => ({
+    blocks: [{ type: 'text', text: 'Consider vigilance' }], actions: [],
+  }));
+  await op({ type: 'chat.prompt', chatId, prompt: 'private composer' });
+  await createChat();
+  const id = randomUUID();
+  await askAboutCard({
+    card: cards[0], prompt: 'Discuss chat:' + chatId, revision: 1, mode: 'change', face: 0, thread: { id, length: 0 },
+  }, async input => {
+    assert.match(input.prompt, /Consider vigilance/);
+    assert.doesNotMatch(input.prompt, /private composer/);
+    return { message: 'Keep vigilance', options: [] };
+  });
+  const page = { query: '', offset: 0, limit: 1 };
+  const chats = await savedConversations(page);
+  assert.equal(chats.total, 2);
+  assert.equal(chats.nextOffset, 1);
+  assert.equal((await savedConversations({ ...page, query: 'lighthouse' })).total, 1);
+  const thread = await savedConversations({ ...page, id: 'chat:' + id, offset: 1 });
+  assert.match(JSON.stringify(thread), /Keep vigilance/);
+  assert.doesNotMatch(JSON.stringify(thread), /private composer|baseline|before/);
+  assert.equal(await referencedChats('No references'), undefined);
+  await assert.rejects(referencedChats('chat:' + randomUUID()), /Could not find/);
+});

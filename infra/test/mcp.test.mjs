@@ -32,6 +32,10 @@ test('only signed-in editors can administer MCP keys, and every tool request che
       },
     },
     async proxy(path, options) {
+      if (path.startsWith('/api/editor/conversations?')) {
+        const id = new URL(path, origin).searchParams.get('id');
+        return Response.json(id ? { id, messages: [{ text: 'Example' }] } : { chats: [] });
+      }
       if (path === '/api/cards') return Response.json([card]);
       if (path === '/api/editor/card/demo0008') return Response.json({ card, version: 'v1' });
       assert.equal(path, '/api/editor/save');
@@ -85,6 +89,8 @@ test('only signed-in editors can administer MCP keys, and every tool request che
     assert.equal(init.result.protocolVersion, protocolVersion);
     const denied = await post(2, 'tools/call', { name: 'update_card', arguments: { card, version: 'v1' } });
     assert.ok(denied.error || denied.result?.isError);
+    const chats = await post(3, 'tools/call', { name: 'list_chats', arguments: {} });
+    assert.ok(chats.error || chats.result?.isError);
   }
   const read = await connect(viewer.token);
   const call = (client, name, args) => client.callTool({ name, arguments: args });
@@ -98,7 +104,9 @@ test('only signed-in editors can administer MCP keys, and every tool request che
   assert.equal(writes, 0);
   const editor = await (await manage({ ...create, name: 'Codex', role: 'editor' })).json();
   const write = await connect(editor.token);
-  assert.equal((await write.listTools()).tools.length, 8);
+  assert.equal((await write.listTools()).tools.length, 10);
+  const id = 'chat:5d72058a-6208-4ce0-83cd-81b7ce496762';
+  assert.equal((await value(call(write, 'get_chat', { id }))).id, id);
   const { cid, ...input } = card;
   assert.equal((await value(call(write, 'create_card', { card: input }))).card.faces[0].name, 'Test');
   assert.equal((await value(call(write, 'update_card', { card, version: 'v1' }))).version, 'v2');
@@ -111,5 +119,5 @@ test('only signed-in editors can administer MCP keys, and every tool request che
   assert.equal(writes, 3);
   assert.equal((await manage({ action: 'revoke', id: viewer.keys[0].id })).status, 200);
   assert.equal((await fetch(endpoint, { method: 'POST', headers })).status, 401);
-  assert.equal((await write.listTools()).tools.length, 8);
+  assert.equal((await write.listTools()).tools.length, 10);
 });

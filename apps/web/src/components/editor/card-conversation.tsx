@@ -6,6 +6,7 @@ import {
   Layout, canonical, changedProperties, updateDraft, type DraftCommand, type DraftSession, type EditorAIResult,
 } from '@kindred-paths/shared';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
+import { CopyChat } from '../copy-chat';
 import { ChatScreen, ExpandChat, NextMessage } from '../chat-screen';
 import type { CardThread } from '@/core/ai/card-threads';
 import { cardDiff } from '@/core/workspace/card-diff';
@@ -198,6 +199,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
           {layout.isDualRenderLayout() ? 'both faces' : layout.id === 'adventure' ? 'main + adventure' : 'one face'}
         </span>
         <ToolHelp editor />
+        {!!turns.length && <CopyChat id={id} />}
         {!full && <ExpandChat label="Full screen card chat" open={() => { setCollapsed(false); setFull(true); }} />}
         {!!turns.length && !aiBusy && <button title="Start a fresh conversation for this card" onClick={() => {
           setId(crypto.randomUUID()); setChoiceError(false); setTurns([]); setError(''); setQuestion('');

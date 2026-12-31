@@ -6,6 +6,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import type { Workspace } from '@kindred-paths/shared';
 import type { CardThread } from '@/core/ai/card-threads';
 import { SuggestionDiff } from '../suggestion-diff';
+import { CopyChat } from '../copy-chat';
 import { ChatScreen } from '../chat-screen';
 import { KindredReply, ScryfallSources } from '../kindred-reply';
 import { editorRequest } from '../editor/editor-host';
@@ -41,24 +42,25 @@ export function ChatDirectory() {
   const { state, newChat, selecting, showChat, resume } = directory;
   if (!state) return <p role="status">Loading chats…</p>;
   const matches = rows.filter(row => (filter === 'All' || row.kind === filter)
-    && (row.title + ' ' + row.detail).toLowerCase().includes(query.trim().toLowerCase()));
+    && (row.title + ' ' + row.detail + ' chat:' + row.id).toLowerCase().includes(query.trim().toLowerCase()));
   return <main className="chat-directory">
     <div><h1>Chats</h1><button onClick={newChat} disabled={selecting}><Plus size={16} /> New Chat</button></div>
-    <input type="search" aria-label="Find chats" placeholder="Find a chat or card…" value={query} onChange={e => setQuery(e.target.value)} />
+    <input type="search" aria-label="Find chats" placeholder="Find a chat, card or chat ID…" value={query} onChange={e => setQuery(e.target.value)} />
     <nav aria-label="Filter chats">{['All', 'Card', 'Collection'].map(kind =>
       <button key={kind} aria-pressed={kind === filter} onClick={() => setFilter(kind)}>{kind}</button>)}</nav>
-    {matches.map(row => <button key={row.id} data-chat-id={row.id} onClick={() =>
+    {matches.map(row => <div key={row.id} className="chat-entry"><button data-chat-id={row.id} onClick={() =>
       row.kind === 'Card' ? router.replace('/chats?thread=' + row.id) : showChat(row.id)}>
       <span><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small></span>
       <time dateTime={row.at}>{row.busy ? 'Thinking…' : row.at && new Date(row.at).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
       <ChevronRight size={16} />
-    </button>)}
+    </button><CopyChat id={row.id} compact /></div>)}
     {!matches.length && <p>{rows.length ? 'No matching chats.' : 'No chats yet. Start here or select cards in the gallery.'}</p>}
     {listError && <p role="alert">{listError}</p>}
     {!viewing && error && <p role="alert">{error}</p>}
     {viewing && thread === viewing.id && <ChatScreen collection active={thread} title={viewing.title} close={() => router.replace('/chats')}>
       <section className="saved-thread">
         <div><strong>{viewing.name}</strong>
+          <CopyChat id={viewing.id} />
           <button onClick={() => void resume(viewing).catch(() => setError('Could not open this card. Its conversation is still available.'))}>
             Continue in editor ↗
           </button>

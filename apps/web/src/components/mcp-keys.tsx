@@ -103,7 +103,7 @@ function KeyManager({ close }: { close: () => void }) {
           </select></label>
           <button className="mcp-primary" disabled={busy || !keys || !name.trim()} type="submit">Create key</button>
         </form>
-        {role === 'editor' ? <p className="mcp-warning">Can also create, update and soft-delete cards directly.
+        {role === 'editor' ? <p className="mcp-warning">Can also read saved chats and directly create, update and soft-delete cards.
           Changes to public cards go live immediately.</p> : <p>Can search, read, render and validate cards. Cannot save changes.</p>}
       </section>}
       {error && <p role="alert">{error}</p>}

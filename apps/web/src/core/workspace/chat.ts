@@ -1,4 +1,5 @@
 import { correctionFor, proposeEdit } from '../ai/proposals';
+import { referencedChats } from '../ai/archive';
 import { chatTitle } from '../ai/chat-title';
 import { randomUUID } from 'node:crypto';
 import {
@@ -29,6 +30,7 @@ export async function sendChatMessage(
   signal?: AbortSignal,
 ): Promise<Workspace> {
   const input = ChatRequestSchema.parse(raw);
+  const references = await referencedChats(input.prompt);
   const requestSignal = AbortSignal.any([AbortSignal.timeout(150000), ...(signal ? [signal] : [])]);
   const prepared = await workspaceTransaction(async (state) => {
     const chat = chatById(state, input.chatId);
@@ -119,6 +121,7 @@ cannot be edited. Return proposed changes; do not claim they are applied or save
 patches. If alternatives are requested, describe them and propose only the user's chosen option later.`,
         prompt: JSON.stringify({
           prompt: input.prompt,
+          references,
           mainCards: prepared.cards,
           currentSearch: input.query,
           searchUse: 'Only when the user refers to this search/results',

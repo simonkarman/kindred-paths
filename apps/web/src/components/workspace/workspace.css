@@ -715,8 +715,11 @@
 .chat-directory > div { justify-content: space-between; }
 .chat-directory > div button { color: var(--accent); }
 .chat-directory > input { margin-top: 24px; width: 100%; padding: 10px; background: white; border: 1px solid var(--color-line); border-radius: 5px; }
-.chat-directory > button { padding: 18px 4px; width: 100%; text-align: left; border-bottom: 1px solid var(--color-line); }
-.chat-directory > button:hover { color: var(--accent); }
+.chat-entry { border-bottom: 1px solid var(--color-line); }
+.chat-directory .chat-entry > button:first-child { padding: 18px 4px; flex: 1; min-width: 0; text-align: left; color: var(--color-ink); }
+.chat-directory .chat-entry .copy-chat-id { padding: 9px; color: var(--color-muted); }
+.chat-directory .chat-entry .copy-chat-id:hover { color: var(--accent); background: var(--color-canvas); }
+.chat-directory .chat-entry > button:first-child:hover { color: var(--accent); }
 .chat-directory span { min-width: 0; flex: 1; }
 .chat-directory small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chat-directory small, .chat-directory time { font-size: 12px; color: var(--color-muted); }

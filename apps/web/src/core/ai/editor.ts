@@ -9,6 +9,7 @@ import {
 } from '@kindred-paths/shared';
 import { anthropicProvider, cardAIInstructions, listDesignDocuments, type AIProvider } from './provider';
 import { correctionFor, proposeEdit } from './proposals';
+import { referencedChats } from './archive';
 import { OperationError } from '../operations';
 
 /** Transient: no chat, prompt, candidate or result is written to storage. */
@@ -27,6 +28,7 @@ export async function requestEditorAI(
   const availableDocuments = await listDesignDocuments(
     typeof input.card.tags?.set === 'string' ? input.card.tags.set : undefined,
   );
+  const references = await referencedChats(input.prompt);
   let correction: ReturnType<typeof correctionFor> | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await provider({
@@ -37,7 +39,7 @@ export async function requestEditorAI(
         '\nReturn {message:string,options:[{label:string,reason:string,patches?:FieldPatch[],card?:CompleteCard}]}. ' +
         'For change mode, return one option; for options mode return 2-5 different suggestions. ' +
         'You may return no options to answer a question. Only this current draft is an existing-card edit target.',
-      prompt: JSON.stringify({ ...input, changedFields, validationIssues: validateDraft(input.card),
+      prompt: JSON.stringify({ ...input, references, changedFields, validationIssues: validateDraft(input.card),
         mainCardIds: [input.card.cid], availableDocuments, correction }),
       signal,
       documents,

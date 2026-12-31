@@ -56,6 +56,12 @@ export class KindredClient {
     return filterCardsBasedOnSearch(cards, query);
   }
 
+  async conversations(params: { id?: string; query?: string; offset?: number; limit?: number } = {}) {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value !== undefined) query.set(key, String(value));
+    return (await this.send('editor/conversations?' + query)).json() as Promise<unknown>;
+  }
+
   async get(cid: string) {
     const response = await this.send('editor/card/' + CardIdSchema.parse(cid));
     return versioned(await response.json(), cid);

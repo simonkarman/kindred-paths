@@ -1,5 +1,6 @@
 'use client';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
+import { CopyChat } from '../copy-chat';
 import { ChatScreen, NextMessage } from '../chat-screen';
 import { ModelPicker } from '../model-picker';
 import { useEffect, useRef, useState } from 'react';
@@ -221,6 +222,7 @@ export function ChatPanel({
           <span className="muted" aria-live="polite">{ids.length} selected</span>
           <button className="selection-done" onClick={onChangeCards}>Change cards</button>
           <span className="chat-heading-spacer" />
+          {chat.messages.some(m => m.role === 'user') && <CopyChat id={chat.id} />}
           <button onClick={() => { setTitle(chat.title); setRenameError(''); setRenaming(true); }}>Rename chat</button>
         </div>
         {!hasConversation && <div className="conversation-intro">
