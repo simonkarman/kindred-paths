@@ -1,6 +1,6 @@
 /** Workspace wire contract. State is stored by the backend; editor commands stay isomorphic. */
 import { z } from 'zod';
-import { ModelIdSchema } from './ai';
+import { ModelIdSchema, type ScryfallLookup } from './ai';
 import { CardIdSchema } from './card-id';
 import {
   updateDraft,
@@ -160,6 +160,7 @@ export type ChatMessage = {
   blocks: ChatBlock[];
   actionIds?: string[];
   documents?: string[];
+  sources?: ScryfallLookup[];
   context?: {
     model?: string;
     cardIds: string[];

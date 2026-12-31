@@ -1,5 +1,5 @@
 'use client';
-import { KindredReply, ToolHelp, Thinking, composerKey } from '../kindred-reply';
+import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
 import { ModelPicker } from '../model-picker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, Send, Sparkles, X, ZoomIn } from 'lucide-react';
@@ -962,7 +962,8 @@ export function CardEditor({
             {aiError && <p role="alert">{aiError}</p>}
             {result && (
               <>
-                <KindredReply text={result.message} />
+                <KindredReply text={result.message} sources={result.sources} />
+                <ScryfallSources sources={result.sources} />
                 {applied ? (
                   <p className="applied-message">
                     Applied to draft · {applied}.{' '}

@@ -223,3 +223,42 @@ test('structured replies, plain explanations and malformed edits stay separate',
     else process.env.ANTHROPIC_API_KEY = original;
   }
 });
+
+test('Scryfall research returns both parts, attaches real sources and handles outages', async () => {
+  const prior = globalThis.fetch, original = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'test-only';
+  const searches: string[] = [];
+  let round = 0;
+  try {
+    globalThis.fetch = async (target, init) => {
+      const url = new URL(String(target));
+      if (url.hostname === 'api.scryfall.com') {
+        assert.equal(url.pathname, '/cards/search');
+        assert.equal(new Headers(init?.headers).get('x-api-key'), null);
+        searches.push(url.searchParams.get('q')!);
+        if (searches.length === 2) return Response.json({}, { status: 503 });
+        return Response.json({ total_cards: 1, data: [{
+          name: 'Test // Away', scryfall_uri: 'https://scryfall.com/card/tst/1/test', rarity: 'rare',
+          card_faces: [{ name: 'Test', oracle_text: 'Flying' }, { name: 'Away', oracle_text: 'Draw a card.' }],
+        }] });
+      }
+      round += 1;
+      if (round === 1) return Response.json({ content: ['t:adventure c:u', 't:land'].map((query, i) => ({
+        type: 'tool_use', name: 'search_scryfall', id: String(i), input: { query },
+      })) });
+      const results = JSON.parse(String(init?.body)).messages.at(-1).content;
+      assert.match(results[0].content, /Flying.*Draw a card/);
+      assert.equal(results[1].is_error, true);
+      return Response.json({ content: [{ type: 'tool_use', name: 'finish_reply',
+        input: { message: 'A comparison', options: [] } }] });
+    };
+    const result = await requestEditorAI({ card, revision: 1, face: 0, mode: 'change', prompt: 'Compare' });
+    assert.deepEqual(searches, ['t:adventure c:u', 't:land']);
+    assert.equal(result.sources?.[0].cards[0].name, 'Test // Away');
+    assert.match(result.sources![1].error!, /503/);
+  } finally {
+    globalThis.fetch = prior;
+    if (original === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = original;
+  }
+});

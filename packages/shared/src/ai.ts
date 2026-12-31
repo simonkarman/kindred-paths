@@ -34,4 +34,10 @@ export const EditorAIResultSchema = z
       .max(6),
   })
   .strict();
-export type EditorAIResult = z.infer<typeof EditorAIResultSchema> & { revision: number; documents: string[] };
+export type ScryfallLookup = {
+  query: string;
+  total: number;
+  cards: { name: string; url: string; oracle: string; rarity: string }[];
+  error?: string;
+};
+export type EditorAIResult = z.infer<typeof EditorAIResultSchema> & { revision: number; documents: string[]; sources?: ScryfallLookup[] };

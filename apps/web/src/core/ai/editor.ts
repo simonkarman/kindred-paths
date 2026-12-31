@@ -1,4 +1,5 @@
 import {
+  type ScryfallLookup,
   EditorAIRequestSchema,
   EditorAIResultSchema,
   createDraft,
@@ -18,7 +19,8 @@ export async function requestEditorAI(
   signal?: AbortSignal,
 ): Promise<EditorAIResult> {
   const input = EditorAIRequestSchema.parse(raw),
-    documents: string[] = [];
+    documents: string[] = [],
+    sources: ScryfallLookup[] = [];
   if (!input.card.faces[input.face]) throw new OperationError('Active face does not exist');
   const initialErrors = validateDraft(input.card).map((e) => JSON.stringify(e));
   const availableDocuments = await listDesignDocuments(
@@ -37,6 +39,7 @@ export async function requestEditorAI(
       prompt: JSON.stringify({ ...input, mainCardIds: [input.card.cid], availableDocuments, correction }),
       signal,
       documents,
+      sources,
     });
     try {
       const parsed = EditorAIResultSchema.parse(result);
@@ -49,7 +52,7 @@ export async function requestEditorAI(
         const errors = validateDraft(next.card).filter((e) => !initialErrors.includes(JSON.stringify(e)));
         if (errors.length) throw new Error(errors.map((e) => e.message).join('; '));
       }
-      return { ...parsed, revision: input.revision, documents: [...new Set(documents)] };
+      return { ...parsed, revision: input.revision, documents: [...new Set(documents)], sources };
     } catch (error) {
       correction = `Previous result was invalid: ${(error as Error).message}. Correct the response.`;
     }

@@ -1091,3 +1091,9 @@
 .ai-speaker { color: #94712d; display: block; margin-bottom: 4px; }
 .kindred-thinking { display: flex; align-items: center; gap: 7px; color: var(--accent); font-size: 13px; padding: 4px 0; }
 .ai-composer textarea, .chat-input-row textarea { field-sizing: content; }
+.oracle-sources { margin-top: 10px; font-size: 12px; color: var(--color-muted); overflow-wrap: anywhere; }
+.oracle-sources summary { cursor: pointer; color: var(--accent); }
+.oracle-sources > div { padding: 10px 0; border-top: 1px solid var(--color-line); margin-top: 8px; }
+.oracle-sources p { white-space: pre-line; line-height: 1.55; }
+.oracle-sources a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.kindred-reply hr { border-color: var(--color-line); }

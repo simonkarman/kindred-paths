@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type ScryfallLookup,
   ChatRequestSchema,
   ChatResultSchema,
   generateCardId,
@@ -82,6 +83,7 @@ export async function sendChatMessage(
   });
   if (prepared.duplicate) return prepared.state;
   const documents: string[] = [];
+  const sources: ScryfallLookup[] = [];
   try {
     const sets = [
       ...new Set(
@@ -117,6 +119,7 @@ patches. If alternatives are requested, describe them and propose only the user'
           correction,
         }),
         documents,
+        sources,
         signal: requestSignal,
       });
       try {
@@ -217,6 +220,7 @@ patches. If alternatives are requested, describe them and propose only the user'
         blocks: result!.blocks,
         actionIds: actions.map((a) => a.id),
         documents: [...new Set(documents)],
+        sources,
       });
       chat.messages.find((m) => m.id === input.requestId)!.status = 'done';
       delete chat.busy;

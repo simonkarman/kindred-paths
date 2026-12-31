@@ -1,5 +1,5 @@
 'use client';
-import { KindredReply, ToolHelp, Thinking, composerKey } from '../kindred-reply';
+import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
 import { ModelPicker } from '../model-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Send, Plus, ChevronDown, ChevronUp, X } from 'lucide-react';
@@ -305,7 +305,7 @@ export function ChatPanel({
                 <div className="message-content">
                   {message.blocks.map((block, i) =>
                     block.type === 'text' ? (
-                      message.role === 'assistant' ? <KindredReply key={i} text={block.text} /> : <p key={i}>{block.text}</p>
+                      message.role === 'assistant' ? <KindredReply key={i} text={block.text} sources={message.sources} /> : <p key={i}>{block.text}</p>
                     ) : (
                       <CardReference
                         key={i}
@@ -315,6 +315,7 @@ export function ChatPanel({
                       />
                     ),
                   )}
+                  <ScryfallSources sources={message.sources} />
                   {message.context && (
                     <details className="request-context">
                       <summary>
