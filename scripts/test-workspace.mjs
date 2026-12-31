@@ -59,7 +59,26 @@ try {
       origins: {},
     }),
   );
+  const { promise: waiting, resolve: release } = Promise.withResolvers();
+  await page.route('**/api/render/**', async route => {
+    await waiting;
+    await route.continue();
+  });
   await page.goto(base + '/search?q=set:gld', { waitUntil: 'domcontentloaded' });
+  const first = page.locator('.collection-card').first();
+  const placeholder = first.locator('.card-skeleton');
+  try {
+    await placeholder.waitFor();
+    assert((await placeholder.boundingBox()).height > 200);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await placeholder.evaluate(el => getComputedStyle(el, '::before').animationName), 'none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  } finally {
+    release();
+  }
+  await first.locator('[aria-busy=false] img').waitFor();
+  assert.equal(await placeholder.count(), 0);
+  await page.unrouteAll({ behavior: 'wait' });
   await page.getByText('Drafts up to date', { exact: true }).waitFor();
   const button = name => page.getByRole('button', { name, exact: true });
   await button('Select').click();
