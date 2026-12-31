@@ -1,7 +1,7 @@
 'use client';
 import { CardConversation, type CardThreads } from './card-conversation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, ZoomIn } from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, ArrowLeftRight, Check } from 'lucide-react';
 import {
   Card,
   Layout,
@@ -78,8 +78,6 @@ export function CardEditor({
     [commandQuery, setCommandQuery] = useState('');
   const [commandIndex, setCommandIndex] = useState(0),
     [dialogTarget, setDialogTarget] = useState('types'),
-    [autoPreview, setAutoPreview] = useState(true),
-    [previewCard, setPreviewCard] = useState(state.card),
     [previewGeneration, setPreviewGeneration] = useState(0);
   const [keywords, setKeywords] = useState<SerializableKeyword[]>([]),
     [notice, setNotice] = useState(''),
@@ -117,11 +115,23 @@ export function CardEditor({
       return 'Complete the highlighted fields to see the derived card explanation.';
     }
   }, [state.card, activeFace]);
-  const dirty = isDraftDirty(state),
-    stalePreview = canonical(previewCard) !== canonical(state.card);
+  const dirty = isDraftDirty(state);
+  const [copied, setCopied] = useState('');
   useEffect(() => {
-    if (autoPreview) setPreviewCard(state.card);
-  }, [state.card, autoPreview]);
+    if (!copied) return;
+    const timeout = setTimeout(() => setCopied(''), 1800);
+    return () => clearTimeout(timeout);
+  }, [copied]);
+  const copy = async (kind: 'id' | 'url') => {
+    const cid = state.card.cid;
+    const url = new URL('/card/' + cid, window.location.origin);
+    if (activeFace) url.searchParams.set('face', String(activeFace));
+    const text = kind === 'id' ? cid : url.href;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+    } catch { window.prompt('Copy card ' + kind, text); }
+  };
   useEffect(() => {
     const controller = new AbortController();
     fetch('/api/editor/mechanics', { signal: controller.signal })
@@ -188,8 +198,8 @@ export function CardEditor({
     else if (action.type === 'clone') onClone();
     else if (action.type === 'close') onClose();
     else if (action.type === 'compare') onCompare?.();
+    else if (action.type === 'flip') switchFace(1 - activeFace);
     else if (action.type === 'refresh') {
-      setPreviewCard(state.card);
       setPreviewGeneration((n) => n + 1);
     } else if (action.type === 'enlarge') requestAnimationFrame(() => setDialog('enlarge'));
     else onChange(action);
@@ -202,7 +212,7 @@ export function CardEditor({
     ...(['ability', 'keyword', 'flavor', 'inline-reminder', 'card-type-reminder'] as const).map(
       (variant) => ({
         id: `add-${variant}`,
-        label: `Add ${variant} · ${activeFace ? 'Back' : 'Front'}`,
+        label: `Add ${variant} · ${layout.isDualFaceLayout() ? layout.faceLabel(activeFace) : 'Card'}`,
         action: {
           type: 'set' as const,
           patch: {
@@ -278,14 +288,19 @@ export function CardEditor({
   };
   useEffect(() => {
     const handleCommand = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k' ||
-          event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
+      if (event.altKey && !event.metaKey && !event.ctrlKey && event.code === 'KeyF' && layout.isDualFaceLayout()) {
+        event.preventDefault();
+        switchFace(1 - activeFace);
+        return;
+      }
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
       event.preventDefault();
       openCommands();
     };
     window.addEventListener('keydown', handleCommand);
     return () => window.removeEventListener('keydown', handleCommand);
-  }, []);
+  }, [activeFace, state.card.layout]);
   useEffect(() => {
     if (state.isNew && state.revision === 0)
       form.current?.querySelector<HTMLInputElement>('[data-field="name"] input')?.select();
@@ -333,7 +348,14 @@ export function CardEditor({
         <div className="editor-identity">
           <span className={`dirty-dot ${dirty ? '' : 'saved'}`} />
           <span role="status">{saving ? 'Saving…' : state.isNew ? 'New card · Unsaved' : dirty ? 'Unsaved draft' : 'Saved'}</span>
-          <span className="editor-cid">{state.card.cid}</span>
+          <button className="copy-card" aria-label="Copy card ID" title={'Copy card ID · ' + state.card.cid} onClick={() => void copy('id')}>
+            <span className="editor-cid">{state.card.cid}</span>{copied === 'id' ? <Check size={14} /> : <Copy size={13} />}
+          </button>
+          <button className="copy-card" aria-label="Copy card URL" title={state.isNew ? 'Save first to share a link' : 'Copy card URL'}
+            disabled={state.isNew} onClick={() => void copy('url')}>
+            {copied === 'url' ? <Check size={14} /> : <Link2 size={16} />}
+          </button>
+          {copied && <span className="sr-only" role="status">Copied card {copied}</span>}
         </div>
         <div className="editor-heading-actions">
           <button
@@ -376,6 +398,8 @@ export function CardEditor({
       </header>
       {state.card.faces.length > 1 && (
         <div className="face-switcher" role="group" aria-label="Editing face">
+          <button title="Switch face · Option/Alt + F" aria-label="Switch face" aria-keyshortcuts="Alt+F"
+            onClick={() => switchFace(1 - activeFace)}><ArrowLeftRight size={15} /></button>
           {state.card.faces.map((item, i) => (
             <button key={i} aria-pressed={activeFace === i} onClick={() => switchFace(i)}>
               <span>
@@ -391,35 +415,11 @@ export function CardEditor({
           <div className="editor-preview-images" data-active-face={activeFace}>
             <LiveCardPreview
               key={previewGeneration}
-              card={previewCard}
+              card={state.card}
               activeFace={activeFace}
               onFaceSelect={switchFace}
             />
           </div>
-          <div className="preview-controls">
-            <button className="text-button" onClick={() => runId('enlarge')}>
-              <ZoomIn size={14} /> Inspect
-            </button>
-            <label>
-              <input
-                type="checkbox"
-                checked={autoPreview}
-                onChange={(e) => setAutoPreview(e.target.checked)}
-              />{' '}
-              Live
-            </label>
-            <button className="text-button" onClick={() => runId('refresh')}>
-              Refresh
-            </button>
-          </div>
-          {stalePreview && !autoPreview && (
-            <p className="field-help">Preview paused · showing the last refreshed draft</p>
-          )}
-          <p className="preview-hint">
-            {layout.id === 'adventure' ? 'Main and adventure share one image. Save includes both.' : layout.isDualRenderLayout()
-              ? 'Both faces, one card. Save includes both.'
-              : 'Your changes stay in this draft until Save.'}
-          </p>
         </aside>
         <div className="editor-form" ref={form} key={activeFace}>
           {context && (
@@ -760,22 +760,6 @@ export function CardEditor({
                   )}
                 </>
               )}
-              {property(
-                'artFocus',
-                <label>
-                  Art focus
-                  <select
-                    aria-label="Art focus"
-                    value={String(state.card.tags?.['art/focus'] ?? '')}
-                    onChange={(e) => set({ property: 'artFocus', value: e.target.value || undefined })}
-                  >
-                    <option value="">Default</option>
-                    <option>zoom-0</option>
-                    <option>zoom-1</option>
-                    <option>zoom-2</option>
-                  </select>
-                </label>,
-              )}
               <label>
                 Rules font size
                 <input
@@ -881,14 +865,14 @@ export function CardEditor({
       {dialog === 'enlarge' && (
         <EditorDialog title="Inspect card" wide onClose={() => setDialog(null)}>
           <div className="inspect-preview">
-            <LiveCardPreview card={previewCard} />
+            <LiveCardPreview card={state.card} />
           </div>
         </EditorDialog>
       )}
       {dialog === 'commands' && (
-        <EditorDialog title="Card commands" onClose={() => setDialog(null)}>
+        <EditorDialog title="Card commands" initialFocus="search" onClose={() => setDialog(null)}>
           <input
-            className="command-search"
+            className="command-search" data-dialog-field="search"
             autoFocus
             aria-label="Search commands"
             placeholder="Try “adventure”, “rarity”, or “back rules”…"

@@ -266,7 +266,7 @@ export function TypesEditor({
     </>
   );
 }
-const reservedTag = (name: string) => name === 'createdAt' || /^setting(?:-back)?$|^(?:fs|art)\//.test(name);
+const reservedTag = (name: string) => name === 'createdAt' || name === 'deleted' || /^setting(?:-back)?$|^(?:fs|art)\//.test(name);
 export function TagsEditor({
   tags = {},
   onChange,
@@ -281,7 +281,11 @@ export function TagsEditor({
       {Object.entries(tags)
         .filter(([, v]) => v !== undefined)
         .map(([name, value]) => (
-          <div className="tag-row" key={name}>
+          reservedTag(name) ? (
+            <div className="managed-tag" key={name} title="Managed by Kindred Paths">
+              <span>{name}</span><span>{String(value)}</span><small>Read only</small>
+            </div>
+          ) : <div className="tag-row" key={name}>
             <input
               aria-label={`Tag name ${name}`}
               readOnly={reservedTag(name)}

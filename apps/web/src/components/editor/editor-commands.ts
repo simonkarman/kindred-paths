@@ -19,6 +19,7 @@ export type EditorCommand = {
     | { type: 'clone' }
     | { type: 'close' }
     | { type: 'refresh' }
+    | { type: 'flip' }
     | { type: 'enlarge' }
     | { type: 'compare' };
   disabled?: string;
@@ -26,17 +27,24 @@ export type EditorCommand = {
 export function editorCommands(state: DraftSession, face: number): EditorCommand[] {
   const layout = new Layout(state.card.layout);
   const target = layout.isDualFaceLayout() ? layout.faceLabel(face) : 'Card';
+  const scope = (p: EditorProperty) => ['rarity', 'layout', 'collectorNumber', 'tags', 'artFocus'].includes(p) ? 'Card' : target;
+  const properties = editorProperties.filter(p =>
+    p !== 'artFocus' && !(face && layout.id === 'adventure' && ['art', 'setting'].includes(p)));
   return [
-    ...editorProperties.map((property) => ({
+    ...(layout.isDualFaceLayout() ? [{
+      id: 'flip', label: `Switch to ${layout.faceLabel(1 - face)} · Option/Alt + F`,
+      keywords: 'flip other side face', action: { type: 'flip' as const },
+    }] : []),
+    ...properties.map((property) => ({
       id: `focus-${property}`,
-      label: `${target} · ${property === 'pt' ? 'Power / toughness' : property}`,
+      label: `${scope(property)} · ${property === 'pt' ? 'Power / toughness' : property}`,
       keywords:
         property === 'manaCost' ? 'mana cost' : property === 'givenColors' ? 'color indicator' : undefined,
       action: { type: 'focus' as const, property, face },
     })),
-    ...editorProperties.map((property) => ({
+    ...properties.map((property) => ({
       id: `revert-${property}`,
-      label: `Revert ${property} · ${target}`,
+      label: `Revert ${property} · ${scope(property)}`,
       action: { type: 'revert' as const, property, face },
     })),
     ...cardLayouts.map((layout) => ({

@@ -181,39 +181,22 @@
   gap: 12px;
 }
 .editor-preview-images figure {
-  max-width: min(330px, calc((100cqh - 82px) * 0.7143));
+  max-width: min(440px, calc(100cqh * 0.7143));
 }
 .editor-preview-images figure > div {
   border-radius: 9px;
 }
-.editor-preview-images figcaption {
-  font-size: 11px;
-  margin-top: 7px;
-  gap: 6px;
-  line-height: 1.5;
+.editor-preview-images figcaption[data-attention=false] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.editor-preview-images [data-active-face='0'] {
-  outline: 0;
-}
-.preview-controls {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 20px;
-  color: var(--color-muted);
-  font-size: 11px;
-}
-.preview-controls label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.preview-hint {
-  font-size: 11px;
-  text-align: center;
-  color: var(--color-muted);
-  margin: 0;
-}
+.editor-identity .copy-card { display: inline-flex; gap: 5px; align-items: center; }
+.copy-card:hover { color: var(--accent); }
+.managed-tag { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; color: var(--color-muted); font-size: 12px; }
+.managed-tag span { overflow-wrap: anywhere; }
 .inspect-preview {
   padding: 15px;
   max-width: 850px;
@@ -918,7 +901,8 @@
     border-bottom: 1px solid var(--color-line);
     padding: 8px 16px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 55px;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
     gap: 7px;
     flex-shrink: 0;
   }
@@ -927,17 +911,6 @@
   }
   .editor-preview-images figure {
     max-width: min(150px, calc(100cqh * 0.7143));
-  }
-  .editor-preview-images figcaption {
-    display: none;
-  }
-  .preview-hint {
-    display: none;
-  }
-  .preview-controls {
-    gap: 8px;
-    flex-direction: column;
-    font-size: 11px;
   }
   .editor-form {
     padding: 19px 28px;

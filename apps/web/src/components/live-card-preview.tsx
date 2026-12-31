@@ -52,7 +52,7 @@ function PreviewFace({ value, index, label, paused, selected, nativeSize, onSele
       <canvas ref={canvas} data-preview-face={index} data-input={value ? JSON.stringify(value) : undefined} aria-label={`${label} card image`} className={`h-full w-full ${ready ? '' : 'invisible'}`} />
       {onSelect && <button type="button" className="absolute inset-0 rounded-xl" aria-label={`Edit ${label.toLowerCase()}`} aria-pressed={selected} onClick={onSelect} />}
     </div>
-    <figcaption className="mt-3 flex flex-wrap justify-between gap-1 text-xs text-muted"><span>{label}</span><span role="status">{status}</span></figcaption>
+    <figcaption data-attention={failed || !!paused} className="mt-3 flex flex-wrap justify-between gap-1 text-xs text-muted"><span>{label}</span><span role="status">{status}</span></figcaption>
     {failed && <button className="mt-2 text-xs font-medium text-navy-700 underline" onClick={() => {
       if (value) { setFailed(false); setStatus('Retrying preview…'); session.current?.update(value); }
     }}>Retry preview</button>}
