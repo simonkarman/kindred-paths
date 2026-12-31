@@ -4,11 +4,10 @@ import { mkdir, readFile, writeFile, rm, readdir, copyFile } from 'node:fs/promi
 import { resolve, join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { requireValidCard, Layout } from '@kindred-paths/shared';
+import { requireValidCard } from '@kindred-paths/shared';
 import { readCards, snapshot, scoped } from './runtime/state.mjs';
-import { viewKey } from './runtime/library.mjs';
 import { digest } from './runtime/images.mjs';
-import { upload, originalArt } from './migration-assets.mjs';
+import { upload, originalArt, galleryViews } from './migration-assets.mjs';
 
 const [mode, directory] = process.argv.slice(2);
 if (!directory || !['prepare', 'stage', 'activate'].includes(mode))
@@ -69,14 +68,12 @@ const get = Key => s3.send(new GetObjectCommand({ Bucket, Key }));
 async function stageLibrary() {
   const { files, start } = await json('prepared.json');
   if (start !== head() || JSON.stringify(files) !== await snapshot(work)) throw new Error('Staging input changed');
-  const cards = await readCards(work), views = await json('views12.json');
-  const art = await originalArt(cards, source, (...args) => upload(s3, Bucket, ...args));
-  for (const card of cards.filter(c => !c.tags?.deleted)) {
-    for (const side of new Layout(card.layout).isDualRenderLayout() ? [0, 1] : [0]) {
-      const row = views[viewKey(card, side)];
-      if (!row?.thumb || !row.preview) throw new Error('Missing gallery view ' + card.cid);
-    }
-  }
+  const cards = await readCards(work);
+  const put = (...args) => upload(s3, Bucket, ...args);
+  const art = await originalArt(cards, source, put);
+  const views = await galleryViews(cards, put);
+  if (start !== head() || git(source, 'status', '--porcelain', '--', 'cards', 'sets', 'mechanics', 'symbols', 'art'))
+    throw new Error('Review collection changes before staging');
   const bytes = gzipSync(JSON.stringify({ files, art, views, start }));
   const library = digest(bytes);
   await upload(s3, Bucket, 'library/bases/' + library, bytes);

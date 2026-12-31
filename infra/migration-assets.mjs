@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { Layout } from '@kindred-paths/shared';
+import { viewKey } from './runtime/library.mjs';
 import { digest } from './runtime/images.mjs';
 
 export async function upload(s3, Bucket, Key, Body, ContentType = 'application/octet-stream') {
@@ -51,4 +53,30 @@ export async function originalArt(cards, collection, put) {
   });
   console.log('Referenced artwork', files.length, 'unique objects', pending.size, 'bytes', bytes);
   return Object.fromEntries(files.map(name => [name, index.get(name)]));
+}
+
+// One build per printable side. Keep the original art private and only stage
+// derived gallery sizes here. Full PNGs are generated on demand by the server.
+export async function galleryViews(cards, put) {
+  const { createChromiumRenderer } = await import('@kindred-paths/renderer/cardconjurer/chromium');
+  const { default: sharp } = await import('sharp');
+  const renderer = await createChromiumRenderer();
+  const views = {};
+  try {
+    for (const card of cards) {
+      if (card.tags?.deleted) continue;
+      for (const side of new Layout(card.layout).isDualRenderLayout() ? [0, 1] : [0]) {
+        const { png } = await renderer.render({ ...card, __faceIndex: side });
+        const prepare = async (width, quality) => {
+          const body = await sharp(png).resize(width).webp({ quality }).toBuffer();
+          const id = digest(body);
+          await put('library/views/' + id, body, 'image/webp');
+          return id;
+        };
+        const [thumb, preview] = await Promise.all([prepare(488, 82), prepare(1100, 92)]);
+        views[viewKey(card, side)] = { thumb, preview };
+      }
+    }
+    return views;
+  } finally { await renderer.close(); }
 }
