@@ -60,7 +60,7 @@ try {
     }),
   );
   await page.goto(base + '/search?q=set:gld', { waitUntil: 'domcontentloaded' });
-  await page.getByText('Workspace saved', { exact: true }).waitFor();
+  await page.getByText('Drafts up to date', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'New chat', exact: true }).first().click();
   await page.getByRole('checkbox', { name: 'Select Golden Eleven', exact: true }).click();
   await page.waitForFunction(() => document.querySelectorAll('.main-card').length === 1);
@@ -70,23 +70,20 @@ try {
   await page.screenshot({ path: output + '/gathering.png', fullPage: true });
   const firstChat = (await state()).activeChat;
   await page.getByRole('textbox', { name: 'Message Kindred' }).fill('A persistent unfinished thought');
-  await page.getByRole('button', { name: 'Edit Golden Eleven', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('link', { name: 'Golden Eleven', exact: true }).click();
   await ready();
   assert.equal(await page.getByRole('tablist', { name: 'Open editors' }).count(), 0);
   await page.getByRole('textbox', { name: 'Card name', exact: true }).fill('Manual workspace draft');
   await page.getByRole('textbox', { name: 'Card name', exact: true }).press('Tab');
-  await page.getByText('Workspace saved', { exact: true }).waitFor();
+  await page.getByText('Drafts up to date', { exact: true }).waitFor();
   assert(
     Object.values((await state()).drafts).some((d) => d.card.faces[0].name === 'Manual workspace draft'),
   );
   await page.screenshot({ path: output + '/editor-and-collection.png', fullPage: true });
-  // A detail page fills the workspace. Drafts remain available when returning to the index.
+  // The thumbnail opens another editor while retaining the first draft.
   await page.getByRole('link', { name: 'Golden Thirteen', exact: true }).click();
-  await page.waitForURL('**/card/**');
-  await page.getByRole('button', { name: 'Show editors' }).waitFor();
-  assert.equal(await page.locator('.workspace-editor').count(), 0);
   assert(Object.values((await state()).drafts).some(d => d.card.faces[0].name === 'Manual workspace draft'));
-  await page.getByRole('button', { name: 'Edit card', exact: true }).click();
   await page.waitForFunction(
     () => document.querySelector('input[aria-label="Card name"]')?.value === 'Golden Thirteen',
   );
@@ -181,7 +178,7 @@ try {
   await page.getByRole('combobox', { name: 'Layout', exact: true }).selectOption('normal');
   await ready();
   await page.setViewportSize({ width: 1600, height: 1080 });
-  await page.getByText('Workspace saved', { exact: true }).waitFor();
+  await page.getByText('Drafts up to date', { exact: true }).waitFor();
   assert.deepEqual(errors, []);
   await writeFile(
     output + '/results.json',

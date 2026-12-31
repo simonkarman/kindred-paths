@@ -8,7 +8,7 @@ const search: [string, string] = ['All cards', '/search'];
 const steps: Step[] = [
   {
     title: 'Explore Harbor',
-    text: 'Eight sample cards live in a separate collection. Click a card for its full image, rules and stats. Flip Tide Reader to meet Harbor Leviathan.',
+    text: 'Eight sample cards live in a separate collection. Click an image to open its editor. Click the logo for the gallery. Flip Tide Reader to meet Harbor Leviathan.',
     tip: 'You can edit, save and revert these examples. Your real collection stays separate. Use the menu above to jump ahead.',
     links: [['Set directory', '/sets'], search, ['Tide Reader', '/card/demo0002']],
   },
@@ -21,7 +21,7 @@ const steps: Step[] = [
   },
   {
     title: 'Edit both faces',
-    text: 'Click Edit on Tide Reader. In the index, click its name. Switch to Back, change the name and watch the live preview. Try Inspect, pause Live, then Refresh.',
+    text: 'Click Tide Reader. In the index, click its name. Switch to Back, change the name and watch the live preview. Try Inspect, pause Live, then Refresh.',
     tip: 'Open another card to make a tab. Use the panel icon to hide the editor and return to it later. Drafts persist automatically. Save writes both faces to the collection.',
     links: [search, ['Transform', '/search?q=layout%3Atransform'], ['Modal', '/search?q=layout%3Amodal'], ['Adventure', '/search?q=layout%3Aadventure']],
   },
@@ -72,7 +72,7 @@ const steps: Step[] = [
   {
     title: 'Try the tools',
     text: 'The standalone editor keeps separate tabs in this browser session. In the renderer lab, type into either face, reset the example or open Renderer diagnostics to test a JSON snapshot.',
-    tip: 'The lab never saves cards. Saved renders and static exports use pinned Chromium. The main workspace is still there when you return.',
+    tip: 'The lab never saves cards. Saved renders and static exports use pinned Chromium. Your open cards and chats stay available.',
     links: [['Standalone editor', '/editor'], ['Renderer lab', '/renderer-lab'], search],
   },
   {

@@ -442,22 +442,9 @@
 .collection-card {
   position: relative;
 }
-.card-edit-action, .detail-edit {
-  color: var(--accent);
-  font-size: 13px;
-  background: white;
-  border: 1px solid var(--color-line);
-  padding: 5px 14px;
-  border-radius: 5px;
+@media (hover: hover) {
+  .collection-card:not(:hover):not(:focus-within) .gallery-flip { opacity: 0; }
 }
-.card-edit-action {
-  display: block;
-  margin: 6px auto 0;
-  background: transparent;
-  padding: 3px 14px;
-  font-size: 12px;
-}
-.card-edit-action:hover, .detail-edit:hover { background: var(--accent); color: white; }
 .card-selection {
   position: absolute;
   top: 16%;
@@ -653,7 +640,7 @@
 }
 @media (max-width: 670px) {
   .site-header:has(.workspace-tools) { gap: 9px; padding: 0 8px; }
-  .site-header:has(.workspace-tools) .cards-link, .workspace-tools span { display: none; }
+  .workspace-tools span { display: none; }
   .site-header:has(.workspace-tools) .demo-link { font-size: 0; }
   .site-header:has(.workspace-tools) .demo-link::after { content: 'Tour'; font-size: 12px; }
   .site-search { padding-inline: 5px; gap: 4px; }

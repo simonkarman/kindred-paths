@@ -22,9 +22,15 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
   const src = IS_STATIC_EXPORT
     ? assetPath(`/renders/${card.cid}-${renderFace}.thumb.webp`)
     : `/api/render/${card.cid}/${renderFace}?variant=thumb&v=${version}`;
-  const href = '/card/' + card.cid + (renderFace ? '?face=' + renderFace : '');
+  const href = '/card/' + card.cid + (face ? '?face=' + face : '');
   const selected = workspace?.selectedIds.includes(card.cid);
   const edit = () => workspace?.openEditor(card.cid, false, face);
+  const open = (event: { preventDefault(): void }) => {
+    if (!workspace) return;
+    event.preventDefault();
+    if (workspace.gathering) workspace.toggleSelection(card.cid, name);
+    else edit();
+  };
   const [failed, setFailed] = useState('');
   const image = failed === src ? <span className="thumb-error">{index ? '—' : name}</span> : (
     // eslint-disable-next-line @next/next/no-img-element
@@ -40,7 +46,7 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
     return (
       <div className="index-row" data-picked={selected} aria-current={workspace.activeEditor === card.cid}>
         {selection}
-        <Link href={href} aria-label={name} title="Open card page">{image}</Link>
+        <Link href={href} prefetch={false} aria-label={name} onNavigate={open}>{image}</Link>
         <button aria-label={`Edit ${name}`} onClick={edit}>
           <span>{name}</span>
           <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? new Layout(card.layout).faceLabel(face) : ''].filter(Boolean).join(' · ')}</small>
@@ -50,16 +56,11 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
   }
   return (
     <div className={`collection-card relative ${selected ? 'selected' : ''}`}>
-      <Link href={href} aria-label={name} onClick={event => {
-        if (workspace?.gathering && !event.metaKey && !event.ctrlKey) {
-          event.preventDefault();
-          workspace.toggleSelection(card.cid, name);
-        }
-      }} className="block aspect-[488/684] overflow-hidden rounded-lg bg-canvas">
+      <Link href={href} prefetch={false} aria-label={name} onNavigate={open}
+        title={workspace?.gathering ? 'Toggle selection' : name} className="block aspect-[488/684] overflow-hidden rounded-lg bg-canvas">
         {image}
       </Link>
-      {dual && <FlipButton size="sm" className="absolute right-2 top-8" onClick={() => setFace(face ? 0 : 1)} />}
-      {workspace && <button className="card-edit-action" aria-label={`Edit ${name}`} onClick={edit}>Edit</button>}
+      {dual && <FlipButton size="sm" className="gallery-flip absolute right-2 top-8" onClick={() => setFace(face ? 0 : 1)} />}
       {selection}
     </div>
   );

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { Card, filterCardsBasedOnSearch } from '@kindred-paths/shared';
 import { getCardByCid, getVisibleCards } from '@/core/collection/cards';
-import { CardDetailView, type CardDetailFace } from '@/components/card-detail-view';
+import { OpenLinkedCard, CardDetailView, type CardDetailFace } from '@/components/card-detail-view';
 
 // Static export builds set `dynamicParams = false` implicitly via `output: 'export'` —
 // any cid not returned by generateStaticParams below is a 404 at build time. In dynamic
@@ -52,6 +52,9 @@ export default async function CardDetailPage({
   const face = process.env.NEXT_PUBLIC_KP_STATIC === 'true' ? undefined : (await searchParams).face;
   const serializedCard = await getCardByCid(cid);
   if (!serializedCard) notFound();
+
+  if (process.env.NEXT_PUBLIC_KP_STATIC !== 'true')
+    return <OpenLinkedCard cid={cid} face={face === '1' && serializedCard.faces[1] ? 1 : 0} />;
 
   const card = new Card(serializedCard);
   const isDual = card.layout.isDualRenderLayout();

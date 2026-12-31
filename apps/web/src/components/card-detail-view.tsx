@@ -1,14 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useCollectionActions } from './workspace/model';
+
 import { ManaCost } from '@/components/mana-cost';
 import { CardImage } from '@/components/card-image';
 import { FlipButton } from '@/components/flip-button';
 import { RulesText } from '@/components/rules-text';
 import { IS_STATIC_EXPORT } from '@/lib/asset-path';
 import { capitalize } from '@kindred-paths/shared';
+
+// A deep link is a request to open a draft in the existing collection view.
+// The static site still has a read-only card page.
+export function OpenLinkedCard({ cid, face }: { cid: string; face: number }) {
+  const actions = useCollectionActions();
+  const requested = useRef('');
+  useEffect(() => {
+    const key = cid + ':' + face;
+    if (!actions || requested.current === key) return;
+    requested.current = key;
+    actions.openEditor(cid, false, face);
+  }, [actions, cid, face]);
+  return <p className="p-6 text-muted" role="status">Opening card…</p>;
+}
 
 export type CardDetailFace = {
   name: string;
@@ -34,7 +49,6 @@ export function CardDetailView({
   initialFaceIndex?: number;
   version?: string;
 }) {
-  const workspace = useCollectionActions();
   const [faceIndex, setFaceIndex] = useState(initialFaceIndex);
   const renderFace = isDual && faceIndex < faces.length ? faceIndex : 0;
   const activeFace = faces[renderFace];
@@ -91,22 +105,6 @@ export function CardDetailView({
       {/* Right: rules panel — for dual-faced cards, both faces are shown stacked, with the
           currently viewed face subtly highlighted rather than swapping the content out. */}
       <div className="w-full space-y-4 bg-surface p-6">
-        {workspace && (
-          <div className="flex items-center flex-wrap gap-4 text-sm text-navy-600">
-            <button className="detail-edit" onClick={() => workspace.openEditor(cid, false, renderFace)}>Edit card</button>
-            <button onClick={() => workspace.openEditor(cid, true)}>Clone</button>
-            {!workspace.gathering ? <button onClick={workspace.chooseCards}>Select for chat</button> : (
-              <label className="flex gap-2">
-                <input
-                  type="checkbox"
-                  checked={workspace.selectedIds.includes(cid)}
-                  onChange={() => workspace.toggleSelection(cid, activeFace.name)}
-                />{' '}
-                Select for chat
-              </label>
-            )}
-          </div>
-        )}
         {faces.map((face, index) => {
           const active = index === faceIndex;
           return (

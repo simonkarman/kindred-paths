@@ -109,14 +109,17 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const activeEditor = editorHidden || !browsing ? undefined : state?.activeEditor ?? undefined;
   const showEditor = useCallback(() => {
     setEditorHidden(false);
-    if (!browsing) router.push(lastSearch);
-  }, [browsing, lastSearch, router]);
+    if (pathname.startsWith('/card/')) router.replace(lastSearch);
+    else if (!browsing) router.push(lastSearch);
+  }, [browsing, pathname, lastSearch, router]);
   const openEditor = useCallback(
     (cid?: string, clone?: boolean, face?: number) => {
       if (cid && !clone && face !== undefined) setFaceRequest({ cid, index: face });
-      void run({ type: 'editor.open', cid, clone }).then(showEditor).catch(() => {});
+      void run({ type: 'editor.open', cid, clone }).then(showEditor).catch(() => {
+        if (pathname.startsWith('/card/')) router.replace(lastSearch);
+      });
     },
-    [run, showEditor],
+    [run, showEditor, pathname, router, lastSearch],
   );
   const newChat = useCallback(() => {
     if (window.matchMedia('(max-width: 760px)').matches) setEditorHidden(true);
@@ -225,9 +228,9 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const hasEditor = !!active && !!activeEditor && !isolated;
   return (
     <CollectionContext.Provider value={collectionActions}>
-      <SiteHeader demo={demo} actions={!isolated && (<>
+      <SiteHeader demo={demo} onHome={() => setEditorHidden(true)} actions={!isolated && (<>
         <span className="sr-only" role="status">
-          {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Workspace saved'}
+          {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Drafts up to date'}
         </span>
         <div className="workspace-tools">
           <button title="Create card" aria-label="Create" onClick={() => openEditor()}>

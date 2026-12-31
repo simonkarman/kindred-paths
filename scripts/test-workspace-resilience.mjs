@@ -202,14 +202,17 @@ try {
   await button('Save').click();
   await waitState((s) => !s.drafts[createdId].isNew);
   await page.getByRole('link', { name: 'Chat-born Herald' }).first().click();
-  await page.waitForURL('**/card/' + createdId);
-  const beforeSrc = await page.locator('.card-detail-art img').getAttribute('src');
+  await page.locator(`[data-editor-cid="${createdId}"]`).waitFor();
+  const beforeSrc = await page.locator(`.index-row img[src*="${createdId}"]`).getAttribute('src');
   await input().fill('Chat-born Herald Revised');
   await settledName('Chat-born Herald Revised');
   await button('Save').click();
   await page.waitForFunction(
-    (old) => document.querySelector('.card-detail-art img')?.getAttribute('src') !== old,
-    beforeSrc,
+    ({ old, cid }) => {
+      const current = document.querySelector(`.index-row img[src*="${cid}"]`)?.getAttribute('src');
+      return current && current !== old;
+    },
+    { old: beforeSrc, cid: createdId },
   );
   await prompt().fill('Delete the new card');
   await button('Send message').click();

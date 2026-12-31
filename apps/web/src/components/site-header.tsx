@@ -10,7 +10,7 @@ import { SocialLinks } from './social-links';
 
 const DEBOUNCE_MS = 350;
 
-export function SiteHeader({ demo, actions }: { demo?: string; actions?: React.ReactNode }) {
+export function SiteHeader({ demo, actions, onHome }: { demo?: string; actions?: React.ReactNode; onHome?: () => void }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -66,7 +66,7 @@ export function SiteHeader({ demo, actions }: { demo?: string; actions?: React.R
 
   return (
     <header className="site-header">
-      <Link href="/" className="brand" aria-label="Kindred Paths home">
+      <Link href="/" onNavigate={onHome} className="brand" aria-label="Kindred Paths home">
         <Logo className="size-8" /><span>Kindred Paths</span>
       </Link>
       <div className="site-search">
@@ -75,7 +75,6 @@ export function SiteHeader({ demo, actions }: { demo?: string; actions?: React.R
           onChange={e => onChange(e.target.value)} onKeyDown={onKeyDown}
           placeholder="Search cards" title="Try set:kmr is:art · ⌘/Ctrl + F" />
       </div>
-      <Link className="cards-link" href="/search">Cards</Link>
       <Link href="/sets">Sets</Link>
       {actions}
       {demo ? (
