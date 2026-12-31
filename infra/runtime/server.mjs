@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import next from 'next';
 import { S3Client } from '@aws-sdk/client-s3';
-import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
+import { SSMClient, GetParameterCommand } from '@aws-sdk/client-ssm';
 import { store } from './state.mjs';
 import { authentication } from './auth.mjs';
 import { gateway } from './gateway.mjs';
@@ -17,16 +17,16 @@ await app.prepare();
 const backend = createServer(app.getRequestHandler());
 await new Promise(resolve => backend.listen(3100, '127.0.0.1', resolve));
 
-const secrets = new SecretsManagerClient({});
+const parameters = new SSMClient({});
 let expires = 0;
 const handle = gateway({
   root, query: env.KP_PUBLIC_QUERY, origin: env.KP_ORIGIN, auth: authentication(env),
   data: store(new S3Client({}), env.KP_BUCKET, root, '/app/seed.json'),
   async loadKey() {
     if (Date.now() < expires) return;
-    const value = await secrets.send(new GetSecretValueCommand({ SecretId: env.KP_SECRET }));
-    if (!value.SecretString) throw new Error('Missing AI configuration');
-    process.env.ANTHROPIC_API_KEY = value.SecretString;
+    const { Parameter } = await parameters.send(new GetParameterCommand({ Name: env.KP_AI_PARAMETER, WithDecryption: true }));
+    if (!Parameter?.Value || Parameter.Type !== 'SecureString') throw new Error('Missing AI configuration');
+    process.env.ANTHROPIC_API_KEY = Parameter.Value;
     expires = Date.now() + 300000;
   },
   proxy: (path, options) => fetch('http://127.0.0.1:3100' + path, { ...options, redirect: 'manual' }),

@@ -13,7 +13,7 @@ test('private data, invite-only users, signed Lambda origin and uncached CloudFr
   t.hasResourceProperties('AWS::Cognito::UserPoolClient', { AllowedOAuthFlows: ['code'] });
   t.hasResourceProperties('AWS::Lambda::Url', { AuthType: 'AWS_IAM' });
   t.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: {
-    KP_PUBLIC_QUERY: 'set:HRB', KP_SECRET: 'kindred-paths-pilot/anthropic', ANTHROPIC_API_KEY: Match.absent(),
+    KP_PUBLIC_QUERY: 'set:HRB', KP_AI_PARAMETER: '/kindred-paths/pilot/anthropic', ANTHROPIC_API_KEY: Match.absent(),
   } } });
   t.hasResourceProperties('AWS::S3::Bucket', {
     PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true },

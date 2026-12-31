@@ -38,7 +38,7 @@ export class BuildStack extends Stack {
     const build = new Project(this, 'Build', {
       projectName: n('pilot-build'), timeout: Duration.minutes(30),
       source: Source.s3({ bucket: source, path: 'source.zip' }),
-      environment: { buildImage: LinuxBuildImage.STANDARD_7_0, computeType: ComputeType.MEDIUM, privileged: true },
+      environment: { buildImage: LinuxBuildImage.STANDARD_7_0, computeType: ComputeType.SMALL, privileged: true },
       environmentVariables: { REPOSITORY: { value: repo.repositoryUri } },
       logging: { cloudWatch: { logGroup: new LogGroup(this, 'Logs', { retention: RetentionDays.ONE_WEEK }) } },
       buildSpec: BuildSpec.fromObject({

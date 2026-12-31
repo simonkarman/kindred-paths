@@ -5,7 +5,7 @@ import { Repository } from 'aws-cdk-lib/aws-ecr';
 import { Architecture, DockerImageCode, DockerImageFunction, FunctionUrlAuthType } from 'aws-cdk-lib/aws-lambda';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { AccountRecovery, OAuthScope, UserPool, UserPoolClient, CfnUserPoolGroup } from 'aws-cdk-lib/aws-cognito';
-import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
+import { StringParameter } from 'aws-cdk-lib/aws-ssm';
 import { AllowedMethods, CachePolicy, Distribution, Function as EdgeFunction, FunctionCode, FunctionEventType,
   OriginRequestPolicy, SecurityPolicyProtocol, ViewerProtocolPolicy } from 'aws-cdk-lib/aws-cloudfront';
 import { FunctionUrlOrigin } from 'aws-cdk-lib/aws-cloudfront-origins';
@@ -43,7 +43,9 @@ export class PilotStack extends Stack {
       encryption: BucketEncryption.S3_MANAGED, blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
       enforceSSL: true, lifecycleRules: [{ noncurrentVersionExpiration: Duration.days(30) }],
     });
-    const key = Secret.fromSecretNameV2(this, 'AnthropicKey', n('pilot/anthropic'));
+    const key = StringParameter.fromSecureStringParameterAttributes(this, 'AnthropicKey', {
+      parameterName: '/' + config.prefix + '/pilot/anthropic',
+    });
     const fn = new DockerImageFunction(this, 'Web', {
       functionName: n('pilot'), architecture: Architecture.X86_64,
       code: DockerImageCode.fromEcr(Repository.fromRepositoryName(this, 'Images', n('pilot')), { tagOrDigest: props.imageTag }),
@@ -53,7 +55,7 @@ export class PilotStack extends Stack {
       environment: {
         KP_ORIGIN: origin, KP_POOL_ID: pool.userPoolId, KP_CLIENT_ID: client.userPoolClientId,
         KP_LOGIN: domain.baseUrl(), KP_BUCKET: data.bucketName, KP_PUBLIC_QUERY: 'set:HRB',
-        KP_SECRET: key.secretName, KP_HOSTED: '1',
+        KP_AI_PARAMETER: key.parameterName, KP_HOSTED: '1',
       },
     });
     key.grantRead(fn);
