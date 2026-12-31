@@ -5,7 +5,6 @@ import { ModelPicker } from '../model-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import {
-  changedProperties,
   canonical,
   isDraftDirty,
   type Workspace,
@@ -15,7 +14,7 @@ import {
   type WorkspaceCommand,
 } from '@kindred-paths/shared';
 import { SuggestionDiff } from '../suggestion-diff';
-import { LiveCardPreview } from '../live-card-preview';
+import { ProposalReview } from '../proposal-review';
 import { EditorDialog } from '../editor/dialog';
 import { editorRequest } from '../editor/editor-host';
 import { CardReference, WorkspaceCardImage } from './card-reference';
@@ -42,7 +41,6 @@ export function ChatPanel({
   const [prompt, setPrompt] = useState(chat.prompt),
     [pendingMessage, setPendingMessage] = useState<{ id: string; text: string }>(),
     [useDrafts, setUseDrafts] = useState(false);
-  const [inspecting, setInspecting] = useState<ChatAction>();
   const [renaming, setRenaming] = useState(false),
     [title, setTitle] = useState(chat.title),
     [renameError, setRenameError] = useState(''),
@@ -273,13 +271,14 @@ export function ChatPanel({
                     return (
                       <div className="chat-change" key={id} data-action-status={action.status}>
                         <div>
-                          <strong>{action.after.faces[0].name}</strong>{' '}
+                          <strong>{action.status === 'proposed' && action.before
+                            ? action.before.faces[0].name : action.after.faces[0].name}</strong>{' '}
                           <span className="change-badge">
                             {action.kind === 'create'
                               ? 'Create'
                               : action.kind === 'delete'
                                 ? 'Remove'
-                                : changedProperties(action.before!, action.after).join(', ')}
+                                : 'Edit'}
                           </span>
                           <span className="action-status">{status(action)}</span>
                         </div>
@@ -290,7 +289,9 @@ export function ChatPanel({
                           <p role="alert">{action.warning}</p>
                         )}
                         <div className="change-controls">
-                          <button onClick={() => setInspecting(action)}>Review</button>
+                          <ProposalReview before={action.before} after={action.after} reason={action.reason}
+                            apply={action.status === 'proposed'
+                              ? () => act({ type: 'proposal.apply', chatId: chat.id, actionId: id }) : undefined} />
                           {action.status === 'proposed' && (
                             <button
                               className="primary-text"
@@ -470,23 +471,6 @@ export function ChatPanel({
           </div>
         </div>
       </div>
-      {inspecting && (
-        <EditorDialog title="Review proposed change" wide onClose={() => setInspecting(undefined)}>
-          <KindredReply text={inspecting.reason} />
-          <div className="proposal-comparison">
-            <div>
-              <h3>{inspecting.before ? 'Changes to review' : 'New card'}</h3>
-              {inspecting.before
-                ? <SuggestionDiff before={inspecting.before} after={inspecting.after} />
-                : <pre>{JSON.stringify(inspecting.after, null, 2)}</pre>}
-            </div>
-            <div>
-              <h3>Proposed · unsaved</h3>
-              <LiveCardPreview card={inspecting.after} />
-            </div>
-          </div>
-        </EditorDialog>
-      )}
       {renaming && (
         <EditorDialog title="Rename chat" initialFocus="name" onClose={() => !savingTitle && setRenaming(false)}>
           <form className="rename-chat" onSubmit={async (event) => {

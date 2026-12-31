@@ -8,6 +8,7 @@ import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '
 import { ChatScreen, ExpandChat, NextMessage } from '../chat-screen';
 import type { CardThread } from '@/core/ai/card-threads';
 import { cardDiff } from '@/core/workspace/card-diff';
+import { ProposalReview } from '../proposal-review';
 import { SuggestionDiff } from '../suggestion-diff';
 import { ModelPicker } from '../model-picker';
 
@@ -159,7 +160,12 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
                     <p className="conflict-message">This draft changed while reviewing suggestions. Ask again for the latest draft.</p>}
                   {result.options.map((option, i) => (
                     <div className="ai-option" key={i}>
-                      <strong>{option.label}</strong>
+                      <div className="option-title">
+                        <strong>{option.label}</strong>
+                        {result.before && option.after &&
+                          <ProposalReview label="Preview" before={result.before} after={option.after} reason={option.reason}
+                            apply={latest && !stale ? () => setTurns([...turns.slice(0, n), apply(turns[n], i, n)]) : undefined} />}
+                      </div>
                       <KindredReply text={option.reason} />
                       {result.before && option.after
                         ? <SuggestionDiff before={result.before} after={option.after} />
