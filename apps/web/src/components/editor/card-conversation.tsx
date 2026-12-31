@@ -228,7 +228,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
       </div>
     </div>
   );
-  return full ? <ChatScreen title={state.card.faces[0].name || 'This draft'} close={() => setFull(false)}>
+  return full ? <ChatScreen active={id} title={state.card.faces[0].name || 'This draft'} close={() => setFull(false)}>
     {panel}
   </ChatScreen> : panel;
 }

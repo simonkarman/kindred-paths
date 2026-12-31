@@ -1,8 +1,10 @@
 'use client';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { useChatList } from './chat-list';
 import { ChevronRight, Plus } from 'lucide-react';
 import type { Workspace } from '@kindred-paths/shared';
-import type { CardThread, ThreadSummary } from '@/core/ai/card-threads';
+import type { CardThread } from '@/core/ai/card-threads';
 import { ChatScreen } from '../chat-screen';
 import { KindredReply, ScryfallSources } from '../kindred-reply';
 import { editorRequest } from '../editor/editor-host';
@@ -20,36 +22,23 @@ export function ChatDirectory() {
   const directory = useContext(ChatDirectoryContext);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
-  const [threads, setThreads] = useState<ThreadSummary[]>([]);
+  const { rows, error: listError } = useChatList();
+  const router = useRouter();
+  const thread = useSearchParams().get('thread');
   const [viewing, setViewing] = useState<CardThread>();
   const [error, setError] = useState('');
-  const enabled = !!directory;
   useEffect(() => {
-    if (!enabled) return;
+    setError('');
+    setViewing(undefined);
+    if (!thread) return;
     const controller = new AbortController();
-    void editorRequest<ThreadSummary[]>('/api/editor/threads', undefined, controller.signal)
-      .then(setThreads).catch(() => { if (!controller.signal.aborted) setError('Could not load card conversations.'); });
+    void editorRequest<CardThread>('/api/editor/threads?id=' + encodeURIComponent(thread), undefined, controller.signal)
+      .then(setViewing).catch(() => { if (!controller.signal.aborted) setError('Could not open this conversation.'); });
     return () => controller.abort();
-  }, [enabled]);
+  }, [thread]);
   if (!directory) return null;
   const { state, newChat, selecting, showChat, resume } = directory;
   if (!state) return <p role="status">Loading chats…</p>;
-  const inspect = (id: string) => {
-    setError('');
-    void editorRequest<CardThread>('/api/editor/threads?id=' + encodeURIComponent(id))
-      .then(setViewing).catch(() => setError('Could not open this conversation.'));
-  };
-  const collections = state.chats.map(chat => {
-    const names = chat.cardIds.map(cid => state.drafts[cid]?.card.faces[0].name || cid).join(', ');
-    return {
-      id: chat.id, title: chat.title, detail: names || 'All cards', open: () => showChat(chat.id),
-      kind: 'Collection', at: chat.messages.at(-1)?.at ?? chat.createdAt ?? '', busy: !!chat.busy,
-    };
-  });
-  const cards = threads.map(t => ({
-    ...t, kind: 'Card', detail: state.drafts[t.cid]?.card.faces[0].name || t.name, open: () => inspect(t.id), busy: false,
-  }));
-  const rows = [...collections, ...cards].sort((a, b) => b.at.localeCompare(a.at));
   const matches = rows.filter(row => (filter === 'All' || row.kind === filter)
     && (row.title + ' ' + row.detail).toLowerCase().includes(query.trim().toLowerCase()));
   return <main className="chat-directory">
@@ -57,14 +46,16 @@ export function ChatDirectory() {
     <input type="search" aria-label="Find chats" placeholder="Find a chat or card…" value={query} onChange={e => setQuery(e.target.value)} />
     <nav aria-label="Filter chats">{['All', 'Card', 'Collection'].map(kind =>
       <button key={kind} aria-pressed={kind === filter} onClick={() => setFilter(kind)}>{kind}</button>)}</nav>
-    {matches.map(row => <button key={row.id} data-chat-id={row.id} onClick={row.open}>
+    {matches.map(row => <button key={row.id} data-chat-id={row.id} onClick={() =>
+      row.kind === 'Card' ? router.replace('/chats?thread=' + row.id) : showChat(row.id)}>
       <span><strong>{row.title}</strong><small>{row.kind} · {row.detail}</small></span>
       <time dateTime={row.at}>{row.busy ? 'Thinking…' : row.at && new Date(row.at).toLocaleDateString(undefined, { dateStyle: 'medium' })}</time>
       <ChevronRight size={16} />
     </button>)}
     {!matches.length && <p>{rows.length ? 'No matching chats.' : 'No chats yet. Start here or select cards in the gallery.'}</p>}
+    {listError && <p role="alert">{listError}</p>}
     {!viewing && error && <p role="alert">{error}</p>}
-    {viewing && <ChatScreen collection title={viewing.title} close={() => { setViewing(undefined); setError(''); }}>
+    {viewing && thread === viewing.id && <ChatScreen collection active={thread} title={viewing.title} close={() => router.replace('/chats')}>
       <section className="saved-thread">
         <div><strong>{viewing.name}</strong>
           <button onClick={() => void resume(viewing).catch(() => setError('Could not open this card. Its conversation is still available.'))}>

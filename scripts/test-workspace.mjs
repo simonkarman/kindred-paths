@@ -73,6 +73,8 @@ try {
   await button('Start chat').click();
   await page.getByRole('dialog', { name: 'New Chat' }).waitFor();
   const firstChat = (await state()).activeChat;
+  await sendChatMessage({ chatId: firstChat, requestId: crypto.randomUUID(), prompt: 'Initial question', useDrafts: false },
+    async () => ({ blocks: [{ type: 'text', text: 'Ready.' }], actions: [] }));
   await page.getByRole('textbox', { name: 'Message Kindred' }).fill('A persistent unfinished thought');
   await button('Close chat').click();
   await page.getByRole('link', { name: 'Golden Eleven', exact: true }).click();
@@ -157,6 +159,8 @@ try {
   await button('Close chat').click();
   await button('New Chat').click();
   await button('Close chat').click();
+  await button('New Chat').waitFor();
+  assert.equal(await page.locator('.chat-directory > button').count(), 1);
   await reopen();
   assert.equal((await state()).chats.find((c) => c.id === firstChat).cardIds.length, 2);
   await page.getByRole('button', { name: 'Change cards', exact: true }).click();

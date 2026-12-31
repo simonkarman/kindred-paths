@@ -20,6 +20,7 @@ import { EditorDialog } from '../editor/dialog';
 import { editorRequest } from '../editor/editor-host';
 import { CollectionContext, useWorkspaceModel } from './model';
 import { ChatDirectoryContext } from './chat-directory';
+import { ChatListContext } from './chat-list';
 import { ChatPanel } from './chat-panel';
 import './workspace.css';
 import '../editor/editor.css';
@@ -71,6 +72,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   }, [params, pathname, router]);
   const showChat = (id: string) => {
     const next = new URLSearchParams(params);
+    next.delete('thread');
     next.set('chat', id);
     router.replace(pathname + '?' + next.toString());
   };
@@ -184,7 +186,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     );
   const hasEditor = !!active && !!activeEditor && !isolated;
   return (
-    <CollectionContext.Provider value={collectionActions}>
+    <ChatListContext.Provider value={state}><CollectionContext.Provider value={collectionActions}>
       <SiteHeader demo={demo} onHome={view.hide} actions={!isolated && (<>
         <span className="sr-only" role="status">
           {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Drafts up to date'}
@@ -193,6 +195,8 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           <button title="Create card" aria-label="Create" onClick={() => setCreating(true)}>
             <Plus size={16} /> <span>Create</span>
           </button>
+          {browsing && !selection && !hasEditor && <button title="New Chat" aria-label="New Chat" disabled={selecting}
+            onClick={() => void startChat([])}><Plus size={14} /><span>New Chat</span></button>}
           <button aria-label="Recent changes" title="Recent changes"
             onClick={() => {
               setRecentOpen(true);
@@ -519,6 +523,6 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           </div>
         </EditorDialog>
       )}
-    </CollectionContext.Provider>
+    </CollectionContext.Provider></ChatListContext.Provider>
   );
 }

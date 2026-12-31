@@ -513,5 +513,5 @@ export function ChatPanel({
     if (promptDirty.current) act({ type: 'chat.prompt', chatId: chat.id, prompt: latestPrompt.current });
     close();
   };
-  return <ChatScreen title={chat.title} close={exit} collection>{panel}</ChatScreen>;
+  return <ChatScreen active={chat.id} title={chat.title} close={exit} collection>{panel}</ChatScreen>;
 }

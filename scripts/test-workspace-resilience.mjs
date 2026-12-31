@@ -133,6 +133,8 @@ try {
   await page.unroute('**/api/workspace');
   // Hard reload before prompt debounce; then an unaccepted send with newer typing and tab switching.
   const chatId = await newChat();
+  await sendChatMessage({ chatId, requestId: crypto.randomUUID(), prompt: 'Initial question', useDrafts: false },
+    async () => ({ blocks: [{ type: 'text', text: 'Ready.' }], actions: [] }));
   await prompt().fill('Recovered before debounce');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await prompt().waitFor();
