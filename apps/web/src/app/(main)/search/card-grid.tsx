@@ -12,6 +12,20 @@ import { assetPath, IS_STATIC_EXPORT } from '@/lib/asset-path';
 
 const BATCH_SIZE = 48;
 
+function Thumbnail({ src, name }: { src: string; name: string }) {
+  const [status, setStatus] = useState<'pending' | 'ready' | 'error'>('pending');
+  if (status === 'error') return <span className="thumb-error">{name || '—'}</span>;
+  return (
+    <span className="relative block h-full" aria-busy={status === 'pending'}>
+      {status === 'pending' && <span className="card-skeleton absolute inset-0" aria-hidden="true" />}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={name} loading="lazy" decoding="async"
+        className={status === 'pending' ? 'opacity-0' : undefined}
+        onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
+    </span>
+  );
+}
+
 function Result({ card, match, index }: { card: SerializedCard; match: number; index: boolean }) {
   const workspace = useCollectionActions();
   const [face, setFace] = useState(match);
@@ -31,11 +45,7 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
     if (workspace.gathering) workspace.toggleSelection(card.cid, name);
     else edit();
   };
-  const [failed, setFailed] = useState('');
-  const image = failed === src ? <span className="thumb-error">{index ? '—' : name}</span> : (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={index ? '' : name} loading="lazy" decoding="async" onError={() => setFailed(src)} />
-  );
+  const image = <Thumbnail key={src} src={src} name={index ? '' : name} />;
   const selection = workspace?.gathering && (
     <input className="card-selection" type="checkbox" aria-label={`Select ${name}`}
       checked={selected} onChange={() => workspace.toggleSelection(card.cid, name)} />

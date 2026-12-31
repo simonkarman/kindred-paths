@@ -18,11 +18,25 @@ export async function generateMetadata({
   return { title: q };
 }
 
-export default async function SearchPage() {
-  const initialCards = await browseCards();
+async function CardResults() {
+  return <CardGrid initialCards={await browseCards()} />;
+}
+
+function GallerySkeleton() {
+  return (
+    <>
+      <div className="result-tools h-[53px]" role="status">Loading cards…</div>
+      <div className="workspace-card-grid" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, i) => <span key={i} className="card-skeleton aspect-[488/684]" />)}
+      </div>
+    </>
+  );
+}
+
+export default function SearchPage() {
   return (
     <main className="search-page">
-      <Suspense fallback={null}><CardGrid initialCards={initialCards} /></Suspense>
+      <Suspense fallback={<GallerySkeleton />}><CardResults /></Suspense>
     </main>
   );
 }
