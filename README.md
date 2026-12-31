@@ -1,7 +1,7 @@
 # Kindred Paths
 A tool for managing a collection of custom Magic the Gathering cards. Created by [Simon Karman](https://simonkarman.nl).
 
-[Hosted Harbor pilot](https://kindred-paths.aws.karman.dev/) · [Access, storage and CDK deployment](infra/README.md)
+[Hosted Harbor pilot](https://kindred-paths.aws.karman.dev/) · [Connect Codex or Claude](infra/README.md#connect-codex-or-claude) · [Access, storage and CDK deployment](infra/README.md)
 
 ## V2 editor
 
