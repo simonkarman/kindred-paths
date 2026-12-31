@@ -27,6 +27,7 @@ export async function requestEditorAI(
   let correction = '';
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await provider({
+      kind: 'editor',
       model: input.model,
       system:
         cardAIInstructions +

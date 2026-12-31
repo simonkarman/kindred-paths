@@ -187,3 +187,39 @@ test('the picker lists supported account models and editor requests honor the se
     else process.env.ANTHROPIC_API_KEY = original;
   }
 });
+
+test('structured replies, plain explanations and malformed edits stay separate', async () => {
+  const prior = globalThis.fetch, original = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'test-only';
+  const ask = () => anthropicProvider({ kind: 'chat', system: '', prompt: '', documents: [] });
+  const reply = { blocks: [{ type: 'text', text: 'Costs {2}{W}.' }], actions: [] };
+  try {
+    globalThis.fetch = async (_, init) => {
+      const body = JSON.parse(String(init?.body));
+      assert.deepEqual(body.tools.at(-1).input_schema.required, ['blocks', 'actions']);
+      return Response.json({ content: [{ type: 'tool_use', name: 'finish_reply', input: reply }] });
+    };
+    assert.deepEqual(await ask(), reply);
+    for (const text of ['Costs {2}{W}.', 'Answer\n```json\n' + JSON.stringify(reply) + '\n```  ']) {
+      globalThis.fetch = async () => Response.json({ content: [{ type: 'text', text }] });
+      assert.deepEqual(await ask(), reply);
+    }
+    let attempts = 0;
+    globalThis.fetch = async () => {
+      attempts += 1;
+      return Response.json({
+        content: [{ type: 'text', text: attempts > 1 ? 'Yes, this fits white.' : '{"options":[' }],
+      });
+    };
+    const answer = await requestEditorAI({ card, revision: 0, mode: 'change', prompt: 'White?', face: 0 });
+    assert.equal(attempts, 2);
+    assert.deepEqual(answer.options, []);
+    assert.equal(answer.message, 'Yes, this fits white.');
+    globalThis.fetch = async () => Response.json({ stop_reason: 'max_tokens', content: [] });
+    await assert.rejects(ask(), /cut short/);
+  } finally {
+    globalThis.fetch = prior;
+    if (original === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = original;
+  }
+});

@@ -94,11 +94,12 @@ export async function sendChatMessage(
       correction = '';
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const response = await provider({
+        kind: 'chat',
         model: prepared.context.model,
         system:
           cardAIInstructions +
           `\nThis is a persistent collection chat. Return {blocks:[],actions:[]}.
-Blocks: {type:"text",text}, {type:"card_link",cid,label?}, {type:"card_preview",cid}. Use these to show real
+Blocks: {type:"text",text:"..."}, {type:"card_link",cid,label?}, {type:"card_preview",cid}. Omit unrelated keys. Use these to show real
 cards rather than URLs or HTML. Actions: {type:"edit",cid,patches,reason}, {type:"delete",cid,reason},
 {type:"create",card,reason}. Creation card is complete valid card data WITHOUT cid; the app assigns one.
 Existing edit/delete targets MUST be main-card IDs. Never use an edit patch to change tags.deleted;

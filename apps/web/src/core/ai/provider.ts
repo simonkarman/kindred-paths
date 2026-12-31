@@ -6,7 +6,7 @@ import { getCollectionPath } from '../config';
 import { defaultModel } from './models';
 import { OperationError } from '../operations';
 
-export type AIInput = { model?: string; system: string; prompt: string; signal?: AbortSignal; documents: string[] };
+export type AIInput = { kind?: 'chat' | 'editor'; model?: string; system: string; prompt: string; signal?: AbortSignal; documents: string[] };
 export type AIProvider = (input: AIInput) => Promise<unknown>;
 export async function listDesignDocuments(set?: string): Promise<string[]> {
   const root = join(getCollectionPath(), 'design');
@@ -63,8 +63,54 @@ const tools = [
   },
 ];
 type Content = { type: string; text?: string; id?: string; name?: string; input?: Record<string, unknown> };
+// Use a terminal tool so explanations (including quotes and newlines) don't
+// need to be parsed as a JSON document. The caller validates every field and target.
+function replyTool(kind: 'editor' | 'chat') {
+  const string = { type: 'string' };
+  const list = (properties: Record<string, unknown>, required: string[]) => ({
+    type: 'array', items: { type: 'object', properties, required, additionalProperties: false },
+  });
+  const patches = list({
+    property: string, face: { type: 'integer' }, ruleIndex: { type: 'integer' }, value: {},
+  }, ['property']);
+  const blocks = list({
+    type: { type: 'string', enum: ['text', 'card_link', 'card_preview'] },
+    text: { type: 'string', description: 'Required only for text. Include mana and inline links here.' },
+    cid: { type: 'string', description: 'Only for card_link or card_preview. Exact local card ID.' },
+    label: { type: 'string', description: 'Only for card_link.' },
+  }, ['type']);
+  const actions = list({
+    type: { type: 'string', enum: ['edit', 'create', 'delete'] },
+    cid: string, card: { type: 'object' }, patches, reason: string,
+  }, ['type', 'reason']);
+  const properties = kind === 'chat'
+    ? { blocks, actions }
+    : { message: string, options: list({ label: string, reason: string, patches }, ['label', 'reason', 'patches']) };
+  return {
+    name: 'finish_reply',
+    description: 'Deliver the final answer using the fields and formats in the instructions. Use empty arrays for no changes.',
+    input_schema: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false },
+  };
+}
+
+function textReply(text: string, kind: 'editor' | 'chat') {
+  const fenced = text.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/i);
+  const candidate = fenced?.[1] ?? text;
+  try {
+    return JSON.parse(candidate);
+  } catch {
+    // Let the caller's single correction attempt handle malformed structures.
+    // Plain-language answers are display-only and cannot propose or apply edits.
+    if (!text || fenced || /^\s*(?:```json|\{\s*["']|\[\s*\{)/i.test(text) ||
+        /"(?:actions|blocks|patches|options)"\s*:/.test(text)) return null;
+    return kind === 'chat'
+      ? { blocks: [{ type: 'text', text }], actions: [] }
+      : { message: text, options: [] };
+  }
+}
+
 /** Real provider boundary; tests inject an AIProvider instead of calling an external model. */
-export const anthropicProvider: AIProvider = async ({ system, prompt, signal, documents, model }) => {
+export const anthropicProvider: AIProvider = async ({ system, prompt, signal, documents, model, kind = 'editor' }) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key)
     throw new OperationError(
@@ -84,7 +130,7 @@ export const anthropicProvider: AIProvider = async ({ system, prompt, signal, do
         max_tokens: 6000,
         system,
         messages,
-        tools,
+        tools: [...tools, replyTool(kind)],
       }),
       signal: combined,
     });
@@ -105,25 +151,15 @@ export const anthropicProvider: AIProvider = async ({ system, prompt, signal, do
         message = 'Anthropic rejected the request. Check the model and try a shorter prompt.';
       throw new OperationError(message, 502, 'ai_provider_error');
     }
-    const result = (await response.json()) as { content: Content[] };
+    const result = (await response.json()) as { content: Content[]; stop_reason?: string };
+    if (result.stop_reason === 'max_tokens')
+      throw new OperationError('The answer was cut short. Try fewer cards or a shorter answer. No changes were made.', 502);
     const calls = result.content.filter((c) => c.type === 'tool_use');
     if (!calls.length) {
-      const text = result.content
-        .filter((c) => c.type === 'text')
-        .map((c) => c.text ?? '')
-        .join('\n')
-        .replace(/^```(?:json)?\s*|\s*```$/g, '')
-        .trim();
-      try {
-        return JSON.parse(text);
-      } catch {
-        throw new OperationError(
-          'AI returned an unreadable response. Retry with a more specific request.',
-          502,
-          'ai_invalid_response',
-        );
-      }
+      const text = result.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+      return textReply(text, kind);
     }
+    if (calls.length === 1 && calls[0].name === 'finish_reply') return calls[0].input;
     messages.push({ role: 'assistant', content: result.content });
     const outputs = [];
     for (const call of calls) {
@@ -140,7 +176,8 @@ export const anthropicProvider: AIProvider = async ({ system, prompt, signal, do
         else if (call.name === 'read_set_document') {
           content = await readDesignDocument(String(args.path));
           documents.push(String(args.path));
-        } else throw new Error('Unknown tool');
+        } else if (call.name === 'finish_reply') throw new Error('Finish separately after research.');
+        else throw new Error('Unknown tool');
       } catch (error) {
         failed = true;
         content = { error: (error as Error).message };
@@ -170,4 +207,7 @@ Field patches are {property,face?,ruleIndex?,value}. Properties: name, ruleText 
 include ruleIndex), rules (ordered blocks), manaCost, types (value:{types:[...],isToken?:true}), subtypes, pt,
 loyalty, supertype, givenColors, layout, rarity, collectorNumber, tags, art, setting, artFocus. Omit value to
 remove an optional property. Prefer narrow field patches for text requests. Do not replace unrelated fields.
-Front face is0, back/adventure1. Return ONLY the requested JSON format, no markdown fences.`;
+Main or front is face 0, adventure or back is face 1. In explanations, use short paragraphs and
+one bullet per line. Use {2}{W} for mana, [cid|Card Name] with a real collection ID for local links,
+and [scryfall|Card Name] for printed examples. Scryfall links are references, not verified searches.
+After any research, call finish_reply alone with the requested structure.`;
