@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { ManaSymbol } from '@/components/mana-cost';
 
 // Tokens that are markup rather than mana/tap/generic pips.
-const markupTokens = new Set(['i', '/i', 'indent', '/indent', 'bullet', 'lns', '-']);
+const markupTokens = new Set(['i', '/i', 'indent', '/indent', 'bullet', 'lns', 'nbsp', '-']);
 
 /**
  * Renders rules text that may contain CardConjurer-style inline tokens (e.g. "{1}", "{t}",
@@ -34,6 +34,9 @@ export function RulesText({ content }: { content: string }) {
           break;
         case 'lns':
           nodes.push(<Fragment key={index}> </Fragment>);
+          break;
+        case 'nbsp':
+          nodes.push(<Fragment key={index}>{'\u00a0'}</Fragment>);
           break;
         case '-':
         case 'bullet':

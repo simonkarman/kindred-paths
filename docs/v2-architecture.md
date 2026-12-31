@@ -388,11 +388,13 @@ Both are applied in `dashboard.html` and `harness.html`, and covered by regressi
 across independent full renders).
 
 ### CardConjurer update workflow
-CC is **pinned** to a commit (today `card-conjurer.sh` floats via `git reset --hard && git pull`
-— change to a pin). Any renderer-affecting change — a CC pin bump, a fix in our CC driver, a
-font swap — goes through the same executable flow:
+CC is **pinned** to a commit in both `server/card-conjurer.sh` and
+`packages/renderer/src/cardconjurer/pin.ts`. Both temporarily use Simon's
+`text-avoidance-areas` fork commit until the upstream PRs merge. Any renderer-affecting
+change — a CC pin bump, a fix in our CC driver, a font swap — goes through the same
+executable flow:
 
-1. Make the change (bump `packages/renderer/src/cardconjurer/pin.ts`, or edit driver code).
+1. Make the change (update both CC pins, or edit driver code).
 2. `pnpm generate-goldens` — regenerates `collection/goldens/<renderer>/` for every registered
    renderer (wipes each renderer dir first, then rewrites PNGs for every `tag:golden` card).
 3. `cd collection && git diff -- goldens/` — visually review each pixel change.

@@ -1,6 +1,6 @@
 // CardConjurer pinned commit — see docs/v2-architecture.md §4 ("CardConjurer update workflow").
 //
-// Bumping this SHA is the entry point to a CC upgrade: after changing it, run
+// Keep this SHA and repository in sync with server/card-conjurer.sh. After changing them, run
 //   pnpm setup:cardconjurer        # fetches CC at the new SHA into external/cardconjurer/
 //   pnpm generate-goldens          # regenerate every renderer's goldens
 //   cd collection && git diff -- goldens/    # visually review pixel changes
@@ -22,7 +22,7 @@ export type CardconjurerPin = {
 };
 
 export const CARDCONJURER_PIN: CardconjurerPin = {
-  sha: '25800ee3687aab91d20080253047c3067d002e4a',
-  display: '25800ee3 (Update Duskmourn set symbols to remove whitespace)',
-  repo: 'https://github.com/joshbirnholz/cardconjurer.git',
+  sha: 'd600c21438abcbf37d9166bf2960f1cb8add2682',
+  display: 'd600c214 (text-avoidance-areas)',
+  repo: 'https://github.com/simonkarman/cardconjurer.git',
 };

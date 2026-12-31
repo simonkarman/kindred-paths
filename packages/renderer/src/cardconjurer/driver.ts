@@ -81,8 +81,7 @@ export async function driveRender(renderable: Renderable, ctx: CCContext): Promi
   // only the first (unrotated) corner gets cut; the other 3 render fully opaque/black instead
   // of transparent, a regression from v1 (real Chromium via Playwright, no such bug).
   //
-  // Rather than patch this in our vendored CC fork (packages/renderer/external/cardconjurer tracks upstream
-  // joshbirnholz/cardconjurer unmodified) or reimplement the cut ourselves here, we simply
+  // Rather than patch this in the pinned CC checkout or reimplement the cut ourselves here, we simply
   // disable it — every v2 render gets consistent square corners on all 4 sides. Rounded
   // corners, if/when needed, are a presentation-layer concern applied later on top of the
   // finished square PNG (e.g. CSS border-radius for on-screen display, or a dedicated
@@ -687,7 +686,7 @@ export async function applyText(
   // transform here so straight quotes/apostrophes in card text render as CC's typographic
   // curly glyphs (see helpers.ts curlyQuotes doc comment for the discovery story).
   const setText = (key: string, value: string | undefined): void => {
-    if (card.text && card.text[key]) card.text[key].text = curlyQuotes(value ?? '');
+    if (card.text && card.text[key]) card.text[key].text = curlyQuotes((value ?? '').replace(/\{nbsp\}/gi, '\u00a0'));
   };
 
   setText('mana', renderable.manaCost);
@@ -874,6 +873,45 @@ export async function applyText(
     if (renderable.transform && renderable.transform.side === 'front') {
       setText('reminder', renderable.transform.flipText);
     }
+  }
+
+  // Card Conjurer resolves these links against the active pack's text bounds at draw time.
+  // Keep only our generated links on a warm update; pack-defined areas remain untouched.
+  const addAvoidance = (target: string, areas: Array<{
+    source: string, insetTop?: number, insetRight?: number, insetBottom?: number, insetLeft?: number,
+  }>): void => {
+    const text = card.text?.[target];
+    if (!text) return;
+    const existing = Array.isArray(text.avoidAreas)
+      ? text.avoidAreas.filter((area: { kindredPaths?: boolean }) => !area.kindredPaths)
+      : [];
+    const generated = text.text
+      ? areas.filter(area => card.text[area.source]?.text).map(area => ({ ...area, kindredPaths: true }))
+      : [];
+    if (existing.length || generated.length) text.avoidAreas = [...existing, ...generated];
+    else delete text.avoidAreas;
+  };
+  const ptArea = renderable.pt !== undefined ? [{
+    source: 'pt', insetTop: -34 / card.height, insetRight: -38 / card.width,
+    insetBottom: -24 / card.height, insetLeft: -45 / card.width,
+  }] : [];
+  const rulesAreas = [...ptArea];
+  if (renderable.transform?.side === 'front') {
+    // Reserve only the tab's right edge for the right-aligned reverse P/T, up to 9/9.
+    rulesAreas.push({ source: 'reminder', insetTop: 0.003, insetRight: 0.01, insetBottom: 0.003, insetLeft: 0.75 });
+  }
+  if (renderable.mdfc) {
+    const source = card.text.flipsideType?.text ? 'flipsideType' : 'flipSideReminder';
+    rulesAreas.push({ source, insetTop: -0.01, insetRight: -0.03, insetBottom: 0, insetLeft: -0.03 });
+  }
+  addAvoidance('rules', rulesAreas);
+  addAvoidance('rules2', ptArea);
+  if (planeswalkerData) {
+    const loyaltyArea = [{
+      source: 'loyalty', insetTop: -34 / card.height, insetRight: -38 / card.width,
+      insetBottom: -24 / card.height, insetLeft: -45 / card.width,
+    }];
+    for (let i = 0; i < 4; i++) addAvoidance(`ability${i}`, loyaltyArea);
   }
 
 }

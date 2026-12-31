@@ -646,6 +646,7 @@ export function CardEditor({
           {property(
             'rules',
             <div className="rules-editor">
+              <p className="rules-editor-hint">Use {'{nbsp}'} to keep words and mana symbols together on one line.</p>
               {(f.rules ?? []).map((rule, i) => (
                 <div className={`rule-block ${rule.variant}`} key={i} onFocus={() => setFocusedRule(i)}>
                   <textarea

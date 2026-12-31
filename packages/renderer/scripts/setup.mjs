@@ -61,20 +61,17 @@ function isNonEmptyDir(dir) {
 }
 
 function initialClone(dir, repoUrl, sha) {
-  // Blobless partial clone at depth 1 of default branch. Fast (~4 min on this repo)
-  // and produces a working copy sized to one commit (~5 GB) instead of full history
-  // (~14 GB). If the pinned SHA is the default branch's HEAD (the common case), this
-  // single call is enough. Otherwise the caller does an additional fetch+checkout of
-  // the specific SHA below.
+  // Skip the default branch checkout: the pin may belong to a different branch,
+  // and materializing both working trees would add several GB of unnecessary I/O.
   mkdirSync(dir, { recursive: true });
-  run('git', ['clone', '--filter=blob:none', '--depth', '1', '--no-tags', repoUrl, dir]);
+  run('git', ['clone', '--filter=blob:none', '--depth', '1', '--no-tags', '--no-checkout', repoUrl, dir]);
   const head = currentHeadSha(dir);
-  if (head === sha) return;
-  // Pinned SHA differs from HEAD of default branch. Fetch just that commit's tree +
-  // blobs on-demand at depth 1 and check it out.
-  console.log(`setup:cardconjurer: default branch HEAD (${head.slice(0, 8)}) != pin (${sha.slice(0, 8)}); fetching pinned commit.`);
-  run('git', ['-C', dir, 'fetch', '--depth', '1', '--filter=blob:none', 'origin', sha]);
-  run('git', ['-C', dir, 'checkout', '--quiet', 'FETCH_HEAD']);
+  if (head !== sha) {
+    // Fetch the pinned commit's tree; Git downloads its blobs when checkout needs them.
+    console.log(`setup:cardconjurer: default branch HEAD (${head.slice(0, 8)}) != pin (${sha.slice(0, 8)}); fetching pinned commit.`);
+    run('git', ['-C', dir, 'fetch', '--depth', '1', '--filter=blob:none', 'origin', sha]);
+  }
+  run('git', ['-C', dir, 'checkout', '--quiet', '--detach', sha]);
 }
 
 function updateExistingToSha(dir, sha) {
@@ -95,6 +92,7 @@ function main() {
 
   if (isNonEmptyDir(TARGET)) {
     const head = currentHeadSha(TARGET);
+    if (head) run('git', ['-C', TARGET, 'remote', 'set-url', 'origin', repo]);
     if (head === sha) {
       console.log('setup:cardconjurer: already at pinned SHA. No-op.');
       return;
@@ -106,8 +104,7 @@ function main() {
         console.log('setup:cardconjurer: updated to pinned SHA.');
         return;
       } catch (err) {
-        console.warn(`setup:cardconjurer: incremental update failed (${err.message}); wiping and re-cloning.`);
-        rmSync(TARGET, { recursive: true, force: true });
+        throw new Error(`Existing Card Conjurer checkout could not be updated; left it intact: ${err.message}`);
       }
     } else {
       console.log('setup:cardconjurer: existing directory has no git metadata; wiping and re-cloning.');

@@ -368,6 +368,10 @@
   margin-right: -10px;
   padding: 8px 10px;
 }
+.rules-editor-hint {
+  color: #697b90;
+  font-size: 12px;
+}
 .rule-block:hover,
 .rule-block:focus-within {
   background: #f8fafc;
