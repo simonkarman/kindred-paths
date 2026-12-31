@@ -23,7 +23,7 @@ if (host !== -1 && args[host + 1] === '127.0.0.1') args.splice(host, 2);
 if (args.length && !(args.length === 2 && ['--port', '-p'].includes(args[0]) && /^\d+$/.test(args[1]))) {
   throw new Error('Use --port <number>. The local editor listens on 127.0.0.1.');
 }
-const port = args[1] || (demo ? '4210' : env.PORT || '3000');
+const port = args[1] || (demo ? (sample ? '4210' : '4211') : env.PORT || '3000');
 if (env.ANTHROPIC_API_KEY === undefined) {
   try {
     const key = parseEnv(readFileSync(join(root, '.envrc'), 'utf8')).ANTHROPIC_API_KEY;

@@ -16,3 +16,4 @@ node_modules
 
 .next-demo/
 .env*.local
+.next-live/

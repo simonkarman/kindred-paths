@@ -23,6 +23,7 @@ export const baseIgnores = globalIgnores([
   '**/dist/',
   '**/.next/',
   '**/.next-demo/',
+  '**/.next-live/',
   '.workspace/',
   '**/generated/',
   '**/out/',

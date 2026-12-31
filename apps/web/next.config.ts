@@ -33,7 +33,7 @@ const BASE_PATH = RAW_BASE_PATH
   : '';
 
 const nextConfig: NextConfig = {
-  ...(process.env.KP_DEMO ? { distDir: '.next-demo', devIndicators: false } : {}),
+  ...(process.env.KP_DEMO ? { distDir: process.env.KP_DEMO === 'live' ? '.next-live' : '.next-demo', devIndicators: false } : {}),
   // Playwright and native image libraries need their on-disk modules at runtime.
   serverExternalPackages: ['playwright', 'playwright-core', '@napi-rs/canvas', '@napi-rs/canvas-darwin-arm64', 'sharp', '@kindred-paths/renderer'],
   // @kindred-paths/shared is a CJS workspace package (built to dist/, "type": "commonjs").
