@@ -81,9 +81,13 @@ export async function visible(root, query = 'set:KMR') {
   const set = /^set:([a-z0-9_-]+)$/i.exec(query)?.[1]?.toLowerCase();
   if (!set) return [];
   const cards = [];
+  const seen = new Set();
   for (const file of (await readdir(join(root, 'collection/cards'))).sort()) {
     const cid = getCidFromFilename(file);
     if (!cid) continue;
+    // The renderer resolves by ID. Ambiguous IDs must never authorize the wrong file.
+    if (seen.has(cid)) return [];
+    seen.add(cid);
     const result = SerializedCardSchema.safeParse({
       ...JSON.parse(await readFile(join(root, 'collection/cards', file), 'utf8')), cid,
     });

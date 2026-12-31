@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { lstat, realpath } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { z } from 'zod';
@@ -90,6 +90,8 @@ async function snapshot() {
         if (error.code !== 'ENOENT') throw error;
       });
       if (stat?.isDirectory()) throw new OperationError('Resolve changed nested repositories in Git first.');
+      // A hosted snapshot gets new inodes and timestamps in each Lambda environment.
+      if (process.env.KP_HOSTED && stat?.isFile()) return contentVersion(await readFile(join(root, path), 'base64'));
       return stat && [stat.ino, stat.size, stat.ctimeMs, stat.mtimeMs];
     }),
   );

@@ -35,6 +35,9 @@ async function serve(route: Route) {
 }
 
 export async function createChromiumRenderer(): Promise<Renderer> {
+  // The Lambda sandbox cannot run Chromium's normal zygote process tree.
+  // One invocation renders one face. Never reuse a single-process browser after closing its context.
+  const lambda = !!process.env.AWS_LAMBDA_FUNCTION_NAME;
   let instance: Promise<Browser> | undefined;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let users = 0;
@@ -46,7 +49,9 @@ export async function createChromiumRenderer(): Promise<Renderer> {
   }
   function browser() {
     if (!instance) {
-      const launched = chromium.launch();
+      const launched = chromium.launch(lambda ? {
+        args: ['--no-zygote', '--single-process', '--disable-gpu', '--disable-dev-shm-usage', '--disable-setuid-sandbox'],
+      } : {});
       instance = launched;
       const forget = () => { if (instance === launched) instance = undefined; };
       launched.then(b => b.once('disconnected', forget), forget);
@@ -86,7 +91,8 @@ export async function createChromiumRenderer(): Promise<Renderer> {
         } finally { await page.close(); }
       } finally {
         users -= 1;
-        if (!users && instance) idle = setTimeout(() => void close(), 30000);
+        if (lambda && !users) await close();
+        else if (!users && instance) idle = setTimeout(() => void close(), 30000);
       }
     },
   };
