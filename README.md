@@ -3,7 +3,7 @@ A tool for managing a collection of custom Magic the Gathering cards. Created by
 
 ## V2 editor
 
-Use Node.js 22 LTS and npm from the repository root. The editor reads the local
+Use Node.js 22.22.1 or later in the 22.x series and npm from the repository root. The editor reads the local
 `collection/` checkout. Set `KP_COLLECTION_PATH` to an absolute path for another checkout.
 Use a copy when experimenting with saves. Drafts persist separately from saved cards.
 
@@ -116,6 +116,35 @@ The push includes earlier unpushed commits on the branch. **Push pending** retri
 a failed push. Without a configured upstream the action is **Commit locally**.
 A clean checkout shows **No changes**. Uncommitted drafts remain outside Git.
 
+### Use the V2 command line
+
+After `npm ci` and `npm run build:packages`, start `npm run demo` in one terminal.
+In another terminal at the repository root, try the sample collection.
+
+```sh
+export KP_SERVER_URL=http://127.0.0.1:4210
+npm run --silent kp -- search 't:creature' --format table
+npm run --silent kp -- collector-number next --set HAR --count 2
+npm run --silent kp -- get demo0001 > /tmp/beacon.json
+npm run --silent kp -- verify --file /tmp/beacon.json
+npm run --silent kp -- image demo0002 --face 1 --output /tmp/leviathan.png
+```
+
+Without `KP_SERVER_URL` the client connects to the local editor on port 3000.
+`--silent` keeps npm output out of JSON and PNG streams. The workspace also
+installs the executable at `node_modules/.bin/kp`. Run it with `--help` for flags.
+Collector numbers are suggestions based on visible saved cards and aren't reserved.
+
+Writes go straight to the selected server’s collection. They leave Git commits
+and open drafts to you. Review saved changes in **Recent changes**.
+
+- To edit, change the nested `card` in the output of `get`, keep its original
+  `version`, then use `update demo0001 --file /tmp/beacon.json`. A stale version
+  fails. Fetch the latest card and reconcile your edits before trying again.
+- `create` accepts one card object from stdin or `--file`. Omit the CID for a new ID.
+- `delete <cid> --version <version>` sets the deleted tag. Fetch the card by
+  ID and use `update` with that tag removed to restore it.
+
 ### Rendering
 
 The initial Card Conjurer checkout takes several GB. Repeat setup after changing the pins.
@@ -124,7 +153,9 @@ The server uses pinned Playwright Chromium for saved renders, thumbnails and
 static exports. The live preview runs in your browser. Use Chromium for close
 visual comparison. Docker is only needed for V1.
 
-Run `npm run test:golden` with the collection and its golden images available.
+Public CI compares a synthetic card in `fixtures/ci` with its reference image.
+Reproduce that check with `KP_COLLECTION_PATH="$PWD/fixtures/ci" npm run test:golden`.
+Run `npm run test:golden` with the collection and its golden images available for the full check.
 Review `collection/goldens/report.html` before updating any reference images.
 The test also checks text weight against independent V1 samples.
 
