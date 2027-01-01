@@ -22,6 +22,7 @@ import {
   type SerializableKeyword,
 } from '@kindred-paths/shared';
 import { LiveCardPreview } from '@/components/live-card-preview';
+import { TextCodeHelp } from './text-code-help';
 import { EditorDialog } from './dialog';
 import { colorLabel, editorCommands, type EditorCommand } from './editor-commands';
 import { CostValue, ManaEditor } from './mana-editor';
@@ -78,7 +79,7 @@ export function CardEditor({
   saveError,
 }: CardEditorProps) {
   const [face, setFace] = useState(faceRequest?.index ?? 0),
-    [dialog, setDialog] = useState<'commands' | 'mana' | 'types' | 'enlarge' | 'shortcuts' | null>(null),
+    [dialog, setDialog] = useState<'commands' | 'mana' | 'types' | 'enlarge' | 'shortcuts' | 'text-codes' | null>(null),
     [commandQuery, setCommandQuery] = useState('');
   const [commandIndex, setCommandIndex] = useState(0),
     [dialogTarget, setDialogTarget] = useState('types'),
@@ -622,7 +623,6 @@ export function CardEditor({
           {property(
             'rules',
             <div className="rules-editor">
-              <p className="rules-editor-hint">Use {'{nbsp}'} to keep words and mana symbols together on one line.</p>
               {(f.rules ?? []).map((rule, i) => (
                 <div className={`rule-block ${rule.variant}`} key={i} onFocus={() => setFocusedRule(i)}>
                   {drag && drag.to === i && i !== drag.from && (
@@ -769,6 +769,10 @@ export function CardEditor({
                 >
                   Flavor
                 </button>
+                <button className="text-button code-help-trigger" aria-label="Text formatting help"
+                  title="Text codes and mana symbols" onClick={() => setDialog('text-codes')}>
+                  <CircleHelp size={15} /><span>Text codes</span>
+                </button>
               </div>
             </div>,
             'rules-property',
@@ -905,6 +909,7 @@ export function CardEditor({
         </div>
       )}
       <CardConversation state={state} activeFace={activeFace} onChange={onChange} threads={threads} />
+      {dialog === 'text-codes' && <TextCodeHelp onClose={() => setDialog(null)} />}
       {dialog === 'shortcuts' && (
         <EditorDialog title="Keyboard shortcuts" onClose={() => setDialog(null)}>
           <dl className="shortcut-list">

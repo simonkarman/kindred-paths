@@ -147,6 +147,19 @@ try {
       await region.evaluate(body => { body.scrollTop = 100; });
       await started;
     }
+    await editor.getByRole('button', { name: 'Text formatting help' }).click();
+    const help = editor.getByRole('dialog', { name: 'Text codes and symbols' });
+    await editor.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+    await help.getByRole('button', { name: 'Copy {nbsp}' }).click();
+    await help.getByText('Copied {nbsp}', { exact: true }).waitFor();
+    assert.equal(await editor.evaluate(() => navigator.clipboard.readText()), '{nbsp}');
+    await help.getByRole('searchbox').fill('phyrexian');
+    await help.getByRole('button', { name: 'Copy {wup}' }).waitFor();
+    await help.getByRole('button', { name: 'Layout' }).click();
+    await help.getByRole('button', { name: 'Copy {permashift12,6}' }).waitFor();
+    assert.ok(await help.evaluate(el => el.scrollWidth <= el.clientWidth));
+    await editor.keyboard.press('Escape');
+    await help.waitFor({ state: 'hidden' });
     await testManaEditor(editor);
     await editor.getByRole('button', { name: 'Edit types and subtypes' }).click();
     await editor.getByRole('checkbox', { name: 'Token' }).check();

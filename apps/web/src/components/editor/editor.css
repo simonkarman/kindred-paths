@@ -390,10 +390,6 @@
   margin-right: -10px;
   padding: 8px 10px;
 }
-.rules-editor-hint {
-  color: var(--color-muted);
-  font-size: 12px;
-}
 .rule-block:hover,
 .rule-block:focus-within {
   background: var(--color-canvas);
