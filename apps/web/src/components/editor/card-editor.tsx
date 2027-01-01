@@ -23,7 +23,8 @@ import {
   type SerializableKeyword,
 } from '@kindred-paths/shared';
 import { LiveCardPreview } from '@/components/live-card-preview';
-import { RuleTextArea } from './rule-text-area';
+import { RuleFields } from './rule-fields';
+import { addBullet, addLoyalty, moveRule, sortLoyalty } from '@/core/editor/rule-fields';
 import { TextCodeHelp } from './text-code-help';
 import { EditorDialog } from './dialog';
 import { colorLabel, editorCommands, type EditorCommand } from './editor-commands';
@@ -89,6 +90,7 @@ export function CardEditor({
   const [keywords, setKeywords] = useState<SerializableKeyword[]>([]),
     [notice, setNotice] = useState(''),
     [focusedRule, setFocusedRule] = useState(0);
+  const [rawRules, setRawRules] = useState(false);
   const [drag, setDrag] = useState<{ from: number; to: number; revision: number }>();
   const root = useRef<HTMLDivElement>(null),
     form = useRef<HTMLDivElement>(null),
@@ -215,6 +217,7 @@ export function CardEditor({
         );
     });
   };
+  const rules = f.rules ?? [];
   const commands = editorCommands(state, activeFace);
   const run = (command: EditorCommand) => {
     if (command.disabled) return;
@@ -233,13 +236,39 @@ export function CardEditor({
     else if (action.type === 'refresh') {
       setPreviewGeneration((n) => n + 1);
     } else if (action.type === 'enlarge') requestAnimationFrame(() => setDialog('enlarge'));
-    else onChange(action);
+    else {
+      onChange(action);
+      if (command.id.startsWith('add-') && action.type === 'set' && Array.isArray(action.patch.value)) {
+        const index = action.patch.value.findIndex(rule => !rules.includes(rule));
+        requestAnimationFrame(() => form.current?.querySelectorAll('.rule-block')[index]
+          ?.querySelector<HTMLElement>('.bullet-name, textarea')?.focus());
+      }
+    }
   };
   const runId = (id: string) => {
     const command = commands.find((c) => c.id === id);
     if (command) run(command);
   };
+  const walker = f.types.includes('planeswalker');
+  const sorted = walker ? sortLoyalty(rules) : rules;
+  const loyalty = walker ? addLoyalty(rules) : undefined;
+  const special: EditorCommand = {
+    id: walker ? 'add-loyalty' : 'add-bullet',
+    label: walker ? 'Add loyalty ability' : 'Add bullet',
+    disabled: walker && !loyalty ? 'Three loyalty abilities maximum' : undefined,
+    action: {
+      type: 'set',
+      patch: { property: 'rules', face: activeFace, value: walker ? loyalty : addBullet(rules) },
+    },
+  };
+  const shift = (i: number, offset: number) => {
+    let to = i + offset;
+    if (!rawRules && offset > 0 && rules[i]?.variant !== 'inline-reminder')
+      while (rules[to]?.variant === 'inline-reminder') to += 1;
+    return moveRule(rules, i, to, rawRules);
+  };
   const ruleActions: EditorCommand[] = [
+    special,
     ...(['ability', 'keyword', 'flavor', 'inline-reminder', 'card-type-reminder'] as const).map(
       (variant) => ({
         id: `add-${variant}`,
@@ -252,7 +281,9 @@ export function CardEditor({
             value:
               variant === 'card-type-reminder'
                 ? [{ variant, content: '' }, ...(f.rules ?? [])]
-                : [...(f.rules ?? []), { variant, content: '' }],
+                : walker && (variant === 'ability' || variant === 'keyword')
+                  ? sortLoyalty([...rules, { variant, content: '' }])
+                  : [...rules, { variant, content: '' }],
           },
         },
       }),
@@ -260,21 +291,13 @@ export function CardEditor({
     ...([-1, 1] as const).map((offset) => ({
       id: `move-rule-${offset}`,
       label: `Move focused rule ${offset < 0 ? 'up' : 'down'}`,
-      disabled: !f.rules?.[focusedRule + offset] ? 'No adjacent rule' : undefined,
+      disabled: !shift(focusedRule, offset) ? 'No adjacent rule' : undefined,
       action: {
         type: 'set' as const,
         patch: {
           property: 'rules' as const,
           face: activeFace,
-          value: (() => {
-            const rules = [...(f.rules ?? [])];
-            if (rules[focusedRule + offset])
-              [rules[focusedRule], rules[focusedRule + offset]] = [
-                rules[focusedRule + offset],
-                rules[focusedRule],
-              ];
-            return rules;
-          })(),
+          value: shift(focusedRule, offset)?.value,
         },
       },
     })),
@@ -624,21 +647,31 @@ export function CardEditor({
           {property(
             'rules',
             <div className="rules-editor">
-              {(f.rules ?? []).map((rule, i) => (
+              <div className="rule-modes">
+                <span>Rules</span>
+                {walker && sorted.some((r, i) => r !== rules[i]) &&
+                  <button className="text-button" onClick={() => set({ property: 'rules', value: sorted })}>Sort by cost</button>}
+                <button aria-pressed={!rawRules} onClick={() => setRawRules(false)}>Fields</button>
+                <button aria-pressed={rawRules} onClick={() => setRawRules(true)}>Raw text</button>
+              </div>
+              {rules.map((rule, i) => (
                 <div className={`rule-block ${rule.variant}`} key={i} onFocus={() => setFocusedRule(i)}>
                   {drag && drag.to === i && i !== drag.from && (
                     <span className={drag.from < i ? 'drop-after' : 'drop-before'} />
                   )}
-                  <span className="rule-label">
-                    {f.rules!.length > 1 && <button className="rule-grip" aria-label={`Drag rule ${i + 1}`}
+                  <RuleFields rule={rule} number={i + 1} raw={rawRules} walker={walker} next={rules[i + 1]}
+                    onChange={(value, field) =>
+                      set({ property: 'ruleText', ruleIndex: i, value }, field && `rule-${i}-${field}`)}
+                    grip={rules.length > 1 && <button className="rule-grip" aria-label={`Drag rule ${i + 1}`}
                       title="Drag to reorder · use ↑ or ↓ to move"
                       onKeyDown={e => {
                         if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return;
                         e.preventDefault();
                         const offset = e.key === 'ArrowUp' ? -1 : 1;
-                        if (!f.rules?.[i + offset]) return;
+                        const moved = shift(i, offset);
+                        if (!moved) return;
                         run(ruleActions.find(c => c.id === 'move-rule-' + offset)!);
-                        form.current?.querySelectorAll<HTMLButtonElement>('.rule-grip')[i + offset]?.focus();
+                        form.current?.querySelectorAll<HTMLButtonElement>('.rule-grip')[moved.index]?.focus();
                       }}
                       onPointerDown={e => {
                         if (e.button || !e.isPrimary) return;
@@ -658,27 +691,11 @@ export function CardEditor({
                       onLostPointerCapture={() => setDrag(undefined)}
                       onPointerUp={() => {
                         if (!drag || drag.from === drag.to || state.revision !== drag.revision) return;
-                        const blocks = [...f.rules!];
-                        blocks.splice(drag.to, 0, ...blocks.splice(drag.from, 1));
-                        set({ property: 'rules', value: blocks });
-                        setFocusedRule(drag.to);
+                        const moved = moveRule(rules, drag.from, drag.to, rawRules);
+                        if (!moved) return;
+                        set({ property: 'rules', value: moved.value });
+                        setFocusedRule(moved.index);
                       }}><GripVertical size={14} /></button>}
-                    {rule.variant.replaceAll('-', ' ')}
-                  </span>
-                  <RuleTextArea
-                    rows={Math.max(1, Math.min(7, Math.ceil(rule.content.length / 52)))}
-                    aria-label={`Rule ${i + 1} ${rule.variant}`}
-                    placeholder={
-                      rule.variant === 'flavor'
-                        ? 'Add flavor text…'
-                        : rule.variant === 'inline-reminder'
-                          ? 'Reminder text…'
-                          : 'Write rules text…'
-                    }
-                    value={rule.content}
-                    onChange={value =>
-                      set({ property: 'ruleText', ruleIndex: i, value }, `rule-${i}`)
-                    }
                   />
                   <details className="rule-menu">
                     <summary aria-label={`Actions for rule ${i + 1}`}>
@@ -717,7 +734,7 @@ export function CardEditor({
                       </button>
                       <button
                         aria-label={`Move rule ${i + 1} down`}
-                        disabled={i === (f.rules?.length ?? 0) - 1}
+                        disabled={!shift(i, 1)}
                         onClick={() => run(ruleActions.find((c) => c.id === 'move-rule-1')!)}
                       >
                         <ArrowDown size={14} />
@@ -764,12 +781,16 @@ export function CardEditor({
                 >
                   Keyword
                 </button>
-                <button
+                {!special.disabled && <button className="text-button" aria-label={special.label}
+                  onClick={() => run(special)}>
+                  {walker ? 'Loyalty' : 'Bullet'}
+                </button>}
+                {!walker && <button
                   className="text-button"
                   onClick={() => run(ruleActions.find((c) => c.id === 'add-flavor')!)}
                 >
                   Flavor
-                </button>
+                </button>}
                 <button className="text-button code-help-trigger" aria-label="Text formatting help"
                   title="Text codes and mana symbols" onClick={() => setDialog('text-codes')}>
                   <CircleHelp size={15} /><span>Text codes</span>

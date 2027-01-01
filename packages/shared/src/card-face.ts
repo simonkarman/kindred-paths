@@ -33,7 +33,9 @@ export const landSubtypeToColor = (type: typeof landSubtypes[number] | string): 
 export const ruleVariants = ['card-type-reminder', 'keyword', 'ability', 'inline-reminder', 'flavor'] as const;
 export type RuleVariant = 'card-type-reminder' | 'keyword' | 'ability' | 'inline-reminder' | 'flavor';
 export type Rule = { variant: RuleVariant, content: string };
-export type LoyaltyCost = number | '-X';
+export type LoyaltyCost = number | '-X' | '+X';
+export const loyaltyOrder = (cost: LoyaltyCost): number =>
+  cost === '-X' ? -Infinity : cost === '+X' ? Infinity : cost;
 export const loyaltyCostAsString = (loyalty: LoyaltyCost): string => {
   if (typeof loyalty === 'string') {
     return loyalty;
@@ -44,10 +46,10 @@ export const loyaltyCostAsString = (loyalty: LoyaltyCost): string => {
   return `${loyalty}`;
 };
 export const tryParseLoyaltyAbility = (rule: Rule): { success: false } | { success: true, cost: LoyaltyCost, content: string } => {
-  const match = /^([+-][1-9]\d*?|^0|-X)(: )/[Symbol.match](rule.content);
+  const match = /^([+-](?:[1-9]\d*|X)|0): /.exec(rule.content);
   if (rule.variant === 'ability' && match !== null) {
     const cost = match[1];
-    if (cost === '-X') {
+    if (cost === '-X' || cost === '+X') {
       return {
         success: true,
         cost,
@@ -55,7 +57,7 @@ export const tryParseLoyaltyAbility = (rule: Rule): { success: false } | { succe
       };
     }
     const costAsNumber = parseInt(cost, 10);
-    if (!isNaN(costAsNumber) && Number.isInteger(costAsNumber)) {
+    if (!isNaN(costAsNumber) && Number.isSafeInteger(costAsNumber)) {
       return {
         success: true,
         cost: costAsNumber,
@@ -306,7 +308,7 @@ export class CardFace {
         const loyaltyAbility = tryParseLoyaltyAbility(rule);
         if (loyaltyAbility.success) {
           const cost = loyaltyAbility.cost;
-          loyaltyAbilityCosts.push(cost === '-X' ? -9999 : cost);
+          loyaltyAbilityCosts.push(loyaltyOrder(cost));
         }
         if (rule.variant !== 'inline-reminder' && !loyaltyAbility.success && loyaltyAbilityCosts.length > 0) {
           throw new Error('planeswalker loyalty abilities should all be together at the end');
