@@ -11,7 +11,10 @@ function read(req, key) {
 
 const nonce = () => randomBytes(32).toString('base64url');
 
-export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId, KP_LOGIN: login, KP_ORIGIN: origin }, { request = fetch, verify } = {}) {
+export function authentication(
+  { KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId, KP_LOGIN: login, KP_ORIGIN: origin },
+  { request = fetch, verify } = {},
+) {
   const verifier = verify ?? CognitoJwtVerifier.create({ userPoolId, tokenUse: 'access', clientId });
   const redirect = origin + '/auth/callback';
   const client = { client_id: clientId, redirect_uri: redirect };
@@ -82,7 +85,7 @@ export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId,
       const result = await post('token', { ...client, code, grant_type: 'authorization_code', code_verifier: proof });
       if (result.ok) {
         const tokens = await result.json();
-        if (await editor(tokens.access_token)) return go(origin + '/', [
+        if (tokens.refresh_token && await editor(tokens.access_token)) return go(origin + '/', [
           clear[0], access(tokens), cookie('refresh', tokens.refresh_token, 30 * 86400),
         ]);
       }
