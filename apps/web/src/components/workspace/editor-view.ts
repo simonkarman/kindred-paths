@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { isDraftDirty, type Workspace } from '@kindred-paths/shared';
 
-type View = { ids: string[]; active?: string; hidden: boolean };
+type View = { ids: string[]; active?: string; hidden: boolean; previews?: string[] };
 const key = 'kindred:editor-view';
 const blank: View = { ids: [], hidden: true };
 
@@ -21,14 +21,30 @@ export function useEditorView(state?: Workspace) {
   const preferred = view ? view.active : state?.activeEditor;
   const active = preferred && ids.includes(preferred) ? preferred : ids.at(-1);
   const hidden = view?.hidden ?? true;
-  const open = useCallback((cid: string) => setView(old => ({
-    ids: [...new Set([...(old?.ids ?? []), cid])], active: cid, hidden: false,
-  })), []);
-  const close = (cid: string) => setView({ ids: ids.filter(id => id !== cid), active: active === cid ? undefined : active, hidden });
+  // Only cards added while browsing are temporary. Resuming an existing tab
+  // or deliberately collapsing the drawer keeps that tab for later.
+  const previews = view?.previews ?? [];
+  const initialIds = view ? undefined : state?.editors;
+  const open = useCallback((cid: string, preview = false) => setView(old => {
+    const existing = old?.ids ?? initialIds ?? [];
+    const added = !existing.includes(cid);
+    return {
+      ids: added ? [...existing, cid] : existing, active: cid, hidden: false,
+      previews: added && preview ? [...(old?.previews ?? []), cid] : old?.previews,
+    };
+  }), [initialIds]);
+  const close = (cid: string) => setView({
+    ids: ids.filter(id => id !== cid), active: active === cid ? undefined : active, hidden,
+    previews: previews.filter(id => id !== cid),
+  });
   const drafts = Object.values(state?.drafts ?? {}).filter(d => !ids.includes(d.card.cid) && isDraftDirty(d));
   return {
-    active, ids, hidden, drafts, open, close,
-    hide: () => setView({ ids, active, hidden: true }),
+    active, ids, hidden, drafts, open, close, previews,
+    hide: (dismiss: string[] = []) => setView({
+      ids: ids.filter(id => !dismiss.includes(id)),
+      active: active && !dismiss.includes(active) ? active : undefined,
+      hidden: true,
+    }),
     show: (cid: string) => setView({ ids, active: cid, hidden: false }),
     clear: () => setView(blank),
   };

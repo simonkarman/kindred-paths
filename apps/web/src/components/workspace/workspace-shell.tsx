@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { CloseEditors, CollapseEditors, EditorDrawer, EditorRail } from './editor-drawer';
 import { CardDiffDialog } from './card-diff-dialog';
@@ -105,16 +105,26 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     if (pathname.startsWith('/card/')) router.replace(lastSearch);
     else if (!browsing) router.push(lastSearch);
   }, [browsing, pathname, lastSearch, router, params, closeChat]);
-  const reveal = useCallback((next: Workspace) => {
-    if (next.activeEditor) view.open(next.activeEditor);
+  const reveal = useCallback((next: Workspace, preview = false) => {
+    if (next.activeEditor) view.open(next.activeEditor, preview);
     showEditor();
   }, [view.open, showEditor]);
+  // A slow editor.open response must not bring the drawer back after Home.
+  const pendingPreviews = useRef(new Set<string>());
   const openEditor = useCallback(
     (cid?: string, clone?: boolean, face?: number) => {
-      if (cid && !clone && face !== undefined) setFaceRequest({ cid, index: face });
-      void run({ type: 'editor.open', cid, clone }).then(reveal).catch(() => {
-        if (pathname.startsWith('/card/')) router.replace(lastSearch);
-      });
+      const preview = !clone && face !== undefined;
+      const pending = pendingPreviews.current;
+      if (cid && preview) {
+        setFaceRequest({ cid, index: face });
+        if (pending.has(cid)) return;
+        pending.add(cid);
+      }
+      void run({ type: 'editor.open', cid, clone }).then(next => {
+        if (!preview || pending === pendingPreviews.current) reveal(next, preview);
+      }).catch(() => {
+        if (pathname.startsWith('/card/') && pending === pendingPreviews.current) router.replace(lastSearch);
+      }).finally(() => { if (cid && preview) pending.delete(cid); });
     },
     [run, reveal, pathname, router, lastSearch],
   );
@@ -194,9 +204,21 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
       </>
     );
   const hasEditor = !!active && !!activeEditor && !isolated;
+  const goHome = () => {
+    const dismiss = hasEditor && !chat ? view.previews.filter(cid => {
+      const draft = current.current?.drafts[cid];
+      return draft && !isDraftDirty(draft) && !threads.get(cid)?.prompt.trim();
+    }) : [];
+    for (const cid of pendingPreviews.current) {
+      if (!view.ids.includes(cid)) dismiss.push(cid);
+    }
+    pendingPreviews.current = new Set();
+    view.hide(dismiss);
+    if (dismiss.length) void run({ type: 'editors.dismiss', ids: dismiss }).catch(() => {});
+  };
   return (
     <ChatListContext.Provider value={state}><CollectionContext.Provider value={collectionActions}>
-      <SiteHeader demo={demo} onHome={view.hide} actions={!isolated && (<>
+      <SiteHeader demo={demo} onHome={goHome} actions={!isolated && (<>
         <span className="sr-only" role="status">
           {!state ? 'Opening workspace…' : model.syncing ? 'Syncing draft…' : 'Drafts up to date'}
         </span>

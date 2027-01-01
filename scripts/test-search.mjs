@@ -64,9 +64,24 @@ try {
   };
   const rail = page.getByRole('navigation', { name: 'Collapsed editors' });
   await openCard();
+  await page.locator('.brand').click();
+  await page.locator('.workspace-editor').waitFor({ state: 'detached' });
+  assert.equal(await rail.count(), 0);
+  await openCard();
   await page.getByRole('button', { name: 'Hide editors' }).click();
   await rail.getByRole('button', { name: 'Close all editors' }).click();
   await rail.waitFor({ state: 'detached' });
+  await openCard();
+  const question = page.getByPlaceholder(/Ask Kindred to refine/);
+  await question.fill('Unsent question');
+  await page.locator('.brand').click();
+  await rail.getByRole('button', { name: 'Show editors' }).click();
+  assert.equal(await question.inputValue(), 'Unsent question');
+  await question.clear();
+  await page.getByRole('button', { name: 'Hide editors' }).click();
+  await rail.getByRole('button', { name: 'Close all editors' }).click();
+  await rail.waitFor({ state: 'detached' });
+  console.log('Gallery previews, unsent questions and collapsed editor dismissal passed');
 
   await page.setViewportSize({ width: 375, height: 812 });
   assert.ok((await input.boundingBox()).width > 190);

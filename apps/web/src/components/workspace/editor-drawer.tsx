@@ -5,7 +5,7 @@ import { cardPreviewKey } from '@/lib/card-preview-key';
 
 export function CollapseEditors({ hide }: { hide: () => void }) {
   return <button className="drawer-toggle" aria-label="Hide editors" title="Slide out to the gallery"
-    aria-expanded="true" onClick={hide}>
+    aria-expanded="true" onClick={() => hide()}>
     <PanelRightClose size={17} />
   </button>;
 }
