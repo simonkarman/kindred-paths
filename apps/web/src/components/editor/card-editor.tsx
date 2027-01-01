@@ -22,6 +22,7 @@ import {
   type SerializableKeyword,
 } from '@kindred-paths/shared';
 import { LiveCardPreview } from '@/components/live-card-preview';
+import { RuleTextArea } from './rule-text-area';
 import { TextCodeHelp } from './text-code-help';
 import { EditorDialog } from './dialog';
 import { colorLabel, editorCommands, type EditorCommand } from './editor-commands';
@@ -664,7 +665,7 @@ export function CardEditor({
                       }}><GripVertical size={14} /></button>}
                     {rule.variant.replaceAll('-', ' ')}
                   </span>
-                  <textarea
+                  <RuleTextArea
                     rows={Math.max(1, Math.min(7, Math.ceil(rule.content.length / 52)))}
                     aria-label={`Rule ${i + 1} ${rule.variant}`}
                     placeholder={
@@ -675,8 +676,8 @@ export function CardEditor({
                           : 'Write rules text…'
                     }
                     value={rule.content}
-                    onChange={(e) =>
-                      set({ property: 'ruleText', ruleIndex: i, value: e.target.value }, `rule-${i}`)
+                    onChange={value =>
+                      set({ property: 'ruleText', ruleIndex: i, value }, `rule-${i}`)
                     }
                   />
                   <details className="rule-menu">
