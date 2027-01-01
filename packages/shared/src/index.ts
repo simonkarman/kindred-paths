@@ -4,6 +4,7 @@ export * from './card-face';
 export * from './card-filterer';
 export * from './card-id';
 export * from './colors';
+export * from './mana-cost';
 export * from './filter-definitions';
 export * from './filter-query-handler';
 export * from './hash';
