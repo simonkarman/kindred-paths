@@ -58,6 +58,16 @@ try {
   await check('', 0);
   const card = await page.locator('.collection-card a').first().getAttribute('href');
   const cid = new URL(card, origin).pathname.split('/').pop();
+  const openCard = async () => {
+    await page.locator('.collection-card a').first().click();
+    await page.getByRole('button', { name: 'Hide editors' }).waitFor();
+  };
+  const rail = page.getByRole('navigation', { name: 'Collapsed editors' });
+  await openCard();
+  await page.getByRole('button', { name: 'Hide editors' }).click();
+  await rail.getByRole('button', { name: 'Close all editors' }).click();
+  await rail.waitFor({ state: 'detached' });
+
   await page.setViewportSize({ width: 375, height: 812 });
   assert.ok((await input.boundingBox()).width > 190);
   const menu = page.getByRole('button', { name: 'Settings' });

@@ -104,6 +104,8 @@
 }
 .editor-rail button { width: 100%; height: 54px; }
 .drawer-toggle { width: 42px; height: 38px; color: var(--color-muted); }
+.editor-rail .close-editors { margin-top: auto; height: 48px; padding: 0; border-top: 1px solid var(--color-line); }
+.editor-rail .close-editors span { display: none; }
 .editor-rail .drawer-toggle { height: 50px; border-bottom: 1px solid var(--color-line); }
 .editor-identity .drawer-toggle { width: 28px; height: 28px; margin-left: -5px; }
 .rail-card { position: relative; }

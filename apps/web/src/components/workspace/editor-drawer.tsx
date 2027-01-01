@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { FilePenLine, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { FilePenLine, ListX, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { isDraftDirty, type DraftSession } from '@kindred-paths/shared';
 import { cardPreviewKey } from '@/lib/card-preview-key';
 
@@ -7,6 +7,13 @@ export function CollapseEditors({ hide }: { hide: () => void }) {
   return <button className="drawer-toggle" aria-label="Hide editors" title="Slide out to the gallery"
     aria-expanded="true" onClick={hide}>
     <PanelRightClose size={17} />
+  </button>;
+}
+
+export function CloseEditors({ closeAll }: { closeAll: () => void }) {
+  return <button className="close-editors" aria-label="Close all editors" title="Close all editors · keep drafts"
+    onClick={closeAll}>
+    <ListX size={17} /><span>Close all</span>
   </button>;
 }
 
@@ -28,10 +35,11 @@ function RailCard({ draft, current, open }: { draft: DraftSession; current: bool
   );
 }
 
-export function EditorRail({ drafts, active, show }: {
+export function EditorRail({ drafts, active, show, closeAll }: {
   drafts: DraftSession[];
   active: string;
   show: (id: string) => void;
+  closeAll: () => void;
 }) {
   return <nav className="editor-rail" aria-label="Collapsed editors">
     <button className="drawer-toggle" aria-label="Show editors" title="Slide editors back in"
@@ -42,6 +50,7 @@ export function EditorRail({ drafts, active, show }: {
       {drafts.map(draft => <RailCard key={draft.card.cid} draft={draft}
         current={draft.card.cid === active} open={() => show(draft.card.cid)} />)}
     </div>
+    <CloseEditors closeAll={closeAll} />
   </nav>;
 }
 

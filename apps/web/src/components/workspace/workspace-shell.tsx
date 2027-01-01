@@ -1,12 +1,12 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { CollapseEditors, EditorDrawer, EditorRail } from './editor-drawer';
+import { CloseEditors, CollapseEditors, EditorDrawer, EditorRail } from './editor-drawer';
 import { CardDiffDialog } from './card-diff-dialog';
 import { PublishPanel, useCollectionGit } from './collection-git';
 import { useEditorView } from './editor-view';
 import { SiteHeader } from '../site-header';
-import { MessagesSquare, MessageSquarePlus, Plus, History, ListX } from 'lucide-react';
+import { MessagesSquare, MessageSquarePlus, Plus, History } from 'lucide-react';
 import {
   isDraftDirty,
   type DraftSession,
@@ -145,6 +145,9 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const collectionActions = useMemo(() => enabled && !isolated ? {
     activeEditor, openEditor, chooseCards, gathering: !!selection, selectedIds: selection?.ids ?? [], toggleSelection,
   } : null, [enabled, isolated, activeEditor, openEditor, chooseCards, selection, toggleSelection]);
+  const closeAll = () => {
+    void run({ type: 'editors.dismiss', ids: view.ids }).then(view.clear).catch(() => {});
+  };
   const close = (cid: string) => {
     const draft = current.current?.drafts[cid];
     if (!draft) return;
@@ -290,7 +293,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
               </ChatDirectoryContext.Provider>
             </div>
             {!hasEditor && !selection && !chat && active && state && (
-              <EditorRail drafts={view.ids.map(id => state.drafts[id])} active={active.card.cid}
+              <EditorRail closeAll={closeAll} drafts={view.ids.map(id => state.drafts[id])} active={active.card.cid}
                 show={cid => { view.show(cid); showEditor(); }} />
             )}
             {browsing && active && state && (
@@ -308,10 +311,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
                     onSelect={view.open}
                     onClose={close}
                   />
-                  <button className="close-editors" aria-label="Close all editors" title="Close all editors · keep drafts"
-                    onClick={() => void run({ type: 'editors.dismiss', ids: view.ids }).then(view.clear).catch(() => {})}>
-                    <ListX size={16} /><span>Close all</span>
-                  </button>
+                  <CloseEditors closeAll={closeAll} />
                 </div>}
                 <CardEditor threads={threads}
                   leadingAction={view.ids.length === 1 && <CollapseEditors hide={view.hide} />}
