@@ -341,8 +341,38 @@
   font-size: 11px;
   text-transform: capitalize;
 }
+.stats-row .color-property { flex: 0 0 100%; container-type: inline-size; }
 .color-choices {
-  font-size: 11px;
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  font-size: 12px;
+}
+.color-label { grid-column: 1 / -1; color: var(--color-muted); margin-bottom: 2px; }
+.color-choices button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+}
+.color-choices button:hover { background: var(--color-canvas); }
+.color-choices button[aria-pressed=true] {
+  background: #edf4f6;
+  color: var(--accent);
+  border-color: #87adb9;
+}
+.color-choices button svg { margin-left: auto; flex: none; }
+@container (min-width: 366px) {
+  .color-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 738px) {
+  .color-choices { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (pointer: coarse) {
+  .color-choices button { min-height: 44px; }
 }
 .rules-property {
   margin: 22px 0 30px;

@@ -23,9 +23,9 @@ import {
 } from '@kindred-paths/shared';
 import { LiveCardPreview } from '@/components/live-card-preview';
 import { EditorDialog } from './dialog';
-import { editorCommands, type EditorCommand } from './editor-commands';
+import { colorLabel, editorCommands, type EditorCommand } from './editor-commands';
 import { CostValue, ManaEditor } from './mana-editor';
-import { TagsEditor, TypesEditor } from './field-editors';
+import { ColorChoices, TagsEditor, TypesEditor } from './field-editors';
 import './editor.css';
 
 const labels: Record<EditorProperty, string> = {
@@ -339,6 +339,7 @@ export function CardEditor({
       form.current?.querySelector<HTMLInputElement>('[data-field="name"] input')?.select();
   }, [state.card.cid]);
   const property = (p: EditorProperty, children: React.ReactNode, className = '') => {
+    const label = p === 'givenColors' ? colorLabel(state.card.isToken) : labels[p];
     const changed =
       canonical(propertyValue(state.card, p, activeFace)) !==
       canonical(propertyValue(state.baseline, p, activeFace));
@@ -348,8 +349,8 @@ export function CardEditor({
         {changed && (
           <button
             className="property-revert"
-            title={`Revert ${labels[p]}`}
-            aria-label={`Revert ${labels[p]}`}
+            title={`Revert ${label}`}
+            aria-label={`Revert ${label}`}
             onClick={() => onChange({ type: 'revert', property: p, face: activeFace })}
           >
             <CornerUpLeft size={13} />
@@ -613,30 +614,9 @@ export function CardEditor({
             {f.givenColors !== undefined &&
               property(
                 'givenColors',
-                <div className="choice-row color-choices" role="group" aria-label="Color indicator">
-                  {['white', 'blue', 'black', 'red', 'green'].map((color) => (
-                    <label key={color}>
-                      <input
-                        type="checkbox"
-                        aria-label={`${color} color indicator`}
-                        checked={f.givenColors?.includes(color as 'white')}
-                        onChange={(e) =>
-                          set({
-                            property: 'givenColors',
-                            value: e.target.checked
-                              ? [...f.givenColors!, color]
-                              : f.givenColors!.filter((c) => c !== color),
-                          })
-                        }
-                      />
-                      {color[0].toUpperCase() === 'B' && color === 'black'
-                        ? 'B'
-                        : color === 'blue'
-                          ? 'U'
-                          : color[0].toUpperCase()}
-                    </label>
-                  ))}
-                </div>,
+                <ColorChoices colors={f.givenColors} token={state.card.isToken}
+                  onChange={value => set({ property: 'givenColors', value })} />,
+                'color-property',
               )}
           </div>
           {property(
@@ -916,7 +896,7 @@ export function CardEditor({
       )}
       {(notice || state.notice.length > 0) && (
         <div className="editor-notice" role="status">
-          <span>{notice || state.notice.join(' · ')}</span>
+          <span>{notice || state.notice.join(' · ').replaceAll('givenColors', colorLabel(state.card.isToken))}</span>
           {notice ? (
             <button aria-label="Dismiss notice" onClick={() => setNotice('')}>
               ×

@@ -148,6 +148,18 @@ try {
       await started;
     }
     await testManaEditor(editor);
+    await editor.getByRole('button', { name: 'Edit types and subtypes' }).click();
+    await editor.getByRole('checkbox', { name: 'Token' }).check();
+    await editor.keyboard.press('Escape');
+    const choices = editor.getByRole('group', { name: 'Token colors' });
+    const color = name => choices.getByRole('button', { name, exact: true });
+    await color('Blue').click();
+    await color('Black').click();
+    assert.deepEqual(await choices.locator('[aria-pressed=true]').evaluateAll(nodes => nodes.map(n => n.ariaLabel)), ['Blue', 'Black']);
+    await color('Colorless').click();
+    assert.equal(await choices.locator('[aria-pressed=true]').count(), 1);
+    assert.equal(await color('Colorless').getAttribute('aria-pressed'), 'true');
+    assert.ok(await choices.evaluate(el => el.scrollWidth <= el.clientWidth));
     if (width === 320) {
       // Overflow the strip. The active close button must be tappable without
       // Playwright scrolling it into view on our behalf.

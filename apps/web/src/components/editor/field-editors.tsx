@@ -1,12 +1,42 @@
 'use client';
 import { useState } from 'react';
+import { Check } from 'lucide-react';
+import { colorLabel } from './editor-commands';
+import { ManaSymbol } from '../mana-cost';
 import {
+  cardColors, capitalize, manaSymbolText, type CardColor,
   editorTypes,
   subtypeSuggestions,
   type SerializedCardFace,
   type SerializedCard,
   type FieldPatch,
 } from '@kindred-paths/shared';
+
+export function ColorChoices({ colors, token, onChange }: {
+  colors: CardColor[]; token?: boolean; onChange: (colors: CardColor[]) => void;
+}) {
+  const title = colorLabel(token);
+  return (
+    <div className="color-choices" role="group" aria-label={title}>
+      <div className="color-label">{title}</div>
+      {([...cardColors, 'colorless'] as const).map(color => {
+        const selected = color === 'colorless' ? !colors.length : colors.includes(color);
+        return (
+          <button key={color} type="button" aria-pressed={selected} aria-label={capitalize(color)}
+            onClick={() => {
+              if (color === 'colorless') {
+                if (colors.length) onChange([]);
+              } else onChange(selected ? colors.filter(c => c !== color) : [...colors, color]);
+            }}>
+            <ManaSymbol symbol={manaSymbolText(color)} />
+            {capitalize(color)}
+            {selected && <Check size={14} aria-hidden="true" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function TypesEditor({
   card,

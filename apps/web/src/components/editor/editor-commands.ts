@@ -24,10 +24,15 @@ export type EditorCommand = {
     | { type: 'compare' };
   disabled?: string;
 };
+export function colorLabel(token?: boolean) {
+  return token ? 'Token colors' : 'Color indicator';
+}
+
 export function editorCommands(state: DraftSession, face: number): EditorCommand[] {
   const layout = new Layout(state.card.layout);
   const target = layout.isDualFaceLayout() ? layout.faceLabel(face) : 'Card';
   const scope = (p: EditorProperty) => ['rarity', 'layout', 'collectorNumber', 'tags', 'artFocus'].includes(p) ? 'Card' : target;
+  const propertyLabel = (p: EditorProperty) => p === 'givenColors' ? colorLabel(state.card.isToken) : p;
   const properties = editorProperties.filter(p =>
     p !== 'artFocus' && !(face && layout.id === 'adventure' && ['art', 'setting'].includes(p)));
   return [
@@ -37,14 +42,14 @@ export function editorCommands(state: DraftSession, face: number): EditorCommand
     }] : []),
     ...properties.map((property) => ({
       id: `focus-${property}`,
-      label: `${scope(property)} · ${property === 'pt' ? 'Power / toughness' : property}`,
+      label: `${scope(property)} · ${property === 'pt' ? 'Power / toughness' : propertyLabel(property)}`,
       keywords:
         property === 'manaCost' ? 'mana cost' : property === 'givenColors' ? 'color indicator' : undefined,
       action: { type: 'focus' as const, property, face },
     })),
     ...properties.map((property) => ({
       id: `revert-${property}`,
-      label: `Revert ${property} · ${scope(property)}`,
+      label: `Revert ${propertyLabel(property)} · ${scope(property)}`,
       action: { type: 'revert' as const, property, face },
     })),
     ...cardLayouts.map((layout) => ({
