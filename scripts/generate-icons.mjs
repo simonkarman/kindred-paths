@@ -25,3 +25,6 @@ const header = Buffer.from([0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0, 0, 0, 0
 header.writeUInt32LE(bitmap.length, 14);
 await save('favicon.ico', Buffer.concat([header, bitmap]));
 await save('apple-touch-icon.png', await png(icon(0), 180));
+for (const size of [192, 512]) await save(`icon-${size}.png`, await png(favicon, size));
+// Leave the entire mark inside the central 80% diameter safe area for Android launchers.
+await save('maskable-512.png', await png(icon(0, 0.9), 512));

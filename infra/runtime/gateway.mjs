@@ -5,6 +5,10 @@ import { readCards, scoped, printed } from './state.mjs';
 
 // Shared by the gallery and editor. Only named public files bypass authentication.
 const publicAssets = new Map([
+  ['/manifest.webmanifest', 'application/manifest+json'],
+  ['/icon-192.png', 'image/png'],
+  ['/icon-512.png', 'image/png'],
+  ['/maskable-512.png', 'image/png'],
   ['/favicon.ico', 'image/x-icon'],
   ['/favicon-32.png', 'image/png'],
   ['/icon.svg', 'image/svg+xml'],

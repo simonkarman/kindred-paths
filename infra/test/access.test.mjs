@@ -84,6 +84,21 @@ test('guests cannot reach Next, AI, writes or out-of-scope images via any galler
     assert.equal(icon.headers.get('content-type'), type);
     assert.equal(icon.headers.get('set-cookie'), null);
   }
+  const manifest = await get('/manifest.webmanifest');
+  assert.equal(manifest.headers.get('content-type'), 'application/manifest+json');
+  const app = await manifest.json();
+  assert.equal(app.display, 'standalone');
+  assert.equal(new URL(app.start_url, manifest.url).pathname, '/');
+  assert.deepEqual(app.icons.map(icon => [icon.sizes, icon.purpose]), [
+    ['192x192', 'any'], ['512x512', 'any'], ['512x512', 'maskable'],
+  ]);
+  for (const icon of app.icons) {
+    const response = await get(new URL(icon.src, manifest.url).pathname);
+    assert.equal(response.headers.get('content-type'), icon.type);
+    const png = Buffer.from(await response.arrayBuffer());
+    assert.equal(png.toString('ascii', 1, 4), 'PNG');
+    assert.equal(png.readUInt32BE(16) + 'x' + png.readUInt32BE(20), icon.sizes);
+  }
   assert.equal((await get('/private.png')).status, 404);
   assert.equal((await get('/icon.svg', 'POST')).status, 401);
   const login = await get('/auth/login');
@@ -96,7 +111,10 @@ test('guests cannot reach Next, AI, writes or out-of-scope images via any galler
   assert.equal((await get('/auth/retry')).status, 403);
   const page = await get('/');
   assert.equal(page.headers.get('cache-control'), 'private, no-cache');
-  assert.doesNotMatch(await page.text(), /set:hrb|LAB|secret|demo000[1-9]/i);
+  const html = await page.text();
+  assert.ok(html.includes('rel="manifest" href="/manifest.webmanifest"'));
+  assert.ok(html.includes('href="/icon.svg"'));
+  assert.doesNotMatch(html, /set:hrb|LAB|secret|demo000[1-9]/i);
   for (const path of ['/sets', '/api/workspace', '/api/renderer/bootstrap', '/api/ai/models', '/api/editor/card/demo0002',
     '/card/demo0002', '/api/render/demo0002/0', '/api/render/demo0000/1', '/_next/data/cards.json']) {
     assert.equal((await get(path)).status, 404, path);

@@ -1,8 +1,11 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { assetPath } from '@/lib/asset-path';
 import './globals.css';
 
+export const viewport: Viewport = { themeColor: '#23566e' };
+
 export const metadata: Metadata = {
+  manifest: assetPath('/manifest.webmanifest'),
   title: {
     default: 'Kindred Paths',
     template: '%s - Kindred Paths',
