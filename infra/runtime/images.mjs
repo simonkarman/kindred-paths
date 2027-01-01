@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import { canonical, Layout } from '@kindred-paths/shared';
 
 export const digest = value => createHash('sha256').update(value).digest('hex');
@@ -94,5 +94,18 @@ export function images(client, bucket, rendererVersion, assets, render = generat
     return result;
   }
 
-  return { serve, thumbnails, preview };
+  // The MCP preview and gallery thumbnail are different S3 objects. Report
+  // thumbnail availability without sending the object key or any credentials.
+  async function thumbnailStatus(card, side) {
+    const object = key(card, side, 'thumb');
+    try {
+      const result = await client.send(new HeadObjectCommand(object));
+      return { cached: true, source: object.Key.startsWith('library/') ? 'import' : 'render',
+        bytes: result.ContentLength, updated: result.LastModified };
+    } catch (error) {
+      return { cached: error.$metadata?.httpStatusCode === 404 || error.name === 'NoSuchKey' ? false : null };
+    }
+  }
+
+  return { serve, thumbnails, preview, thumbnailStatus };
 }

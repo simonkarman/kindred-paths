@@ -90,7 +90,8 @@ export async function connect(req, res, { keys, origin, data, proxy, images }) {
   }
   const { exchange } = await import('@kindred-paths/mcp');
   const response = await exchange(new Request(origin + '/mcp', { method: 'POST', headers, body: bytes }), {
-    role, data, preview: images.preview, request: (url, init) => proxy(url.pathname + url.search, init),
+    role, data, preview: images.preview, thumbnailStatus: images.thumbnailStatus,
+    request: (url, init) => proxy(url.pathname + url.search, init),
   });
   for (const [name, value] of response.headers) {
     if (name === 'content-type' || name.startsWith('mcp-')) res.setHeader(name, value);

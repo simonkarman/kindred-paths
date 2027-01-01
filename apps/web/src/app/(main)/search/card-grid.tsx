@@ -52,7 +52,7 @@ function Result({ card, match, index, symbols, release }: { release: string; car
   const renderFace = dual ? face : 0;
   const name = card.faces[face].name;
   const symbol = symbols[String(card.tags?.set).toLowerCase() + '-' + card.rarity[0] + '.svg'];
-  const version = useMemo(() => cardPreviewKey(card) + release + (symbol ?? ''), [card, release, symbol]);
+  const version = useMemo(() => cardPreviewKey(card) + '&rv=' + release + (symbol ?? ''), [card, release, symbol]);
   const src = IS_STATIC_EXPORT
     ? assetPath(`/renders/${card.cid}-${renderFace}.thumb.webp`)
     : `/api/render/${card.cid}/${renderFace}?variant=thumb&v=${version}`;

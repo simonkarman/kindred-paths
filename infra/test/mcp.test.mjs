@@ -23,7 +23,7 @@ test('only signed-in editors can administer MCP keys, and every tool request che
   } }, 'test');
   const server = createServer(gateway({
     auth: { authorized: req => req.headers.cookie === 'editor' },
-    keys, origin, images: { preview: () => Buffer.from('preview') },
+    keys, origin, images: { preview: () => Buffer.from('preview'), thumbnailStatus: () => ({ cached: true }) },
     data: {
       load() {}, invalidate() {},
       save() {
@@ -108,7 +108,9 @@ test('only signed-in editors can administer MCP keys, and every tool request che
   assert.equal((await value(call(read, 'search_cards', { query: 'set:LAB' }))).cards[0].cid, card.cid);
   assert.deepEqual(await value(call(read, 'get_card', { cid: card.cid })), { card, version: 'v1' });
   assert.equal((await call(read, 'get_card_image', { cid: card.cid, face: 1 })).isError, true);
-  assert.equal((await call(read, 'get_card_image', { cid: card.cid })).content[0].type, 'image');
+  const picture = await call(read, 'get_card_image', { cid: card.cid });
+  assert.equal(picture.content[0].type, 'image');
+  assert.equal(JSON.parse(picture.content[1].text).thumbnail.cached, true);
   assert.equal((await call(read, 'validate_card', { card: { ...card, rarity: 'bad' } })).isError, true);
   assert.equal((await value(call(read, 'list_set_symbols', {}))).sets[0].code, 'LAB');
   const slot = { code: 'LAB', rarity: 'rare' };

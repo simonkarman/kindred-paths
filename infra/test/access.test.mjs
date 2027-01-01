@@ -245,7 +245,9 @@ test('edited thumbnails survive fresh workers, JSON reordering and UI releases, 
   const res = { setHeader(k, v) { headers[k] = v; }, writeHead() { return this; }, end() {} };
   const card = { cid: 'demo0001', tags: { 'art/zoom': 198 }, faces: [{ name: 'Dino' }] };
   const show = (worker, c) => worker.serve({ headers: {} }, res, c, 0, 'thumb', true);
+  assert.deepEqual(await make().thumbnailStatus(card, 0), { cached: false });
   await show(make(), card);
+  assert.equal((await make().thumbnailStatus(card, 0)).cached, true);
   await show(make(), { faces: card.faces, tags: card.tags, cid: card.cid });
   assert.equal(renders, 1);
   assert.equal(headers.Vary, 'Cookie');
