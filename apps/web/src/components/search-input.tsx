@@ -59,15 +59,21 @@ export function SearchInput({ value, onChange, onSubmit, onComposing }: Props) {
   useLayoutEffect(syncScroll, [value]);
 
   return <>
-    <span className="query-field">
+    <form className="query-field" role="search" onSubmit={event => {
+      event.preventDefault();
+      if (window.matchMedia('(pointer: coarse), (max-width: 760px)').matches) input.current?.blur();
+      onSubmit?.();
+    }}>
       <span ref={mirror} aria-hidden="true" className="query-colors">{highlight(value)}{value.match(/[ \t\u00a0]+$/)?.[0]}</span>
-      <input type="search" ref={input} aria-label="Search cards" placeholder="Search cards"
+      <input type="search" enterKeyHint="search" ref={input} aria-label="Search cards" placeholder="Search cards"
         title="Try set:kmr is:art · ⌘/Ctrl + F" value={value} spellCheck={false} autoComplete="off" autoCapitalize="off"
         onScroll={syncScroll} onChange={event => onChange(event.target.value)}
         onCompositionStart={event => onComposing?.(true, event.currentTarget.value)}
         onCompositionEnd={event => onComposing?.(false, event.currentTarget.value)}
-        onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) onSubmit?.(); }} />
-    </span>
+        onKeyDown={event => {
+          if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault();
+        }} />
+    </form>
     {value && <button type="button" className="query-clear" aria-label="Clear search"
       onClick={() => { onChange(''); input.current?.focus(); }}><X size={15} /></button>}
   </>;

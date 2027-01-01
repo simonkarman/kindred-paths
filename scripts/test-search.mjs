@@ -115,6 +115,9 @@ try {
   await menu.press('Escape');
   assert.equal(await menu.getAttribute('aria-expanded'), 'false');
   await input.fill('set:KMR');
+  assert.equal(await input.getAttribute('enterkeyhint'), 'search');
+  await input.press('Enter');
+  assert.equal(await input.evaluate(el => document.activeElement === el), false);
   await page.locator('.brand').click();
   await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('q') === 'set:KMR');
   assert.equal(await input.inputValue(), 'set:KMR');
