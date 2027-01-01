@@ -1,0 +1,92 @@
+.editor-dialog:has(.mana-editor) {
+  width: min(476px, calc(100vw - 20px));
+  border-radius: 11px;
+  padding: 14px clamp(14px, 4vw, 22px) 10px;
+}
+.editor-dialog:has(.mana-editor) .dialog-heading { margin-bottom: 5px; }
+.mana-undo, .mana-editor button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 6px;
+  min-height: 36px;
+  padding-inline: 9px;
+  touch-action: manipulation;
+}
+.mana-undo { margin-left: auto; margin-right: 8px; }
+.mana-undo:enabled:hover, .mana-editor button:enabled:hover { background: var(--color-canvas); }
+.mana-editor button:enabled:active { box-shadow: inset 0 0 0 1px var(--accent); }
+.mana-preview, .mana-current, .mana-footer, .mana-entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.mana-preview {
+  justify-content: space-between;
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: 16px;
+}
+.mana-name { font: 400 23px/1.25 var(--heading); overflow-wrap: anywhere; }
+.mana-current { min-height: 44px; font-size: 13px; color: var(--color-muted); }
+.mana-current button, .mana-tray button { min-width: 44px; min-height: 44px; padding: 0; }
+.mana-current button:not(.mana-copy) { position: relative; min-width: 36px; }
+.mana-current button:not(.mana-copy)::after {
+  content: '−';
+  position: absolute;
+  top: 0;
+  right: -1px;
+  width: 14px;
+  height: 14px;
+  color: var(--color-muted);
+  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  font: 600 12px/12px system-ui;
+}
+.mana-current .mana-copy { min-width: 32px; }
+.mana-editor p, .mana-editor label {
+  display: block;
+  font-size: 12px;
+  color: var(--color-muted);
+  margin: 11px 0 5px;
+}
+.mana-basic, .mana-tray { display: flex; flex-wrap: wrap; gap: 2px; }
+.mana-hybrids {
+  display: grid;
+  grid-template-columns: repeat(5, 44px);
+}
+.mana-footer { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--color-line); }
+.mana-footer button:first-child { margin-left: -9px; }
+.mana-footer button:last-child { margin-left: auto; margin-right: -6px; }
+.mana-entry { flex-wrap: nowrap; gap: 10px; }
+.mana-editor .mana-entry input {
+  flex: 1;
+  background: var(--color-canvas);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  padding: 0 10px;
+  height: 44px;
+  font: 16px ui-monospace, monospace;
+}
+.mana-entry .mana-apply, .mana-entry .mana-apply:enabled:hover {
+  background: var(--accent);
+  color: white;
+  height: 44px;
+  padding-inline: 16px;
+}
+.mana-editor [role="alert"] { color: #a73721; }
+@media (max-width: 465px) {
+  .mana-preview { flex-direction: column; align-items: flex-start; }
+  .mana-footer button { padding-inline: 6px; }
+  .mana-footer button:first-child { margin-left: -6px; }
+}
+@media (pointer: coarse) {
+  .mana-current button:not(.mana-copy), .mana-current .mana-copy, .mana-undo,
+  .mana-footer button, .editor-dialog:has(.mana-editor) .quiet-button { min-width: 44px; min-height: 44px; }
+}

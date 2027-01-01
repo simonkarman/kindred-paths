@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+
+export async function testManaEditor(page) {
+  const base = new URL(page.url()).origin;
+  const draft = async () => JSON.parse(await page.locator('[data-editor-cid]').getAttribute('data-draft'));
+  await page.getByRole('button', { name: 'Edit mana cost' }).click();
+  const mana = page.getByRole('dialog', { name: 'Mana cost' });
+  const button = name => mana.getByRole('button', { name, exact: true });
+  const cost = async () => (await draft()).faces[0].manaCost;
+  const paste = async text => {
+    await page.evaluate(async value => navigator.clipboard.writeText(value), text);
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+v' : 'Control+v');
+  };
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: base });
+  await paste('2WU');
+  assert.deepEqual(await cost(), { generic: 2, white: 1, blue: 1 });
+  assert.ok(await mana.evaluate(el => el.scrollWidth <= el.clientWidth));
+  await button('No cost').click();
+  assert.equal(await cost(), undefined);
+  await button('Zero cost {0}').click();
+  assert.deepEqual(await cost(), {});
+  await button('Add blue').click();
+  await button('Add white/blue').click();
+  await button('Add generic').click();
+  await button('Add generic').click();
+  assert.deepEqual(await cost(), { blue: 1, 'white/blue': 1, generic: 2 });
+  await button('Remove generic').click();
+  assert.equal((await cost()).generic, 1);
+  await button('Undo').click();
+  assert.equal((await cost()).generic, 2);
+  await button('Copy mana cost').click();
+  await button('Copied').waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '{2}{W/U}{U}');
+  await button('Remove blue').click();
+  await paste('{3}{U/B}WR');
+  assert.deepEqual(await cost(), { generic: 3, 'blue/black': 1, white: 1, red: 1 });
+  await paste('2W/');
+  await mana.getByRole('alert').waitFor();
+  assert.deepEqual(await cost(), { generic: 3, 'blue/black': 1, white: 1, red: 1 });
+  await button('Undo').click();
+  assert.deepEqual(await cost(), { generic: 2, 'white/blue': 1 });
+  await button('Type cost').click();
+  const entry = mana.getByRole('textbox');
+  assert.equal(await entry.inputValue(), '{2}{W/U}');
+  await entry.fill('2W/');
+  assert.equal(await button('Apply').isDisabled(), true);
+  await entry.fill('x2WUr');
+  await entry.press('Enter');
+  assert.deepEqual(await cost(), { x: 1, generic: 2, white: 1, blue: 1, red: 1 });
+  await button('Type cost').click();
+  await paste('G/U2');
+  assert.deepEqual(await cost(), { generic: 2, 'green/blue': 1 });
+  await page.keyboard.press('Escape');
+  await mana.waitFor({ state: 'hidden' });
+}

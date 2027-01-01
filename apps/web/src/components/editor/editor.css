@@ -780,23 +780,6 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
-.mana-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin: 16px 0;
-}
-.mana-grid label {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-}
-.mana-grid input {
-  width: 46px;
-  border: 1px solid var(--color-line);
-  border-radius: 5px;
-  padding: 5px;
-}
 .subtype-list {
   display: flex;
   gap: 7px;

@@ -6,12 +6,16 @@ export function EditorDialog({
   onClose,
   wide = false,
   initialFocus,
+  actions,
+  onPaste,
 }: {
   title: string;
   children: React.ReactNode;
   onClose: () => void;
   wide?: boolean;
   initialFocus?: string;
+  actions?: React.ReactNode;
+  onPaste?: React.ClipboardEventHandler<HTMLDialogElement>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -31,6 +35,7 @@ export function EditorDialog({
       ref={ref}
       className={`editor-dialog ${wide ? 'wide' : ''}`}
       aria-label={title}
+      onPaste={onPaste}
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
@@ -42,6 +47,7 @@ export function EditorDialog({
     >
       <div className="dialog-heading">
         <strong>{title}</strong>
+        {actions}
         <button className="quiet-button" aria-label={`Close ${title}`} onClick={onClose}>
           ×
         </button>

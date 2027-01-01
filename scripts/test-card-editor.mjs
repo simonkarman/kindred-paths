@@ -1,3 +1,4 @@
+import { testManaEditor } from './test-mana-editor.mjs';
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -71,14 +72,7 @@ try {
   assert.equal((await draft()).faces[1].name, 'Other Side');
   await command('revert entire');
   assert.equal((await draft()).layout, 'normal');
-  // Blue and blue hybrids keep their correct distinct symbol.
-  await page.getByRole('button', { name: 'Edit mana cost' }).click();
-  await page.getByRole('spinbutton', { name: 'blue mana', exact: true }).fill('2');
-  assert.equal(
-    await page.getByRole('spinbutton', { name: 'blue mana', exact: true }).locator('..').innerText(),
-    'U',
-  );
-  await page.keyboard.press('Escape');
+  await testManaEditor(page);
   await command('revert entire');
   // Typed blocks, reminder commands and face-specific navigation.
   await command('add inline-reminder');

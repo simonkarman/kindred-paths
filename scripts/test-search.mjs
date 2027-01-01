@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { testManaEditor } from './test-mana-editor.mjs';
 
 const origin = process.env.KP_TEST_ORIGIN ?? 'http://127.0.0.1:4682';
 if (new URL(origin).hostname !== '127.0.0.1') throw new Error('Use an isolated local gallery');
@@ -55,6 +56,8 @@ try {
   assert.ok(Math.abs(left - await mirror.evaluate(i => i.scrollLeft)) <= 2);
   await page.getByRole('button', { name: 'Clear search' }).click();
   await check('', 0);
+  const card = await page.locator('.collection-card a').first().getAttribute('href');
+  const cid = new URL(card, origin).pathname.split('/').pop();
   await page.setViewportSize({ width: 375, height: 812 });
   assert.ok((await input.boundingBox()).width > 190);
   const menu = page.getByRole('button', { name: 'Settings' });
@@ -68,4 +71,13 @@ try {
   assert.equal(await input.inputValue(), 'set:KMR');
   assert.deepEqual(errors, []);
   console.log('Search caret, highlights, history, scrolling and public collection passed');
+
+  // Use the isolated editor so the clipboard checks never persist changes to the collection.
+  for (const width of [1360, 320]) {
+    const editor = await browser.newPage({ viewport: { width, height: 812 }, hasTouch: width < 500 });
+    await editor.goto(origin + '/editor?cid=' + encodeURIComponent(cid));
+    await testManaEditor(editor);
+    await editor.close();
+  }
+  console.log('Mana entry, ordering, paste, copy and undo passed');
 } finally { await browser.close(); }

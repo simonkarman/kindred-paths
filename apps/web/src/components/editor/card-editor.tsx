@@ -24,7 +24,8 @@ import {
 import { LiveCardPreview } from '@/components/live-card-preview';
 import { EditorDialog } from './dialog';
 import { editorCommands, type EditorCommand } from './editor-commands';
-import { CostValue, ManaEditor, TagsEditor, TypesEditor } from './field-editors';
+import { CostValue, ManaEditor } from './mana-editor';
+import { TagsEditor, TypesEditor } from './field-editors';
 import './editor.css';
 
 const labels: Record<EditorProperty, string> = {
@@ -919,9 +920,8 @@ export function CardEditor({
         </EditorDialog>
       )}
       {dialog === 'mana' && (
-        <EditorDialog title="Mana cost" onClose={() => setDialog(null)}>
-          <ManaEditor face={f} set={set} />
-        </EditorDialog>
+        <ManaEditor key={activeFace} face={f} set={set} onClose={() => setDialog(null)}
+          onUndo={() => onChange({ type: 'undo' })} />
       )}
       {dialog === 'types' && (
         <EditorDialog title="Type line" initialFocus={dialogTarget} onClose={() => setDialog(null)}>
