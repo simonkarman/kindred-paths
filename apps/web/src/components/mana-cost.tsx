@@ -46,15 +46,15 @@ export function ManaSymbol({ symbol, size = 'md' }: { symbol: string; size?: 'sm
     size === 'sm'
       ? 'h-[1.45em] w-[1.45em] mx-px align-[0.04em] text-[0.78em]'
       : 'h-5 w-5 text-xs';
-  const hybrid = splitHybrid(symbol);
+  const hybrid = splitHybrid(symbol.toLowerCase());
   if (hybrid) {
     const [colorA, colorB] = hybrid;
     return (
       <span
-        className={`inline-flex items-center justify-center rounded-full border border-navy-300 text-center font-bold uppercase leading-none text-navy-900 ${dimensions} ${size === 'sm' ? 'text-[0.62em]' : ''}`}
+        className={`inline-flex items-center justify-center rounded-full border border-navy-300 text-center font-bold uppercase leading-none text-navy-900 shrink-0 align-middle ${size === 'sm' ? 'size-[1.55em] mx-px' : 'size-6'}`}
         style={{ background: `linear-gradient(135deg, ${colorFor(colorA)} 50%, ${colorFor(colorB)} 50%)` }}
       >
-        {colorA}/{colorB}
+        <span className={size === 'sm' ? 'text-[0.59em]' : 'text-[9.5px]'}>{colorA}/{colorB}</span>
       </span>
     );
   }

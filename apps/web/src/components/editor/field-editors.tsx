@@ -47,7 +47,7 @@ export function CostValue({ face }: { face: SerializedCardFace }) {
       : Array.from({ length: Math.min(count, 20) }, () => short(key));
   });
   return (
-    <span className="inline-flex gap-1">
+    <span className="inline-flex items-center gap-1">
       {(entries.length ? entries : ['0']).map((v, i) => (
         <ManaSymbol key={i} symbol={v} />
       ))}
