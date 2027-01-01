@@ -121,6 +121,21 @@ export function CardEditor({
     }
   }, [state.card, activeFace]);
   const dirty = isDraftDirty(state);
+  // Only the phone layout scrolls the preview and fields together. Reading
+  // a saved card there needs no CardConjurer session, even when flipping it.
+  const [previewMode, setPreviewMode] = useState<'measure' | 'browse' | 'live'>('measure');
+  const startPreview = () => setPreviewMode('live');
+  useEffect(() => {
+    if (previewMode === 'live') return;
+    if (dirty || previewGeneration) { startPreview(); return; }
+    const fields = form.current!;
+    const observer = new ResizeObserver(() => {
+      if (getComputedStyle(fields).overflowY !== 'visible') startPreview();
+      else setPreviewMode(mode => mode === 'measure' ? 'browse' : mode);
+    });
+    observer.observe(fields.parentElement!);
+    return () => observer.disconnect();
+  }, [dirty, previewGeneration, previewMode, activeFace]);
   const [copied, setCopied] = useState('');
   useEffect(() => {
     if (!copied) return;
@@ -433,11 +448,15 @@ export function CardEditor({
           ))}
         </div>
       )}
-      <div className="editor-body">
+      <div className="editor-body" onScroll={event => {
+        if (previewMode !== 'live' && event.currentTarget.scrollTop > 16) startPreview();
+      }}>
         <aside className="editor-preview">
           <div className="editor-preview-images" data-active-face={activeFace}>
             <LiveCardPreview
               key={previewGeneration}
+              mode={dirty || previewGeneration ? 'live' : previewMode}
+              onSavedError={startPreview}
               card={state.card}
               savedCard={state.isNew ? undefined : state.baseline} dirty={dirty}
               activeFace={activeFace}
@@ -445,7 +464,7 @@ export function CardEditor({
             />
           </div>
         </aside>
-        <div className="editor-form" ref={form} key={activeFace}>
+        <div className="editor-form" ref={form} key={activeFace} onFocus={startPreview}>
           {context && (
             <p className="editor-advisory" role="status">
               {editorContextFeedback(state.card, context)}

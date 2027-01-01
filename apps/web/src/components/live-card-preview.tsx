@@ -6,26 +6,42 @@ import { Layout, type SerializedCard } from '@kindred-paths/shared';
 import { BrowserPreview, draftToRenderables, type Renderable, type SetMetadata, type PreviewResult } from '@kindred-paths/renderer/cardconjurer/browser';
 
 // Match the gallery URL so an already decoded card can cover renderer startup.
-function SavedFace({ url, selected }: { url: string; selected?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img className="absolute inset-0 h-full w-full" src={url} alt=""
-      loading={selected ? 'eager' : 'lazy'} onError={() => setFailed(true)} />
-  );
+type PreviewMode = 'measure' | 'browse' | 'live';
+type SavedImage = { thumb: string; detail: string };
+function SavedFace({ urls, selected, browse, onError }: {
+  urls: SavedImage; selected?: boolean; browse: boolean; onError?: () => void;
+}) {
+  const [thumb, setThumb] = useState<'pending' | 'loaded' | 'failed'>('pending');
+  const [detail, setDetail] = useState<'idle' | 'loading' | 'loaded'>('idle');
+  // Keep the sharper image in place through the transition to live rendering.
+  useEffect(() => {
+    if (browse && selected && detail === 'idle') setDetail('loading');
+  }, [browse, selected, detail]);
+  if (thumb === 'failed') return null;
+  return <>
+    {thumb === 'pending' && detail !== 'loaded' && <div className="card-skeleton absolute inset-0" />}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img className="absolute inset-0 h-full w-full" src={urls.thumb} alt=""
+      loading={selected ? 'eager' : 'lazy'} onLoad={() => setThumb('loaded')}
+      onError={() => { setThumb('failed'); onError?.(); }} />
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {detail !== 'idle' && <img className={`absolute inset-0 h-full w-full ${detail === 'loaded' ? '' : 'opacity-0'}`}
+      src={urls.detail} alt="" onLoad={() => setDetail('loaded')} />}
+  </>;
 }
 
-function PreviewFace({ value, index, label, paused, selected, nativeSize, onSelect, savedUrl, dirty }: {
-  savedUrl?: string; dirty?: boolean;
+function PreviewFace({ value, index, label, paused, selected, nativeSize, onSelect, saved, dirty, mode, onSavedError }: {
+  saved?: SavedImage; dirty?: boolean; mode: PreviewMode; onSavedError?: () => void;
   value?: Renderable; index: number; label: string; paused?: string; nativeSize?: boolean; selected?: boolean; onSelect?: () => void;
 }) {
+  const deferred = mode !== 'live';
   const canvas = useRef<HTMLCanvasElement>(null);
   const session = useRef<BrowserPreview | null>(null);
   const [status, setStatus] = useState('Preparing preview…');
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (deferred) return;
     const display = canvas.current!;
     // Chromium can alias fine strokes when CSS shrinks a 2010px canvas to a small
     // panel. Downsample from the original once per edit or resize, at display density.
@@ -54,23 +70,24 @@ function PreviewFace({ value, index, label, paused, selected, nativeSize, onSele
     }, error => { setFailed(true); setStatus(error.message); });
     session.current = preview;
     return () => { observer.disconnect(); preview.dispose(); session.current = null; };
-  }, [nativeSize]);
+  }, [nativeSize, deferred]);
   useEffect(() => {
+    if (deferred) return;
     if (value) { setStatus(ready ? 'Updating preview…' : 'Preparing preview…'); session.current?.update(value); }
     else { session.current?.invalidate(); setStatus(paused ? 'Preview paused · last image retained' : 'Loading preview context…'); }
     // ready is presentation state, not a rendering dependency.
-  }, [value, paused]);
+  }, [value, paused, deferred]);
   return <figure className="min-w-0 flex-1" aria-label={`${label} preview`} data-selected={selected}>
     <div className="relative aspect-[2010/2814] overflow-hidden rounded-lg bg-white">
-      {!ready && <div className="absolute inset-0 grid place-items-center p-5 text-center text-sm text-muted">{status}</div>}
-      {!ready && savedUrl && <SavedFace key={savedUrl} url={savedUrl} selected={selected} />}
-      {!ready && savedUrl && dirty && (
+      {!ready && !deferred && <div className="absolute inset-0 grid place-items-center p-5 text-center text-sm text-muted">{status}</div>}
+      {!ready && saved && <SavedFace key={saved.thumb} urls={saved} selected={selected} browse={mode === 'browse'} onError={onSavedError} />}
+      {!ready && saved && dirty && (
         <span className="absolute left-2 top-2 rounded bg-white/95 px-2 py-1 text-xs text-muted">Saved version</span>
       )}
       <canvas ref={canvas} data-preview-face={index} data-input={value ? JSON.stringify(value) : undefined} aria-label={`${label} card image`} className={`h-full w-full ${ready ? '' : 'invisible'}`} />
       {onSelect && <button type="button" className="absolute inset-0 rounded-xl" aria-label={`Edit ${label.toLowerCase()}`} aria-pressed={selected} onClick={onSelect} />}
     </div>
-    <figcaption data-attention={failed || !!paused} className="mt-3 flex flex-wrap justify-between gap-1 text-xs text-muted"><span>{label}</span><span role="status">{status}</span></figcaption>
+    <figcaption data-attention={failed || !!paused} className="mt-3 flex flex-wrap justify-between gap-1 text-xs text-muted"><span>{label}</span><span role="status">{deferred ? 'Saved card' : status}</span></figcaption>
     {failed && <button className="mt-2 text-xs font-medium text-navy-700 underline" onClick={() => {
       if (value) { setFailed(false); setStatus('Retrying preview…'); session.current?.update(value); }
     }}>Retry preview</button>}
@@ -78,7 +95,8 @@ function PreviewFace({ value, index, label, paused, selected, nativeSize, onSele
 }
 
 /** Saved images are only placeholders. Live rendering always uses the current draft. */
-export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSelect, nativeSize }: {
+export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSelect, nativeSize, mode = 'live', onSavedError }: {
+  mode?: PreviewMode; onSavedError?: () => void;
   card: SerializedCard; savedCard?: SerializedCard; dirty?: boolean; nativeSize?: boolean;
   activeFace?: number; onFaceSelect?: (index: number) => void;
 }) {
@@ -86,20 +104,25 @@ export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSele
     if (!savedCard || savedCard.cid !== card.cid) return [];
     const key = cardPreviewKey(savedCard);
     const sides = new Layout(savedCard.layout).isDualRenderLayout() ? 2 : 1;
-    return Array.from({ length: sides }, (_, i) => `/api/render/${savedCard.cid}/${i}?variant=thumb&v=${key}`);
+    const detail = process.env.NEXT_PUBLIC_KP_HOSTED === '1' ? 'preview' : 'png';
+    return Array.from({ length: sides }, (_, i) => ({
+      thumb: `/api/render/${savedCard.cid}/${i}?variant=thumb&v=${key}`,
+      detail: `/api/render/${savedCard.cid}/${i}?variant=${detail}&v=${key}`,
+    }));
   }, [savedCard, card.cid]);
   const [context, setContext] = useState<{ key: string; sets: SetMetadata[] }>();
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
   const contextKey = JSON.stringify({ tags: { set: card.tags?.set, author: card.tags?.author }, rarity: card.rarity });
   useEffect(() => {
+    if (mode !== 'live') return;
     const controller = new AbortController();
     appFetch('/api/renderer/context', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: contextKey, signal: controller.signal })
       .then(async response => { if (!response.ok) throw new Error('Could not load preview context'); return response.json(); })
       .then(sets => { setContext({ key: contextKey, sets }); setError(undefined); })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
-  }, [contextKey, retry]);
+  }, [contextKey, retry, mode]);
   const { values, renderError } = useMemo(() => {
     if (context?.key === contextKey) {
       try { return { values: draftToRenderables(card, context.sets), renderError: error }; }
@@ -110,7 +133,8 @@ export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSele
   const count = new Layout(card.layout).isDualRenderLayout() ? 2 : 1;
   return <div className="w-full" data-live-preview>
     <div className="flex items-start justify-center gap-4">
-      {Array.from({ length: count }, (_, i) => <PreviewFace key={`${card.cid}-${i}`} value={values[i]} index={i} paused={renderError} savedUrl={savedUrls[i]} dirty={dirty}
+      {Array.from({ length: count }, (_, i) => <PreviewFace key={`${card.cid}-${i}`} value={values[i]} index={i} paused={renderError}
+        saved={savedUrls[i]} dirty={dirty} mode={mode} onSavedError={onSavedError}
         nativeSize={nativeSize} selected={count === 1 || activeFace === i} onSelect={count > 1 && onFaceSelect ? () => onFaceSelect(i) : undefined}
         label={count === 2 ? i === 0 ? 'Front face' : 'Back face' : card.layout === 'adventure' ? 'Main face + adventure' : 'Card'} />)}
     </div>

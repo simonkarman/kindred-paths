@@ -106,10 +106,17 @@ try {
   // Use the isolated editor so the clipboard checks never persist changes to the collection.
   for (const width of [1360, 320]) {
     const editor = await browser.newPage({ viewport: { width, height: 812 }, hasTouch: width < 500 });
+    const rendererCalls = [];
+    editor.on('request', request => {
+      if (request.url().includes('/api/renderer/')) rendererCalls.push(new URL(request.url()).pathname);
+    });
+    await editor.route('**/api/render/**', route => route.fulfill({
+      contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="14"/>',
+    }));
     await editor.goto(origin + '/editor?cid=' + encodeURIComponent(cid));
     if (width === 320) {
       const region = editor.locator('.editor-body');
-      await region.waitFor();
+      await region.locator('figure[data-selected=true] img').last().evaluate(image => image.decode());
       const bounds = await region.evaluate(body => {
         const card = body.querySelector('figure[data-selected=true] canvas').getBoundingClientRect();
         return { width: card.width, bottom: card.bottom, end: body.getBoundingClientRect().bottom,
@@ -117,6 +124,10 @@ try {
       });
       assert.ok(bounds.width >= 240 && bounds.bottom <= bounds.end, JSON.stringify(bounds));
       assert.ok(bounds.scrolls && bounds.fits, JSON.stringify(bounds));
+      assert.deepEqual(rendererCalls, [], 'Reading a saved card should not start a renderer');
+      const started = editor.waitForRequest('**/api/renderer/context');
+      await region.evaluate(body => { body.scrollTop = 100; });
+      await started;
     }
     await testManaEditor(editor);
     await editor.close();
