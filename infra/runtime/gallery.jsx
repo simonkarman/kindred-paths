@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Search, X, RotateCw } from 'lucide-react';
-import { Layout, filterCardsBasedOnSearchWithFaces } from '@kindred-paths/shared';
+import { cardHref, Layout, filterCardsBasedOnSearchWithFaces } from '@kindred-paths/shared';
 import { SearchInput } from '../../apps/web/src/components/search-input';
 import { useGalleryImage } from '../../apps/web/src/components/use-gallery-image';
 import { CardSkeleton } from '../../apps/web/src/components/card-skeleton';
@@ -40,10 +40,16 @@ function Inspect({ card, start, close }) {
 
 function Gallery() {
   const [search, filter] = useState(new URLSearchParams(location.search).get('q') ?? '');
-  const [selected, select] = useState({ cid: location.pathname.split('/')[2], side: 0 });
+  const currentLink = () => {
+    const cid = location.pathname.split('/')[2];
+    const card = cards.find(c => c.cid === cid);
+    const back = card && new Layout(card.layout).isDualRenderLayout() && new URLSearchParams(location.search).get('face') === '1';
+    return { cid, side: back ? 1 : 0 };
+  };
+  const [selected, select] = useState(currentLink);
   useEffect(() => {
     const sync = () => {
-      select({ cid: location.pathname.split('/')[2], side: history.state?.side ?? 0 });
+      select(currentLink());
       filter(new URLSearchParams(location.search).get('q') ?? '');
     };
     addEventListener('popstate', sync);
@@ -70,7 +76,7 @@ function Gallery() {
       {!results.length ? <p>No cards found.</p> :
         results.map(({ card, matchingFaceIndices }) => {
           const side = new Layout(card.layout).isDualRenderLayout() ? matchingFaceIndices[0] ?? 0 : 0;
-          const href = '/card/' + card.cid;
+          const href = cardHref(card.cid, card.faces[0].name, side);
           return <a href={href} key={card.cid} onClick={event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();

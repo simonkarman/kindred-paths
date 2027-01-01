@@ -16,7 +16,7 @@ const publicAssets = new Map([
 ]);
 
 const renderPath = /^\/api\/render\/([a-z0-9]{8})\/([01])$/;
-const cardPath = /^\/card\/([a-z0-9]{8})\/?$/;
+const cardPath = /^\/card\/([a-z0-9]{8})(?:\/[^/]+)?\/?$/;
 const ai = new Set(['/api/ai/models', '/api/editor/ai', '/api/workspace/chat']);
 
 function reject(res, status = 404) {

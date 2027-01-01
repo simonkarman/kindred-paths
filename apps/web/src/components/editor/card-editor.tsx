@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, CircleHelp, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
 import {
   Card,
+  cardHref,
   Layout,
   editorContextFeedback,
   type EditorContext,
@@ -146,8 +147,7 @@ export function CardEditor({
   }, [copied]);
   const copy = async (kind: 'id' | 'url') => {
     const cid = state.card.cid;
-    const url = new URL('/card/' + cid, window.location.origin);
-    if (activeFace) url.searchParams.set('face', String(activeFace));
+    const url = new URL(cardHref(cid, state.card.faces[0].name, activeFace), window.location.origin);
     const text = kind === 'id' ? cid : url.href;
     try {
       await navigator.clipboard.writeText(text);

@@ -10,7 +10,7 @@ const steps: Step[] = [
     title: 'Explore Harbor',
     text: 'Eight sample cards live in a separate collection. Click an image to open its editor. Click the logo for the gallery. Flip Tide Reader to meet Harbor Leviathan.',
     tip: 'You can edit, save and revert these examples. Your real collection stays separate. Use the menu above to jump ahead.',
-    links: [['Set directory', '/sets'], search, ['Tide Reader', '/card/demo0002']],
+    links: [['Set directory', '/sets'], search, ['Tide Reader', '/card/demo0002/tide-reader']],
   },
   {
     title: 'Find a face',

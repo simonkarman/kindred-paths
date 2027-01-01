@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { LayoutGrid, List } from 'lucide-react';
-import { filterCardsBasedOnSearchWithFaces, Layout, renderTypeLine, type SerializedCard } from '@kindred-paths/shared';
+import { cardHref, filterCardsBasedOnSearchWithFaces, Layout, renderTypeLine, type SerializedCard } from '@kindred-paths/shared';
 import { useCollectionActions } from '@/components/workspace/model';
 import { cardPreviewKey } from '@/lib/card-preview-key';
 import { useGalleryImage } from '@/components/use-gallery-image';
@@ -56,7 +56,7 @@ function Result({ card, match, index, symbols, release }: { release: string; car
   const src = IS_STATIC_EXPORT
     ? assetPath(`/renders/${card.cid}-${renderFace}.thumb.webp`)
     : `/api/render/${card.cid}/${renderFace}?variant=thumb&v=${version}`;
-  const href = '/card/' + card.cid + (face ? '?face=' + face : '');
+  const href = cardHref(card.cid, card.faces[0].name, face);
   const selected = workspace?.selectedIds.includes(card.cid);
   const edit = () => workspace?.openEditor(card.cid, false, face);
   const open = (event: { preventDefault(): void }) => {

@@ -92,7 +92,16 @@ try {
   await page.getByRole('button', { name: 'Clear search' }).click();
   await check('', 0);
   const card = await page.locator('.collection-card a').first().getAttribute('href');
-  const cid = new URL(card, origin).pathname.split('/').pop();
+  const [, , cid, slug] = new URL(card, origin).pathname.split('/');
+  assert.equal(slug, 'lantern-courier');
+  const linked = await browser.newPage();
+  await linked.route('**/api/render/**', route => route.abort());
+  for (const suffix of ['/previous-name', '']) {
+    await linked.goto(origin + '/card/' + cid + suffix);
+    await linked.locator('[data-editor-cid="' + cid + '"]').waitFor();
+    await linked.waitForURL(origin + '/');
+  }
+  await linked.close();
   const openCard = async () => {
     await page.locator('.collection-card a').first().click();
     await page.getByRole('button', { name: 'Hide editors' }).waitFor();

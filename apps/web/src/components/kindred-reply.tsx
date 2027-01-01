@@ -2,7 +2,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CircleHelp, LoaderCircle } from 'lucide-react';
 import Link from 'next/link';
-import type { ScryfallLookup } from '@kindred-paths/shared';
+import { cardHref, type ScryfallLookup } from '@kindred-paths/shared';
 import { ManaSymbol } from './mana-cost';
 import { EditorDialog } from './editor/dialog';
 
@@ -30,7 +30,7 @@ function references(text: string, sources?: ScryfallLookup[]) {
           target="_blank" rel="noopener noreferrer" title={match ? 'View Scryfall source' : 'Search Scryfall'}>{label} ↗</a>;
       }
       // Older short references can be looked up by name. Current local IDs are eight characters.
-      return <Link key={i} href={id.length === 8 ? '/card/' + id.toLowerCase() : '/search?q=' + encodeURIComponent(label)}>{label}</Link>;
+      return <Link key={i} href={id.length === 8 ? cardHref(id.toLowerCase(), label) : '/search?q=' + encodeURIComponent(label)}>{label}</Link>;
     });
 }
 

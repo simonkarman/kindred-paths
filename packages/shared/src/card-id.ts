@@ -22,3 +22,13 @@ export const getCidFromFilename = (filename: string, extension = 'json'): CardId
 export const computeFilename = (slug: string, cid: CardId, extension = 'json'): string => {
   return `${slug}--${cid}.${extension}`;
 };
+
+// The readable part is decorative. Only cid identifies a card, even after a rename.
+export function cardNameSlug(name: string): string {
+  return name.normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
+    .replace(/['’]/g, '').replace(/[^\p{Letter}\p{Number}]+/gu, '-').replace(/^-|-$/g, '') || 'card';
+}
+
+export function cardHref(cid: CardId, name: string, face = 0): string {
+  return '/card/' + cid + '/' + encodeURIComponent(cardNameSlug(name)) + (face ? '?face=' + face : '');
+}

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { isDraftDirty, type DraftSession, type ChatBlock } from '@kindred-paths/shared';
+import { cardHref, isDraftDirty, type DraftSession, type ChatBlock } from '@kindred-paths/shared';
 import { LiveCardPreview } from '../live-card-preview';
 /** Small secondary previews settle after typing; the main editor remains immediate. */
 export function WorkspaceCardImage({ cid, draft }: { cid: string; draft?: DraftSession }) {
@@ -35,6 +35,17 @@ export function CardReference({
   draft?: DraftSession;
   onOpen: (cid: string) => void;
 }) {
+  const [savedName, setSavedName] = useState('');
+  const known = draft?.card.faces[0].name ?? (block.type === 'card_link' ? block.label : undefined);
+  useEffect(() => {
+    if (known) return;
+    const controller = new AbortController();
+    fetch('/api/editor/card/' + block.cid, { signal: controller.signal })
+      .then(response => response.ok ? response.json() : undefined)
+      .then(data => { if (!controller.signal.aborted) setSavedName(data?.card?.faces[0].name ?? ''); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [block.cid, known]);
   const name =
     block.type === 'card_link'
       ? (block.label ?? draft?.card.faces[0].name ?? block.cid)
@@ -47,7 +58,7 @@ export function CardReference({
       </div>
     );
   return (
-    <Link href={`/card/${block.cid}`} className={block.type === 'card_preview' ? 'chat-card-image' : ''}>
+    <Link href={cardHref(block.cid, known ?? savedName)} className={block.type === 'card_preview' ? 'chat-card-image' : ''}>
       {block.type === 'card_preview' ? <WorkspaceCardImage cid={block.cid} draft={draft} /> : name + ' ↗'}
     </Link>
   );

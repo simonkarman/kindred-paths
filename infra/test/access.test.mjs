@@ -118,6 +118,9 @@ test('guests cannot reach Next, AI, writes or out-of-scope images via any galler
   assert.equal(expired.status, 303);
   assert.equal(expired.headers.get('location'), origin + '/auth/retry');
   assert.equal((await get('/auth/retry')).status, 403);
+  assert.equal((await get('/card/demo0000/old-name')).status, 200);
+  assert.equal((await get('/card/demo0002/made-up-name')).status, 404);
+  assert.equal((await get('/card/demo0000/name/extra')).status, 404);
   const page = await get('/');
   assert.equal(page.headers.get('cache-control'), 'private, no-cache');
   const html = await page.text();
