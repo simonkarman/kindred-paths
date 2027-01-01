@@ -23,7 +23,7 @@ Sign out clears this origin's browser storage. Save important work first.
 3. Choose **Create key**, copy it into a secure location and dismiss the one-time view. Create a different key for each client.
 4. Use the **Codex**, **Claude** or **Claude Code** tab for setup. To disconnect a client, select **Revoke** and confirm. If you lose a key, revoke it and issue a new one.
 
-The Streamable HTTP endpoint is `https://kindred-paths.aws.karman.dev/mcp`. It operates on the **hosted collection**, independent of local tools and files. Bearer keys grant access to **all saved cards**, including private sets, artwork references and tags. Editor keys can also read saved conversations and save card changes. Read-only keys cannot access chats. Neither role can open unsaved drafts, run AI, manage keys or access Git. Keep them out of messages, screenshots, source files and shared client configurations.
+The Streamable HTTP endpoint is `https://kindred-paths.aws.karman.dev/mcp`. It operates on the **hosted collection**, independent of local tools and files. Bearer keys grant access to **all saved cards**, including private sets, artwork references and tags. Editor keys can also read saved conversations and save card changes. Both roles can browse and inspect the set symbol catalog with `list_set_symbols` and `get_set_symbol`. Editors can use `update_set_symbol` or `remove_set_symbol` with the current target version. A change affects all cards in that set and rarity, including published cards. Read-only keys cannot access chats. Neither role can open unsaved drafts, run AI, manage keys or access Git. Keep them out of messages, screenshots, source files and shared client configurations.
 
 ### Codex
 

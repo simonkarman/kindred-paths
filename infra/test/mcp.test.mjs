@@ -32,6 +32,15 @@ test('only signed-in editors can administer MCP keys, and every tool request che
       },
     },
     async proxy(path, options) {
+      if (path.startsWith('/api/editor/symbols')) {
+        if (options.method === 'POST') {
+          const { action, version } = JSON.parse(options.body);
+          assert.equal(version, 'v1');
+          return Response.json({ source: action === 'set' ? 'custom' : 'missing' });
+        }
+        if (path.includes('code=')) return Response.json({ version: 'v1', image: 'data:image/png;base64,dGVzdA==' });
+        return Response.json({ sets: [{ code: 'LAB', custom: ['rare'] }] });
+      }
       if (path.startsWith('/api/editor/conversations?')) {
         const id = new URL(path, origin).searchParams.get('id');
         return Response.json(id ? { id, messages: [{ text: 'Example' }] } : { chats: [] });
@@ -95,16 +104,22 @@ test('only signed-in editors can administer MCP keys, and every tool request che
   const read = await connect(viewer.token);
   const call = (client, name, args) => client.callTool({ name, arguments: args });
   const value = async promise => JSON.parse((await promise).content[0].text);
-  assert.equal((await read.listTools()).tools.length, 5);
+  assert.equal((await read.listTools()).tools.length, 7);
   assert.equal((await value(call(read, 'search_cards', { query: 'set:LAB' }))).cards[0].cid, card.cid);
   assert.deepEqual(await value(call(read, 'get_card', { cid: card.cid })), { card, version: 'v1' });
   assert.equal((await call(read, 'get_card_image', { cid: card.cid, face: 1 })).isError, true);
   assert.equal((await call(read, 'get_card_image', { cid: card.cid })).content[0].type, 'image');
   assert.equal((await call(read, 'validate_card', { card: { ...card, rarity: 'bad' } })).isError, true);
+  assert.equal((await value(call(read, 'list_set_symbols', {}))).sets[0].code, 'LAB');
+  const slot = { code: 'LAB', rarity: 'rare' };
+  const symbol = await call(read, 'get_set_symbol', slot);
+  assert.equal(symbol.content[1].mimeType, 'image/png');
+  const update = { ...slot, version: JSON.parse(symbol.content[0].text).version, image: '<svg/>' };
+  assert.ok(!(await read.listTools()).tools.some(tool => tool.name === 'update_set_symbol'));
   assert.equal(writes, 0);
   const editor = await (await manage({ ...create, name: 'Codex', role: 'editor' })).json();
   const write = await connect(editor.token);
-  assert.equal((await write.listTools()).tools.length, 10);
+  assert.equal((await write.listTools()).tools.length, 14);
   const id = 'chat:5d72058a-6208-4ce0-83cd-81b7ce496762';
   assert.equal((await value(call(write, 'get_chat', { id }))).id, id);
   const { cid, ...input } = card;
@@ -112,12 +127,14 @@ test('only signed-in editors can administer MCP keys, and every tool request che
   assert.equal((await value(call(write, 'update_card', { card, version: 'v1' }))).version, 'v2');
   assert.equal((await value(call(write, 'delete_card', { cid, version: 'v1' }))).card.tags.deleted, true);
   assert.equal((await call(write, 'update_card', { card, version: 'stale' })).isError, true);
+  assert.equal((await value(call(write, 'update_set_symbol', update))).source, 'custom');
+  assert.equal((await value(call(write, 'remove_set_symbol', { ...slot, version: 'v1' }))).source, 'missing');
   conflict = true;
   const error = await call(write, 'update_card', { card, version: 'v1' });
   assert.equal(error.isError, true);
   assert.match(error.content[0].text, /latest version/);
-  assert.equal(writes, 3);
+  assert.equal(writes, 5);
   assert.equal((await manage({ action: 'revoke', id: viewer.keys[0].id })).status, 200);
   assert.equal((await fetch(endpoint, { method: 'POST', headers })).status, 401);
-  assert.equal((await write.listTools()).tools.length, 10);
+  assert.equal((await write.listTools()).tools.length, 14);
 });
