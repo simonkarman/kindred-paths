@@ -19,6 +19,7 @@
     "typecheck": "npm run typecheck:shared && npm run typecheck:renderer && npm run typecheck:web && npm run typecheck:sdk && npm run typecheck:cli && npm run typecheck -w @kindred-paths/infra",
     "lint": "eslint .",
     "lint:all": "npm run lint --workspaces",
+    "generate:icons": "node --import tsx scripts/generate-icons.mjs",
     "generate-goldens": "npm run build:packages && node scripts/generate-goldens.mjs",
     "test:golden": "npm run build:packages && node scripts/test-goldens.mjs",
     "cache:clear": "node scripts/clear-cache.mjs",

@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import { pipColors } from './mana-cost';
 
 const SEGMENTED_SEGMENTS = [

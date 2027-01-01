@@ -77,6 +77,15 @@ test('guests cannot reach Next, AI, writes or out-of-scope images via any galler
   const get = (path, method = 'GET', headers = {}) => fetch('http://127.0.0.1:' + server.address().port + path, {
     method, redirect: 'manual', headers: { cookie: '__Host-kp-session=fake', rsc: '1', origin, ...headers },
   });
+  for (const [file, type] of [['icon.svg', 'image/svg+xml'], ['favicon.ico', 'image/x-icon'],
+    ['favicon-32.png', 'image/png'], ['apple-touch-icon.png', 'image/png']]) {
+    const icon = await get('/' + file);
+    assert.equal(icon.status, 200);
+    assert.equal(icon.headers.get('content-type'), type);
+    assert.equal(icon.headers.get('set-cookie'), null);
+  }
+  assert.equal((await get('/private.png')).status, 404);
+  assert.equal((await get('/icon.svg', 'POST')).status, 401);
   const login = await get('/auth/login');
   assert.equal(login.status, 303);
   assert.match(login.headers.get('set-cookie'), /Secure; HttpOnly; SameSite=Lax/);

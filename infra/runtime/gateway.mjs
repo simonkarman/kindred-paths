@@ -3,6 +3,14 @@ import { connect } from './keys.mjs';
 import { digest } from './images.mjs';
 import { readCards, scoped, printed } from './state.mjs';
 
+// Shared by the gallery and editor. Only named public files bypass authentication.
+const publicAssets = new Map([
+  ['/favicon.ico', 'image/x-icon'],
+  ['/favicon-32.png', 'image/png'],
+  ['/icon.svg', 'image/svg+xml'],
+  ['/apple-touch-icon.png', 'image/png'],
+]);
+
 const renderPath = /^\/api\/render\/([a-z0-9]{8})\/([01])$/;
 const cardPath = /^\/card\/([a-z0-9]{8})\/?$/;
 const ai = new Set(['/api/ai/models', '/api/editor/ai', '/api/workspace/chat']);
@@ -61,6 +69,12 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
     if (path === '/mcp') return connect(req, res, { keys, origin, data, proxy, images });
     const write = req.method === 'POST';
     if (!write && req.method !== 'GET' && req.method !== 'HEAD') return reject(res, 405);
+    const contentType = publicAssets.get(path);
+    if (!write && contentType) {
+      const file = await readFile(new URL('../../apps/web/public' + path, import.meta.url));
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.writeHead(200, { 'Content-Type': contentType }).end(file);
+    }
     if (!write && path.startsWith('/auth/')) return auth.route(req, res, url);
     if (!write && ['/gallery.js', '/gallery.css'].includes(path)) return guest(req, res, url);
     if (!await auth.authorized(req, res)) return write ? reject(res, 401) : guest(req, res, url);
