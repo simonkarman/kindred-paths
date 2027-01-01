@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
 /** Shared visual/keyboard contract for editor and chat tabs. A single tab has no strip. */
 export function PanelTabs({
   tabs,
@@ -16,7 +17,14 @@ export function PanelTabs({
 }) {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    strip.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const list = strip.current;
+    const tab = list?.querySelector('.panel-tab.is-active');
+    if (!list || !tab) return;
+    // The × is a sibling of the tab label. Bring both into the scrollport.
+    const observer = new ResizeObserver(() => tab.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    observer.observe(list);
+    observer.observe(tab);
+    return () => observer.disconnect();
   }, [active, tabs.length]);
   if (tabs.length <= 1) return null;
   return (
@@ -59,7 +67,7 @@ export function PanelTabs({
           </button>
           {onClose && (
             <button aria-label={`Close ${tab.title}`} className="tab-close" onClick={() => onClose(tab.id)}>
-              ×
+              <X size={15} aria-hidden="true" />
             </button>
           )}
         </div>

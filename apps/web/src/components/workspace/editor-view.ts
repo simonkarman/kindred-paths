@@ -3,7 +3,6 @@ import { isDraftDirty, type Workspace } from '@kindred-paths/shared';
 
 type View = { ids: string[]; active?: string; hidden: boolean; previews?: string[] };
 const key = 'kindred:editor-view';
-const blank: View = { ids: [], hidden: true };
 
 // Browser tabs share authoritative drafts, never navigation. Restore this tab on refresh.
 export function useEditorView(state?: Workspace) {
@@ -33,10 +32,16 @@ export function useEditorView(state?: Workspace) {
       previews: added && preview ? [...(old?.previews ?? []), cid] : old?.previews,
     };
   }), [initialIds]);
-  const close = (cid: string) => setView({
-    ids: ids.filter(id => id !== cid), active: active === cid ? undefined : active, hidden,
-    previews: previews.filter(id => id !== cid),
-  });
+  // Dismiss immediately. A failed request can restore this view, but must
+  // never undo navigation that happened while the server was responding.
+  const close = (cid?: string) => {
+    const next: View = cid ? {
+      ids: ids.filter(id => id !== cid), active: active === cid ? undefined : active, hidden,
+      previews: previews.filter(id => id !== cid),
+    } : { ids: [], hidden: true };
+    setView(next);
+    return () => setView(latest => latest === next ? { ids, active, hidden, previews } : latest);
+  };
   const drafts = Object.values(state?.drafts ?? {}).filter(d => !ids.includes(d.card.cid) && isDraftDirty(d));
   return {
     active, ids, hidden, drafts, open, close, previews,
@@ -46,6 +51,5 @@ export function useEditorView(state?: Workspace) {
       hidden: true,
     }),
     show: (cid: string) => setView({ ids, active: cid, hidden: false }),
-    clear: () => setView(blank),
   };
 }

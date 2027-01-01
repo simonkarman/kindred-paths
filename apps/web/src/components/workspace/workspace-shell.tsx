@@ -156,13 +156,18 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     activeEditor, openEditor, chooseCards, gathering: !!selection, selectedIds: selection?.ids ?? [], toggleSelection,
   } : null, [enabled, isolated, activeEditor, openEditor, chooseCards, selection, toggleSelection]);
   const closeAll = () => {
-    void run({ type: 'editors.dismiss', ids: view.ids }).then(view.clear).catch(() => {});
+    const restore = view.close();
+    void run({ type: 'editors.dismiss', ids: view.ids }).catch(restore);
   };
   const close = (cid: string) => {
     const draft = current.current?.drafts[cid];
     if (!draft) return;
-    if (isDraftDirty(draft)) setClosing({ cid, revision: draft.revision });
-    else void run({ type: 'editor.close', cid, expectedRevision: draft.revision }).then(() => view.close(cid)).catch(() => {});
+    if (isDraftDirty(draft)) {
+      setClosing({ cid, revision: draft.revision });
+      return;
+    }
+    const restore = view.close(cid);
+    void run({ type: 'editor.close', cid, expectedRevision: draft.revision }).catch(restore);
   };
   const save = async (cid: string) => {
     const draft = current.current?.drafts[cid];

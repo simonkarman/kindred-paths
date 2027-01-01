@@ -717,8 +717,22 @@
   white-space: nowrap;
 }
 .tab-close {
-  padding: 4px 9px 4px 0;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
   color: var(--color-muted);
+}
+.tab-close:is(:active, :hover) { background: var(--color-navy-100); color: var(--color-ink); }
+@media (max-width: 760px), (pointer: coarse) {
+  .panel-tab { max-width: min(230px, calc((100% - 5px) / 2)); }
+  .panel-tab > [role='tab'] { padding: 0 0 0 10px; height: 44px; }
+  .panel-tab .tab-close { width: 44px; height: 44px; }
+  .panel-tab .tab-close svg { width: 17px; height: 17px; }
+  .editor-strip :is(.drawer-toggle, .close-editors) { width: 44px; height: 44px; padding: 0; }
+  .editor-strip .close-editors span { display: none; }
+  .editor-heading .close-editor { width: 44px; height: 44px; margin: -5px -8px -5px 0; }
 }
 .panel-tabs + .card-editor {
   border-radius: 0 0 6px 6px;

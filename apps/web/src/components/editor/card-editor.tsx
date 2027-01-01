@@ -429,7 +429,7 @@ export function CardEditor({
           >
             Save
           </button>
-          <button className="quiet-button" aria-label="Close editor" onClick={onClose}>
+          <button className="quiet-button close-editor" aria-label="Close editor" onClick={onClose}>
             <X size={17} />
           </button>
         </div>

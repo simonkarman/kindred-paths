@@ -130,6 +130,30 @@ try {
       await started;
     }
     await testManaEditor(editor);
+    if (width === 320) {
+      // Overflow the strip. The active close button must be tappable without
+      // Playwright scrolling it into view on our behalf.
+      for (let i = 0; i < 2; i++) {
+        await editor.locator('.command-trigger').tap();
+        const search = editor.getByRole('textbox', { name: 'Search commands' });
+        await search.fill('Clone this card');
+        await search.press('Enter');
+        await editor.locator('.panel-tab').nth(i + 1).waitFor();
+      }
+      const close = editor.locator('.panel-tab.is-active .tab-close');
+      await editor.waitForFunction(() => {
+        const button = document.querySelector('.panel-tab.is-active .tab-close');
+        const { left, right, y } = button.getBoundingClientRect();
+        return [left + 1, right - 1].every(x => button.contains(document.elementFromPoint(x, y + 22)));
+      });
+      const { x, y, width: w, height: h } = await close.boundingBox();
+      assert.ok(w >= 44 && h >= 44);
+      await editor.touchscreen.tap(x + 5, y + 5);
+      await editor.getByRole('dialog', { name: 'Keep your changes?' }).waitFor();
+      await editor.getByRole('button', { name: 'Keep editing' }).tap();
+      assert.equal(await editor.locator('.panel-tab').count(), 3);
+      console.log('Mobile tab visibility, touch targets and unsaved change protection passed');
+    }
     await editor.close();
   }
   console.log('Mana entry, ordering, paste, copy and undo passed');
