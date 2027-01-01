@@ -1,0 +1,65 @@
+.symbol-library { max-width: 760px; margin: 4vh auto; padding: 0 16px 40px; font-size: 14px; }
+.symbol-library :is(a, button), .symbol-edit button, .symbol-upload {
+  display: inline-flex; gap: 6px; justify-content: center; align-items: center; color: var(--accent); cursor: pointer;
+}
+.symbol-library button:disabled, .symbol-edit button:disabled { opacity: .48; cursor: default; }
+.symbol-heading, .symbol-search, .symbol-pager, .symbol-actions, .symbol-fields, .symbol-footer, .symbol-compare {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.symbol-heading { margin: 14px 0 18px; }
+.symbol-heading h1 { font: 600 clamp(22px, 5vw, 32px) var(--heading); }
+.symbol-library .symbol-primary, .symbol-edit .symbol-primary {
+  background: #205970; color: white; border-radius: 6px; padding: 10px 14px; font-weight: 500;
+}
+.symbol-primary:enabled:hover { background: #103f55; }
+.symbol-search { border: 1px solid var(--color-line); background: var(--color-canvas); padding: 9px 14px; border-radius: 6px; }
+.symbol-search input { flex: 1; min-width: 0; outline: 0; }
+.symbol-search:focus-within { border-color: var(--accent); }
+.symbol-search span, .symbol-library small, .symbol-pager, .symbol-edit p, .symbol-compare, .symbol-upload small, .symbol-labels {
+  font-size: 12px; color: var(--color-muted);
+}
+.symbol-table { margin-top: 16px; }
+.symbol-row {
+  display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--color-line); align-items: center; padding: 6px 0;
+}
+.symbol-row strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.symbol-row small { display: block; }
+.symbol-row button { position: relative; height: 49px; border-radius: 5px; }
+.symbol-row button:enabled:hover { background: #eaf1f3; }
+.symbol-row button[data-custom=true]::after {
+  content: ""; width: 14px; height: 2px; position: absolute; bottom: 1px; background: #4a8f9c;
+}
+.symbol-row img { width: 38px; height: 34px; object-fit: contain; }
+.symbol-labels { text-align: center; padding-bottom: 12px; }
+.symbol-labels span:first-child { text-align: left; }
+.symbol-pager { margin-top: 16px; }
+.symbol-pager button { min-height: 36px; }
+.symbol-library p { margin: 12px 0; color: var(--accent); }
+.symbol-library [role=alert], .symbol-edit [role=alert] { color: #a4382b; }
+.editor-dialog:has(.symbol-edit) { width: min(460px, 100vw - 20px); padding: clamp(16px, 4vw, 26px); }
+.symbol-edit { min-width: 0; display: grid; gap: 17px; font-size: 14px; margin-top: 22px; }
+.symbol-fields > label { flex: 1; min-width: 0; color: var(--color-muted); font-size: 12px; }
+.editor-dialog .symbol-fields :is(select, input) {
+  display: block; width: 100%; margin-top: 5px; min-height: 40px; padding: 8px; border: 1px solid var(--color-line);
+  border-radius: 5px; color: var(--color-ink); font-size: 16px;
+}
+.symbol-compare { padding: 16px 8px; background: var(--color-canvas); border-radius: 8px; }
+.symbol-compare div { flex: 1; display: grid; justify-items: center; text-align: center; gap: 9px; }
+.symbol-compare div > :first-child { width: 80px; height: 68px; object-fit: contain; line-height: 68px; font-size: 24px; }
+.symbol-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--color-line); }
+.symbol-tabs button { padding: 0 0 7px; color: var(--color-muted); border-bottom: 2px solid transparent; }
+.symbol-tabs button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.symbol-upload { position: relative; border: 1px dashed #9cb4bf; padding: 15px 3px; border-radius: 5px; }
+.symbol-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.symbol-upload:focus-within { outline: 2px solid var(--accent); }
+.symbol-actions { font-size: 13px; }
+.symbol-actions:empty { display: none; }
+.symbol-footer { justify-content: flex-end; gap: 22px; padding-top: 16px; border-top: 1px solid var(--color-line); }
+@media (max-width: 520px) {
+  .symbol-library { margin-top: 18px; padding-inline: 0; }
+  .symbol-library .symbol-primary { padding: 9px; font-size: 13px; }
+  .symbol-labels, .symbol-row small { font-size: clamp(9px, 2.7vw, 12px); }
+  .symbol-row img { width: 32px; height: 30px; }
+  .symbol-row { grid-template-columns: 1fr .95fr 1.25fr .8fr .95fr; }
+}

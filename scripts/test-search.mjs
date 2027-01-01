@@ -40,6 +40,16 @@ try {
   await page.reload();
   await firstCard.waitFor();
   await page.goto(origin + '/sets');
+  await page.getByRole('link', { name: 'Set symbols' }).click();
+  await page.getByRole('button', { name: 'Add symbol' }).click();
+  await page.getByLabel('Set code', { exact: true }).fill('TST');
+  await page.locator('.symbol-upload input').setInputFiles({
+    name: 'sample.svg', mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="13"/></svg>'),
+  });
+  await page.getByAltText('Proposed symbol').waitFor();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('link', { name: 'Sets', exact: true }).last().click();
   const input = page.getByRole('searchbox', { name: 'Search cards' });
   await page.getByRole('link', { name: /Public cards/ }).click();
   await page.waitForURL(/is%3Apublic/i);
