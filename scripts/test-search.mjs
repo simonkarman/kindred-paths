@@ -22,7 +22,8 @@ try {
   const firstCard = page.locator('.collection-card').first();
   try {
     await firstCard.locator('img').evaluate(image => image.decode());
-    assert.equal(await firstCard.locator('.card-skeleton').count(), 1);
+    assert.equal(await firstCard.locator('.card-skeleton strong').innerText(), 'Lantern Courier');
+    assert.match(await firstCard.locator('.card-skeleton span').innerText(), /Creature.*Human Scout/);
   } finally { scripts.resolve(); }
   await firstCard.locator('[aria-busy=false] img').waitFor();
   assert.equal(await firstCard.locator('.card-skeleton').count(), 0);

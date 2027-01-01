@@ -8,17 +8,19 @@ import { filterCardsBasedOnSearchWithFaces, Layout, renderTypeLine, type Seriali
 import { useCollectionActions } from '@/components/workspace/model';
 import { cardPreviewKey } from '@/lib/card-preview-key';
 import { useGalleryImage } from '@/components/use-gallery-image';
+import { CardSkeleton } from '@/components/card-skeleton';
 import { FlipButton } from '@/components/flip-button';
 import { assetPath, IS_STATIC_EXPORT } from '@/lib/asset-path';
 
 const BATCH_SIZE = 48;
 
-function Thumbnail({ src, name }: { src: string; name: string }) {
+function Thumbnail({ src, name, card, side }: { src: string; name: string; card: SerializedCard; side: number }) {
   const { ref, status, attempt, url } = useGalleryImage(src);
   if (status === 'failed') return <span className="thumb-error">{name || '—'}</span>;
   return (
     <span className="relative block h-full" aria-busy={status === 'loading'}>
-      {status === 'loading' && <span className="card-skeleton absolute inset-0" aria-hidden="true" />}
+      {status === 'loading' && (name ? <CardSkeleton card={card} side={side} /> :
+        <span className="card-skeleton absolute inset-0" aria-hidden="true" />)}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img key={attempt} ref={ref} src={url} alt={name} loading="lazy" decoding="async"
         className={status === 'loading' ? 'opacity-0' : undefined} />
@@ -62,7 +64,7 @@ function Result({ card, match, index, symbols }: { card: SerializedCard; match: 
     if (workspace.gathering) workspace.toggleSelection(card.cid, name);
     else edit();
   };
-  const image = <Thumbnail key={src} src={src} name={index ? '' : name} />;
+  const image = <Thumbnail card={card} side={renderFace} key={src} src={src} name={index ? '' : name} />;
   const selection = workspace?.gathering && (
     <input className="card-selection" type="checkbox" aria-label={`Select ${name}`}
       checked={selected} onChange={() => workspace.toggleSelection(card.cid, name)} />

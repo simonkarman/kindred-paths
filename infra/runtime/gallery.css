@@ -13,11 +13,10 @@ input { background: none; border: none; outline: none; color: #182126; min-width
 main { display: grid; grid-template-columns: repeat(auto-fill,minmax(204px,1fr)); gap: 12px; padding: 18px 20px }
 main a, img, .ready, .loading, .failed { display: block; width: 100%; aspect-ratio: 5/7; border-radius: 4.8% / 3.5% }
 .loading, .failed { background: #e8edef }
+.loading { position: relative }
 .loading img { opacity: 0 }
 .failed { display: grid; place-items: center; padding: 18px }
 @media (prefers-reduced-motion: no-preference) {
-  .loading { animation: pulse 1s infinite alternate }
-  @keyframes pulse { to { background: #f5f7f8 } }
   main a:hover { transform: translateY(-2px) }
 }
 dialog { padding: 0; background: transparent; border: 0; width: min(92vw, 61vh, 640px) }

@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/card-skeleton.css";
 @import "../components/search-input.css";
 
 @theme {
@@ -149,7 +150,7 @@ button:not(:disabled) { cursor: pointer; }
 @media (prefers-reduced-motion: no-preference) {
   .card-skeleton::before { animation: card-pulse 1.6s ease-in-out infinite; }
 }
-@keyframes card-pulse { 50% { opacity: .42; } }
+
 .collection-card img { width: 100%; height: 100%; object-fit: cover; }
 .thumb-error { display: grid; place-items: center; height: 100%; text-align: center; background: var(--color-line); }
 @container (max-width: 480px) {

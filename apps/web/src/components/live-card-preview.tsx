@@ -1,4 +1,5 @@
 'use client';
+import { CardSkeleton } from './card-skeleton';
 import { cardPreviewKey } from '@/lib/card-preview-key';
 import { appFetch } from '@/lib/app-fetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -7,7 +8,7 @@ import { BrowserPreview, draftToRenderables, type Renderable, type SetMetadata, 
 
 // Match the gallery URL so an already decoded card can cover renderer startup.
 type PreviewMode = 'measure' | 'browse' | 'live';
-type SavedImage = { thumb: string; detail: string };
+type SavedImage = { card: SerializedCard; side: number; thumb: string; detail: string };
 function SavedFace({ urls, selected, browse, onError }: {
   urls: SavedImage; selected?: boolean; browse: boolean; onError?: () => void;
 }) {
@@ -19,7 +20,7 @@ function SavedFace({ urls, selected, browse, onError }: {
   }, [browse, selected, detail]);
   if (thumb === 'failed') return null;
   return <>
-    {thumb === 'pending' && detail !== 'loaded' && <div className="card-skeleton absolute inset-0" />}
+    {thumb === 'pending' && detail !== 'loaded' && <CardSkeleton card={urls.card} side={urls.side} />}
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img className="absolute inset-0 h-full w-full" src={urls.thumb} alt=""
       loading={selected ? 'eager' : 'lazy'} onLoad={() => setThumb('loaded')}
@@ -106,6 +107,7 @@ export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSele
     const sides = new Layout(savedCard.layout).isDualRenderLayout() ? 2 : 1;
     const detail = process.env.NEXT_PUBLIC_KP_HOSTED === '1' ? 'preview' : 'png';
     return Array.from({ length: sides }, (_, i) => ({
+      card: savedCard, side: i,
       thumb: `/api/render/${savedCard.cid}/${i}?variant=thumb&v=${key}`,
       detail: `/api/render/${savedCard.cid}/${i}?variant=${detail}&v=${key}`,
     }));

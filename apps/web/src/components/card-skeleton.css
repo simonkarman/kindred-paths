@@ -1,0 +1,39 @@
+.named-skeleton {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: #f5f7f8;
+  border: 1px solid #dfe6e9;
+  border-radius: 4% / 3%;
+  overflow: hidden;
+  container-type: inline-size;
+  color: #435d68;
+  text-align: left;
+}
+.card-skeleton.named-skeleton::before {
+  content: "";
+  display: block;
+  height: 100%;
+  color: #dce5e8;
+  background:
+    linear-gradient(currentColor 0 0) center 23% / 90% 41%,
+    linear-gradient(currentColor 0 0) 26% 77% / 81% 2%,
+    linear-gradient(currentColor 0 0) 12% 82% / 58% 2%;
+  background-repeat: no-repeat;
+}
+.named-skeleton > * {
+  position: absolute;
+  inset-inline: 5%;
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.named-skeleton strong { top: 3%; font-size: 5.85cqw; font-weight: 600; }
+.named-skeleton > span { top: 57%; font-size: 5cqw; }
+@media (prefers-reduced-motion: no-preference) {
+  .named-skeleton::before { animation: card-pulse 1.6s ease-in-out infinite; }
+}
+@keyframes card-pulse { 50% { opacity: .42; } }

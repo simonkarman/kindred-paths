@@ -4,6 +4,7 @@ import { Search, X, RotateCw } from 'lucide-react';
 import { Layout, filterCardsBasedOnSearchWithFaces } from '@kindred-paths/shared';
 import { SearchInput } from '../../apps/web/src/components/search-input';
 import { useGalleryImage } from '../../apps/web/src/components/use-gallery-image';
+import { CardSkeleton } from '../../apps/web/src/components/card-skeleton';
 import { Logo } from '../../apps/web/src/components/logo';
 
 const { cards, thumbs } = JSON.parse(document.getElementById('catalog').textContent);
@@ -15,6 +16,7 @@ function Picture({ card, side, large = false }) {
   const src = '/api/render/' + card.cid + '/' + side + '?variant=' + (large ? 'preview' : 'thumb');
   const { ref, status, attempt, url } = useGalleryImage(src, !large && !side ? thumbs[card.cid] : undefined);
   return <span className={status}>
+    {status === 'loading' && <CardSkeleton card={card} side={side} />}
     {status === 'failed' ? <span>Image unavailable · {card.faces[side].name}</span> :
       <img key={attempt} ref={ref} alt={card.faces[side].name}
         loading={large || url.startsWith('data:') ? 'eager' : 'lazy'} src={url} />}
