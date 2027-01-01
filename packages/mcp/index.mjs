@@ -87,14 +87,15 @@ function server({ role, request, data, preview }) {
       limit: z.number().int().min(1).max(100).default(30) }, args => symbols(args));
   tool('get_set_symbol', 'See the effective symbol image and version for one rarity. Set bundled to view the original.',
     { code, rarity, bundled: z.boolean().default(false) }, args => symbols(args));
-  tool('update_set_symbol', 'Add or replace a three-character set’s symbol for one rarity on every matching card. Supply either self-contained SVG text or a PNG data URL in image, or copy from another code and rarity. Only change symbols on explicit request.',
-    { ...target, image: z.string().max(200000).optional(), fromCode: code.optional(), fromRarity: rarity.optional(),
-      fromBundled: z.boolean().optional() }, args => {
-      if (!!args.image === !!args.fromCode || (!!args.fromCode !== !!args.fromRarity))
-        throw new InvalidCard('Supply image or both fromCode and fromRarity.');
-      return symbols({ ...args, action: args.image ? 'set' : 'copy' }, true);
-    }, true);
-  tool('remove_set_symbol', 'Remove a custom override to restore its bundled original if present. Set hide to leave the slot blank instead. Confirm first.',
+  tool('update_set_symbol', 'Add or replace a three-character set’s symbol for one rarity on every matching card. ' +
+    'Supply self-contained SVG or a PNG data URL in image, or copy from another code and rarity. Only change symbols on explicit request.',
+  { ...target, image: z.string().max(200000).optional(), fromCode: code.optional(), fromRarity: rarity.optional(),
+    fromBundled: z.boolean().optional() }, args => {
+    if (!!args.image === !!args.fromCode || (!!args.fromCode !== !!args.fromRarity))
+      throw new InvalidCard('Supply image or both fromCode and fromRarity.');
+    return symbols({ ...args, action: args.image ? 'set' : 'copy' }, true);
+  }, true);
+  tool('remove_set_symbol', 'Remove a custom override to restore the bundled symbol. Set hide for a blank slot instead. Confirm first.',
     { ...target, hide: z.boolean().default(false) }, ({ hide, ...args }) =>
       symbols({ ...args, action: hide ? 'hide' : 'remove' }, true), true);
 

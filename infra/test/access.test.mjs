@@ -238,7 +238,7 @@ test('edited thumbnails survive fresh workers, JSON reordering and UI releases, 
   };
   const make = (renderer = 'cc1', asset = 'art1') =>
     images(client, 'bucket', renderer, () => asset, async () => {
-      renders++;
+      renders += 1;
       return { thumb: Buffer.from('small'), preview: Buffer.from('preview') };
     });
   const headers = {};

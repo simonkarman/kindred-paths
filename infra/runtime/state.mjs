@@ -106,7 +106,8 @@ export function store(client, bucket, root, seed) {
     etag = result.ETag;
     remember(raw);
   }
-  return { load, save, catalog, library: { ...library, ensureFiles }, assets: card => [assets, library.symbolVersion(card) ?? ''], invalidate: () => { etag = undefined; } };
+  return { load, save, catalog, library: { ...library, ensureFiles },
+    assets: card => [assets, library.symbolVersion(card) ?? ''], invalidate: () => { etag = undefined; } };
 }
 
 export async function readCards(root) {
