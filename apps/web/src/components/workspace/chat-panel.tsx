@@ -1,4 +1,5 @@
 'use client';
+import { SymbolChanges } from '../symbol-changes';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
 import { CopyChat } from '../copy-chat';
 import { ChatScreen, NextMessage } from '../chat-screen';
@@ -250,6 +251,7 @@ export function ChatPanel({
                       />
                     ),
                   )}
+                  <SymbolChanges items={message.symbols} />
                   <ScryfallSources sources={message.sources} />
                   {message.context && (
                     <details className="request-context">

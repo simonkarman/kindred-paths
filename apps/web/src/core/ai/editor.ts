@@ -1,5 +1,5 @@
 import {
-  type ScryfallLookup,
+  type ScryfallLookup, type SymbolProposal,
   EditorAIRequestSchema,
   EditorAIResultSchema,
   validateDraft,
@@ -20,7 +20,7 @@ export async function requestEditorAI(
 ): Promise<EditorAIResult> {
   const input = EditorAIRequestSchema.parse(raw),
     documents: string[] = [],
-    sources: ScryfallLookup[] = [];
+    symbols: SymbolProposal[] = [], sources: ScryfallLookup[] = [];
   if (!input.card.faces[input.face]) throw new OperationError('Active face does not exist');
   if (input.baseline && input.baseline.cid !== input.card.cid)
     throw new OperationError('The baseline must belong to this card.');
@@ -43,7 +43,7 @@ export async function requestEditorAI(
         mainCardIds: [input.card.cid], availableDocuments, correction }),
       signal,
       documents,
-      sources,
+      sources, symbols,
     });
     try {
       const parsed = EditorAIResultSchema.parse(result);
@@ -55,7 +55,7 @@ export async function requestEditorAI(
         return { label, reason, patches, ...proposeEdit(input.card, option) };
       });
       return { message: parsed.message, options, before: options.length ? input.card : undefined,
-        revision: input.revision, documents: [...new Set(documents)], sources };
+        revision: input.revision, documents: [...new Set(documents)], sources, symbols };
     } catch (error) {
       correction = correctionFor(result, error);
     }

@@ -3,7 +3,7 @@ import { referencedChats } from '../ai/archive';
 import { chatTitle } from '../ai/chat-title';
 import { randomUUID } from 'node:crypto';
 import {
-  type ScryfallLookup,
+  type ScryfallLookup, type SymbolProposal,
   ChatRequestSchema,
   ChatResultSchema,
   generateCardId,
@@ -94,6 +94,7 @@ export async function sendChatMessage(
   if (prepared.duplicate) return prepared.state;
   const naming = prepared.first ? chatTitle(input.prompt, provider === anthropicProvider, requestSignal, prepared.cards.length) : undefined;
   const documents: string[] = [];
+  const symbols: SymbolProposal[] = [];
   const sources: ScryfallLookup[] = [];
   try {
     const sets = [
@@ -126,12 +127,14 @@ patches. If alternatives are requested, describe them and propose only the user'
           currentSearch: input.query,
           searchUse: 'Only when the user refers to this search/results',
           availableDocuments,
-          history: prepared.history,
+          history: prepared.history.map(message => ({
+            ...message, symbols: message.symbols?.map(({ code, rarity, action }) => ({ code, rarity, action })),
+          })),
           priorActions: prepared.priorActions,
           correction,
         }),
         documents,
-        sources,
+        sources, symbols,
         signal: requestSignal,
       });
       try {
@@ -237,7 +240,7 @@ patches. If alternatives are requested, describe them and propose only the user'
         blocks: result!.blocks,
         actionIds: actions.map((a) => a.id),
         documents: [...new Set(documents)],
-        sources,
+        sources, symbols,
       });
       chat.messages.find((m) => m.id === input.requestId)!.status = 'done';
       delete chat.busy;

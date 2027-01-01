@@ -5,6 +5,7 @@ import { ChevronUp, ChevronDown, Send, Sparkles } from 'lucide-react';
 import {
   Layout, canonical, changedProperties, updateDraft, type DraftCommand, type DraftSession, type EditorAIResult,
 } from '@kindred-paths/shared';
+import { SymbolChanges } from '../symbol-changes';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
 import { CopyChat } from '../copy-chat';
 import { ChatScreen, ExpandChat, NextMessage } from '../chat-screen';
@@ -148,6 +149,7 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
               <p className="ai-question">{asked}</p>
               <strong className="ai-speaker">Kindred</strong>
               <KindredReply text={result.message} sources={result.sources} />
+              <SymbolChanges items={result.symbols} />
               <ScryfallSources sources={result.sources} />
               {!!result.documents.length && <p className="field-help">Read {result.documents.join(', ')}</p>}
               {applied ? (

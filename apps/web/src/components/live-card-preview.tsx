@@ -115,6 +115,12 @@ export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSele
   const [context, setContext] = useState<{ key: string; sets: SetMetadata[] }>();
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
+  const [symbolRevision, setSymbolRevision] = useState(0);
+  useEffect(() => {
+    const changed = () => setSymbolRevision(n => n + 1);
+    window.addEventListener('kp-symbol-change', changed);
+    return () => window.removeEventListener('kp-symbol-change', changed);
+  }, []);
   const contextKey = JSON.stringify({ tags: { set: card.tags?.set, author: card.tags?.author }, rarity: card.rarity });
   useEffect(() => {
     if (mode !== 'live') return;
@@ -124,7 +130,7 @@ export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSele
       .then(sets => { setContext({ key: contextKey, sets }); setError(undefined); })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
-  }, [contextKey, retry, mode]);
+  }, [contextKey, retry, mode, symbolRevision]);
   const { values, renderError } = useMemo(() => {
     if (context?.key === contextKey) {
       try { return { values: draftToRenderables(card, context.sets), renderError: error }; }
@@ -135,7 +141,7 @@ export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSele
   const count = new Layout(card.layout).isDualRenderLayout() ? 2 : 1;
   return <div className="w-full" data-live-preview>
     <div className="flex items-start justify-center gap-4">
-      {Array.from({ length: count }, (_, i) => <PreviewFace key={`${card.cid}-${i}`} value={values[i]} index={i} paused={renderError}
+      {Array.from({ length: count }, (_, i) => <PreviewFace key={`${card.cid}-${i}-${symbolRevision}`} value={values[i]} index={i} paused={renderError}
         saved={savedUrls[i]} dirty={dirty} mode={mode} onSavedError={onSavedError}
         nativeSize={nativeSize} selected={count === 1 || activeFace === i} onSelect={count > 1 && onFaceSelect ? () => onFaceSelect(i) : undefined}
         label={count === 2 ? i === 0 ? 'Front face' : 'Back face' : card.layout === 'adventure' ? 'Main face + adventure' : 'Card'} />)}

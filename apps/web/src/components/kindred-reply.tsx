@@ -112,6 +112,8 @@ export function ToolHelp({ editor = false }: { editor?: boolean }) {
         <p>Only Save writes to your collection.</p>
         <h4>Try asking</h4>
         <KindredReply text="Is this card balanced at {2}{W}? Show me a similar card in my collection and a printed example on [scryfall|Serra Angel]." />
+        <p>Kindred can inspect set symbols and propose a new design, copy, removal or blank for each rarity.
+          You review changes before they apply to the whole set.</p>
         <p>Live AI can send public search terms to Scryfall. Expand Scryfall under a reply to see the query and Oracle text it received. A link alone is a shortcut to search.</p>
         <p>Enter sends · ⌘/Ctrl + Enter or Shift + Enter adds a line</p>
       </div>

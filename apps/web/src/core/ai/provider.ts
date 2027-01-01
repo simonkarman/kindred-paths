@@ -1,13 +1,15 @@
 import { readdir, readFile, realpath } from 'node:fs/promises';
 import { join, relative, isAbsolute } from 'node:path';
+import { getSymbol, proposeSymbol, symbolCatalog } from '../collection/symbols';
 import { searchScryfall } from './scryfall';
-import { filterCardsBasedOnSearch, type ScryfallLookup } from '@kindred-paths/shared';
+import { filterCardsBasedOnSearch, type ScryfallLookup, type SymbolProposal } from '@kindred-paths/shared';
 import { getAllCards, getCardByCid } from '../collection/cards';
 import { getCollectionPath } from '../config';
 import { defaultModel } from './models';
 import { OperationError } from '../operations';
 
 export type AIInput = {
+  symbols?: SymbolProposal[];
   sources?: ScryfallLookup[]; kind?: 'chat' | 'editor'; model?: string;
   system: string; prompt: string; signal?: AbortSignal; documents: string[];
 };
@@ -44,7 +46,28 @@ export async function readDesignDocument(path: string): Promise<string> {
   const text = await readFile(resolved, 'utf8');
   return text.slice(0, 60000);
 }
+const symbolSlot = {
+  code: { type: 'string' }, rarity: { type: 'string', enum: ['common', 'uncommon', 'rare', 'mythic'] },
+};
 const tools = [
+  {
+    name: 'list_set_symbols', description: 'List available rarity symbols, custom sets first. Search by set code. Page with offset.',
+    input_schema: { type: 'object', properties: { query: { type: 'string' }, offset: { type: 'integer' } } },
+  },
+  {
+    name: 'get_set_symbol', description: 'Inspect the current image and override status for a set and rarity.',
+    input_schema: { type: 'object', properties: { ...symbolSlot, bundled: { type: 'boolean' } }, required: ['code', 'rarity'] },
+  },
+  {
+    name: 'propose_set_symbol',
+    description: 'Only when explicitly requested. Preview one set-wide rarity change for user approval. ' +
+      'Use set with self-contained SVG in image, copy with fromCode and fromRarity, remove to restore bundled, or hide for blank. ' +
+      'Affects every matching card including public cards. The user must apply it. Never change card tags to replace a symbol.',
+    input_schema: { type: 'object', properties: {
+      ...symbolSlot, action: { type: 'string', enum: ['set', 'copy', 'remove', 'hide'] }, image: { type: 'string' },
+      fromCode: { type: 'string' }, fromRarity: symbolSlot.rarity, fromBundled: { type: 'boolean' },
+    }, required: ['code', 'rarity', 'action'] },
+  },
   {
     name: 'search_scryfall',
     description: 'Find published Magic cards by Scryfall syntax, e.g. !"Serra Angel" or t:creature o:vigilance c:w. ' +
@@ -120,7 +143,8 @@ function textReply(text: string, kind: 'editor' | 'chat') {
 }
 
 /** Real provider boundary; tests inject an AIProvider instead of calling an external model. */
-export const anthropicProvider: AIProvider = async ({ system, prompt, signal, documents, sources = [], model, kind = 'editor' }) => {
+export const anthropicProvider: AIProvider = async ({ system, prompt, signal, documents, sources = [], symbols = [],
+  model, kind = 'editor' }) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key)
     throw new OperationError(
@@ -173,11 +197,30 @@ export const anthropicProvider: AIProvider = async ({ system, prompt, signal, do
     messages.push({ role: 'assistant', content: result.content });
     const outputs = [];
     for (const call of calls) {
+      let picture: string | undefined;
       let content: unknown,
         failed = false;
       try {
         const args = call.input ?? {};
-        if (call.name === 'search_scryfall') {
+        if (call.name === 'list_set_symbols') {
+          const query = String(args.query ?? '').toUpperCase();
+          const sets = (await symbolCatalog()).filter(set => set.code.includes(query));
+          const start = Math.max(0, Number(args.offset) || 0);
+          content = { total: sets.length, sets: sets.slice(start, start + 30) };
+        } else if (call.name === 'get_set_symbol') {
+          const { image, ...details } = await getSymbol(args);
+          picture = image;
+          content = details;
+        } else if (call.name === 'propose_set_symbol') {
+          const { version } = await getSymbol(args);
+          const proposal = await proposeSymbol({ ...args, version });
+          const index = symbols.findIndex(s => s.code === proposal.code && s.rarity === proposal.rarity);
+          if (index >= 0) symbols[index] = proposal;
+          else if (symbols.length < 4) symbols.push(proposal);
+          else throw new Error('Review at most four symbols at a time.');
+          picture = proposal.image;
+          content = { status: 'awaiting user approval', code: proposal.code, rarity: proposal.rarity, action: proposal.action };
+        } else if (call.name === 'search_scryfall') {
           const query = String(args.query ?? '').trim();
           let found = sources.find(item => item.query === query);
           if (!found) {
@@ -206,7 +249,10 @@ export const anthropicProvider: AIProvider = async ({ system, prompt, signal, do
         type: 'tool_result',
         tool_use_id: call.id,
         is_error: failed,
-        content: JSON.stringify(content ?? null),
+        content: picture ? [
+          { type: 'text', text: JSON.stringify(content) },
+          { type: 'image', source: { type: 'base64', media_type: 'image/png', data: picture.slice(22) } },
+        ] : JSON.stringify(content ?? null),
       });
     }
     messages.push({ role: 'user', content: outputs });
@@ -221,6 +267,8 @@ freely research any cards and discover/read set design documents on demand. A se
 use it only when the user refers to the search or results. Reading a card NEVER grants permission to change
 it. Only listed main cards may be edited; inclusion alone is not a request to edit every card. Changes are
 unsaved drafts, never saved files. Do not claim that you saved changes.
+Use the symbol tools to inspect set marks. For an explicit request to change a set symbol, use propose_set_symbol
+per rarity and explain the pending change. The user reviews these separately from card edits.
 The card is the current input. For questions about edits, compare baseline (last saved version, or
 starting template for a new card) to card using changedFields. Describe concrete before and after values.
 Revision is a concurrency counter, never evidence of a change or an initial version. If a dirty card

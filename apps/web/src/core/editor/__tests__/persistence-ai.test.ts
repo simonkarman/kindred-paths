@@ -224,6 +224,38 @@ test('structured replies, plain explanations and malformed edits stay separate',
   }
 });
 
+test('AI sees a real symbol image and proposes a copy without writing a set file', async () => {
+  const prior = globalThis.fetch, original = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'test-only';
+  const dir = join(fixture, 'symbols');
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'aaa-c.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="13"/></svg>');
+  let round = 0;
+  try {
+    globalThis.fetch = async (_, init) => {
+      round += 1;
+      if (round === 1) return Response.json({ content: [
+        { type: 'tool_use', name: 'get_set_symbol', id: 'a', input: { code: 'AAA', rarity: 'common' } },
+        { type: 'tool_use', name: 'propose_set_symbol', id: 'b', input: {
+          code: 'BBB', rarity: 'common', action: 'copy', fromCode: 'AAA', fromRarity: 'common',
+        } },
+      ] });
+      const results = JSON.parse(String(init?.body)).messages.at(-1).content;
+      assert.equal(results[0].content[1].source.media_type, 'image/png');
+      assert.match(results[1].content[0].text, /awaiting user approval/);
+      return Response.json({ content: [{ type: 'tool_use', name: 'finish_reply', input: { message: 'Please review', options: [] } }] });
+    };
+    const result = await requestEditorAI({ card, revision: 1, face: 0, mode: 'change', prompt: 'Copy the symbol' });
+    assert.equal(result.symbols?.[0].code, 'BBB');
+    assert.match(result.symbols![0].image!, /^data:image\/png/);
+    assert.deepEqual(await readdir(dir), ['aaa-c.svg']);
+  } finally {
+    globalThis.fetch = prior;
+    if (original === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = original;
+  }
+});
+
 test('Scryfall research returns both parts, attaches real sources and handles outages', async () => {
   const prior = globalThis.fetch, original = process.env.ANTHROPIC_API_KEY;
   process.env.ANTHROPIC_API_KEY = 'test-only';

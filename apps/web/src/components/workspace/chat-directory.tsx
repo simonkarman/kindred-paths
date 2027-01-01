@@ -8,6 +8,7 @@ import type { CardThread } from '@/core/ai/card-threads';
 import { SuggestionDiff } from '../suggestion-diff';
 import { CopyChat } from '../copy-chat';
 import { ChatScreen } from '../chat-screen';
+import { SymbolChanges } from '../symbol-changes';
 import { KindredReply, ScryfallSources } from '../kindred-reply';
 import { editorRequest } from '../editor/editor-host';
 
@@ -71,6 +72,7 @@ export function ChatDirectory() {
           <p className="ai-question">{question}</p>
           <strong className="ai-speaker">Kindred</strong>
           <KindredReply text={result.message} sources={result.sources} />
+          <SymbolChanges items={result.symbols} />
           <ScryfallSources sources={result.sources} />
           {result.options.map((option, i) => <details key={i}>
             <summary>{option.label}{chosen === i ? ' · Applied to draft' : ''}</summary>
