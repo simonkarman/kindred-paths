@@ -13,7 +13,11 @@ export function viewKey(card, side) {
     delete tags.public;
     card = { ...card, tags };
   }
-  return digest(canonical([card, side]));
+  // The original import predates measured ability rows. Regenerate planeswalkers
+  // on demand while keeping all other pre-rendered thumbnails warm.
+  const key = card.faces[side]?.types?.includes('planeswalker')
+    ? [card, side, 'planeswalker-2'] : [card, side];
+  return digest(canonical(key));
 }
 const hashPattern = /^[a-f0-9]{64}$/;
 export function library(client, Bucket, root) {

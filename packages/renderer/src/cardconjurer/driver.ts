@@ -43,7 +43,7 @@
 // artifacts): all layouts ported and verified, all text fields + collector-number formatting
 // + SVG rasterization implemented and working. See collection/goldens/README.md for details.
 
-import { computePlaneswalkerData } from './planeswalker-data.js';
+import { computePlaneswalkerData, fitCrowdedAbilities } from './planeswalker-data.js';
 import { addFrameImage, loadFramePack, type CCContext } from './frame.js';
 import {
   getFrameColors,
@@ -740,11 +740,31 @@ export async function applyText(
       const { content } = planeswalkerData.abilities[abilityIndex];
       const key = `ability${abilityIndex}`;
       setText(key, content);
-      // v1 fills #text-editor-font-size after each ability (card-conjurer.ts:539), which
-      // sets card.text[current].fontSize — same effect as the fs/rules override elsewhere
-      // in this driver, just always-applied (not conditional on a non-zero check) since
-      // computePlaneswalkerData always returns a usable rulesFontSize (baseline -18).
-      if (card.text[key]) card.text[key].fontSize = planeswalkerData.rulesFontSize;
+    }
+
+    const abilityWidth = (index: number) => planeswalkerData.abilities[index].cost ? 0.735 : 0.779;
+    if (planeswalkerData.crowded) {
+      // Measure with the same CardConjurer word wrapping, fonts, symbols and italics
+      // as the final draw. A full-height probe avoids per-box auto-shrinking.
+      fitCrowdedAbilities(planeswalkerData, (index, fontSize) => {
+        const box = card.text[`ability${index}`];
+        const width = abilityWidth(index);
+        const height = 1010;
+        const size = sandbox.scaleHeight(box.size) + fontSize;
+        let measured = size;
+        sandbox.writeText({ ...box, x: 0, y: 0, width, height: height / card.height, fontSize, avoidAreas: [] }, {
+          drawImage(canvas: HTMLCanvasElement, _x: number, y: number) {
+            // creator-23.js centers a paragraph with a 0.15em baseline correction.
+            // Subtract the temporary canvas margins using its actual buffered height.
+            const inset = y - sandbox.scaleY(0) + (canvas.height - height) / 2;
+            measured = Math.round(height - 2 * inset + size * 0.15);
+          },
+        });
+        return measured;
+      });
+    }
+    for (let i = 0; i < planeswalkerData.abilities.length; i++) {
+      card.text[`ability${i}`].fontSize = planeswalkerData.rulesFontSize;
     }
 
     // Ability box geometry: v1 fills #planeswalker-height/cost/shift-N (N = 0..3) then
@@ -770,6 +790,12 @@ export async function applyText(
         cost = ability.cost;
         shift = -shiftPerNumberOfAbilities[planeswalkerData.abilities.length - 1][abilityIndex][planeswalkerData.size]
           + (height / 2) + ability.startHeight - 5;
+        if (planeswalkerData.crowded) {
+          const anchor = sandbox.planeswalkerAbilityLayout[1][planeswalkerData.abilities.length - 1][abilityIndex];
+          // Align the cost numerals, allowing for the differing + and − shield shapes.
+          const center = cost.startsWith('+') ? 0.0104 : 0.012;
+          shift = ability.startHeight + height / 2 - (anchor + center - card.text.ability0.y) * card.height;
+        }
       }
       document.querySelector(`#planeswalker-height-${abilityIndex}`).value = height.toFixed();
       document.querySelector(`#planeswalker-cost-${abilityIndex}`).value = cost;
@@ -837,6 +863,18 @@ export async function applyText(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await Promise.all(pwImages.map((img: any) => img.decode().catch(() => {})));
       sandbox.planeswalkerEdited();
+      if (planeswalkerData.crowded) {
+        for (let i = 0; i < planeswalkerData.abilities.length; i++) {
+          card.text[`ability${i}`].width = abilityWidth(i);
+        }
+        // Soften the alternating bands and their textured edges together.
+        const panel = sandbox.planeswalkerPreFrameContext;
+        panel.save();
+        panel.globalCompositeOperation = 'source-atop';
+        panel.fillStyle = 'rgba(255, 253, 247, 0.68)';
+        panel.fillRect(0, 0, panel.canvas.width, panel.canvas.height);
+        panel.restore();
+      }
     }
   } else {
     const rulesText = renderable.rules;

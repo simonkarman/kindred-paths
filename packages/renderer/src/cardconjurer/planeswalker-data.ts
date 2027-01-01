@@ -1,10 +1,4 @@
-// Planeswalker layout data used by the CardConjurer driver.
-//
-// Ported verbatim from v1 `server/src/utils/compute-planeswalker-data.ts`. This is
-// renderer-specific (the height calculations, target-fill logic, and start-height
-// bookkeeping only make sense for how CardConjurer's planeswalker frames position their
-// ability boxes) so it lives here, not in shared.
-
+// Frame selection must work before the browser and its fonts are available.
 import { loyaltyCostAsString } from '@kindred-paths/shared';
 import type { Renderable } from './renderable.js';
 
@@ -18,14 +12,10 @@ export type PlaneswalkerAbility = {
 export type PlaneswalkerData = {
   size: 'regular' | 'tall';
   rulesFontSize: number;
+  crowded: boolean;
   abilities: PlaneswalkerAbility[];
 };
 
-/**
- * Compute planeswalker driver inputs, or return undefined if the card isn't a planeswalker.
- * Output shape mirrors v1 exactly so the driver's shiftPerNumberOfAbilities table lookup
- * (see v1 card-conjurer.ts:546-551) works unchanged.
- */
 export function computePlaneswalkerData(renderable: Renderable): PlaneswalkerData | undefined {
   if (!renderable.types.includes('planeswalker')) return undefined;
 
@@ -64,6 +54,7 @@ export function computePlaneswalkerData(renderable: Renderable): PlaneswalkerDat
 
   return {
     size,
+    crowded: size === 'tall' && totalHeight > targetHeight,
     rulesFontSize,
     abilities: abilities.map((ability, index) => ({
       ...ability,
@@ -71,4 +62,34 @@ export function computePlaneswalkerData(renderable: Renderable): PlaneswalkerDat
       startHeight: heights.slice(0, index).reduce((a, b) => a + b, 0),
     })),
   };
+}
+
+// Tall frames have 1010px below the type bar. Reserve 30px at the bottom and
+// leave breathing room around every line group, including one-line abilities.
+export function fitCrowdedAbilities(
+  layout: PlaneswalkerData,
+  measure: (index: number, fontSize: number) => number,
+): void {
+  const available = 980;
+  const count = layout.abilities.length;
+  if (!layout.crowded || !count) return;
+  let font = Math.min(layout.rulesFontSize, -28);
+  let heights: number[], total: number;
+  for (;;) {
+    heights = layout.abilities.map((_, i) => Math.max(1, measure(i, font)));
+    total = heights.reduce((sum, h) => sum + h, 0);
+    if (total + count * 90 <= available || font <= -45) break;
+    font -= 2;
+  }
+  layout.rulesFontSize = font;
+  // Even an exceptionally long draft must stay in the frame. CardConjurer
+  // can still shrink an individual paragraph within its assigned area.
+  const padding = Math.max(0, (available - total) / count);
+  const scale = Math.min(1, available / total);
+  let end = 0;
+  layout.abilities.forEach((ability, i) => {
+    ability.startHeight = Math.round(end);
+    end += heights[i] * scale + padding;
+    ability.height = Math.round(end) - ability.startHeight;
+  });
 }

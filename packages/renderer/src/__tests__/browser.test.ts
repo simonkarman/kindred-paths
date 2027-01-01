@@ -1,3 +1,4 @@
+import { computePlaneswalkerData, fitCrowdedAbilities } from '../cardconjurer/planeswalker-data.js';
 import { positionArt } from '../cardconjurer/art-placement.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,6 +32,27 @@ test('land production rules and planeswalker geometry are structural', () => {
   assert.notEqual(structureKey(land), structureKey({ ...land, rules: '{t}: Add {u}.' }));
   const pw = { ...project(), types: ['planeswalker'] as ['planeswalker'], loyaltyAbilities: [{ cost: 1, content: 'Draw.' }] };
   assert.notEqual(structureKey(pw), structureKey({ ...pw, loyaltyAbilities: [{ cost: -1, content: 'Draw.' }] }));
+});
+test('crowded planeswalkers use one measured type size and never push the ultimate past the frame', () => {
+  const data = computePlaneswalkerData({
+    ...project(), types: ['planeswalker'], hasRules: true, rules: 'A'.repeat(68),
+    loyaltyAbilities: [
+      { cost: 1, content: 'B'.repeat(60) }, { cost: -3, content: 'C'.repeat(41) },
+      { cost: -10, content: 'D'.repeat(195) },
+    ],
+  })!;
+  assert.equal(data.crowded, true);
+  fitCrowdedAbilities(data, (i, offset) => (99 + offset) * [2, 2, 1, 4][i]);
+  assert.equal(data.rulesFontSize, -32);
+  assert.deepEqual(data.abilities.map(a => a.height), [228, 229, 161, 362]);
+  assert.equal(data.abilities[3].startHeight, 618);
+  fitCrowdedAbilities(data, i => i === 3 ? 1500 : 200);
+  assert.equal(data.abilities[3].startHeight + data.abilities[3].height, 980);
+  const sparse = computePlaneswalkerData({
+    ...project(), types: ['planeswalker'], hasRules: false, loyaltyAbilities: [{ cost: 1, content: 'Draw.' }],
+  })!;
+  fitCrowdedAbilities(sparse, () => assert.fail('short abilities should retain their original layout'));
+  assert.equal(sparse.rulesFontSize, -18);
 });
 test('both faces project dependencies; adventure produces one combined image', () => {
   const modal = Card.new('modal').toJson();

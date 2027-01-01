@@ -48,6 +48,15 @@ test('the public gallery requires a literal boolean opt-in, independent of set a
   assert.equal(viewKey(card, 0), viewKey(withSet, 0));
 });
 
+test('only planeswalkers invalidate imported views for the new ability layout', async () => {
+  const { viewKey } = await import('../runtime/library.mjs');
+  const { canonical } = await import('@kindred-paths/shared');
+  const { digest } = await import('../runtime/images.mjs');
+  const card = { faces: [{ types: ['creature'] }, { types: ['planeswalker'] }] };
+  assert.equal(viewKey(card, 0), digest(canonical([card, 0])));
+  assert.notEqual(viewKey(card, 1), digest(canonical([card, 1])));
+});
+
 test('guests cannot reach Next, AI, writes or out-of-scope images via any gallery URL', async t => {
   const root = await fixture(t);
   const calls = [];
