@@ -61,6 +61,44 @@ button:not(:disabled) { cursor: pointer; }
   border-radius: 6px;
 }
 .site-search:focus-within { border-color: var(--accent); background: white; }
+.header-nav, .header-links { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
+.header-nav { position: relative; }
+.header-toggle { display: grid; place-items: center; order: 1; width: 36px; height: 36px; border-radius: 6px; }
+.header-toggle:hover, .header-toggle[aria-expanded=true] { color: var(--accent); background: var(--color-canvas); }
+.header-account { display: none; }
+.header-account > * { display: flex; align-items: center; gap: 10px; }
+.header-nav[data-open=true] .header-account, .header-nav[data-open=true] .header-links {
+  display: flex;
+}
+@media (min-width: 861px) {
+  .header-toggle[data-account=false] { display: none; }
+  .header-account { position: absolute; top: calc(100% + 6px); right: 0; min-width: 170px; }
+}
+.header-account {
+  flex-direction: column; padding: 5px; background: white; color: var(--color-ink);
+  border: 1px solid var(--color-line); border-radius: 9px; box-shadow: 0 6px 20px #142b3714;
+}
+.header-account > * { padding: 9px 12px; font-size: 14px; border-radius: 5px; }
+.header-account > *:hover { background: var(--color-canvas); }
+@media (max-width: 860px) {
+  .site-header { padding: 0 9px; gap: 10px; }
+  .site-header .brand span { display: none; }
+  .site-header .site-search { font-size: 16px; max-width: none; }
+  .header-toggle { width: 40px; height: 40px; }
+  .header-links {
+    display: none; position: absolute; right: 0; top: calc(100% + 5px);
+    flex-direction: column; align-items: stretch; gap: 0; padding: 6px;
+    min-width: min(226px, 94vw); max-height: calc(100dvh - var(--header-height) - 10px); overflow: auto;
+    border-radius: 9px; border: 1px solid var(--color-line); box-shadow: 0 6px 20px #142b371c;
+    background: white; color: var(--color-ink);
+  }
+  .header-links .workspace-tools { display: contents; }
+  .header-account { padding: 5px 0 0; margin-top: 5px; border: 0; border-top: 1px solid var(--color-line); box-shadow: none; border-radius: 0; }
+  .header-links > a, .header-links .workspace-tools button, .header-account > * {
+    font-size: 15px; padding: 0 12px; min-height: 44px; display: flex; align-items: center; gap: 10px;
+  }
+  .header-links > a:hover, .header-links .workspace-tools button:hover { background: var(--color-canvas); }
+}
 .set-directory { max-width: 700px; margin: 5vh auto; padding: 0 16px; }
 .set-directory h1 { font: 600 32px var(--heading); margin-bottom: 22px; }
 .set-directory h2 { font-weight: 600; margin: 30px 0 8px; }

@@ -27,6 +27,6 @@ button { font: inherit; background: transparent; color: white; border: none; pad
 @media (max-width: 680px) {
   header { gap: 12px; padding: 10px 12px }
   .brand span { display: none }
-  .guest-search { flex: 1; min-width: 0 }
+  .guest-search { font-size: 16px; flex: 1; min-width: 0 }
   main { grid-template-columns: repeat(2,1fr); gap: 8px; padding: 12px }
 }

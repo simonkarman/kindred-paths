@@ -25,7 +25,6 @@
 .mcp-tabs button { padding-bottom: 4px; color: var(--color-muted); border-bottom: 2px solid transparent; }
 .mcp-tabs button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
 .mcp-secret .mcp-copy-row { border-left: 2px solid #498270; margin-bottom: 12px; }
-@media (max-width: 1100px) { .mcp-open span { display: none; } }
 @media (max-width: 530px) {
   .mcp-manager form { grid-template-columns: minmax(0, 1fr) 108px; }
   .mcp-manager form button { grid-column: 1 / -1; }

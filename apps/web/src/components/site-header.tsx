@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, Search } from 'lucide-react';
+import { KeyRound, LoaderCircle, LogOut, Search, Settings } from 'lucide-react';
 import { SearchInput } from './search-input';
-import { McpKeys } from './mcp-keys';
+import { KeyManager } from './mcp-keys';
 import { Logo } from './logo';
 import { SocialLinks } from './social-links';
 
@@ -15,6 +15,31 @@ export function SiteHeader({ demo, actions, onHome }: { demo?: string; actions?:
   const router = useRouter();
   const pathname = usePathname();
   const query = useSearchParams().get('q') ?? '';
+  const hosted = !demo && process.env.NEXT_PUBLIC_KP_HOSTED === '1';
+  const [open, setOpen] = useState(false);
+  const [keys, setKeys] = useState(false);
+  const navigation = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: Event) => {
+      if (!navigation.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        toggle.current?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
   const [value, setValue] = useState(query);
   const [composing, setComposing] = useState(false);
   const [pending, setPending] = useState(false);
@@ -62,9 +87,14 @@ export function SiteHeader({ demo, actions, onHome }: { demo?: string; actions?:
     if (changed) timer.current = setTimeout(() => navigate(next), DEBOUNCE_MS);
   };
 
+  const home = value.trim() ? '/?q=' + encodeURIComponent(value.trim()) : '/';
   return (
     <header className="site-header">
-      <Link href="/" onNavigate={onHome} className="brand" aria-label="Kindred Paths home">
+      <Link href={home} prefetch={false} onNavigate={() => {
+        clearTimeout(timer.current);
+        setPending(false);
+        onHome?.();
+      }} className="brand" aria-label="Kindred Paths home">
         <Logo className="size-8" /><span>Kindred Paths</span>
       </Link>
       <div className="site-search">
@@ -72,13 +102,28 @@ export function SiteHeader({ demo, actions, onHome }: { demo?: string; actions?:
         <SearchInput value={value} onChange={onChange} onSubmit={() => navigate(value)}
           onComposing={(active, next) => { setComposing(active); onChange(next, active); }} />
       </div>
-      <Link href="/sets">Sets</Link>
-      {actions}
-      {demo ? (
-        <a href="/tour" target="_top" className="demo-link text-xs text-navy-700">{demo === 'sample' ? 'Demo · Samples' : 'Demo · Live AI'}</a>
-      ) : process.env.NEXT_PUBLIC_KP_HOSTED === '1' ? (
-        <><McpKeys /><a href="/auth/logout">Sign out</a></>
-      ) : <SocialLinks className="hidden xl:flex" />}
+      <nav ref={navigation} className="header-nav" data-open={open} aria-label="Main">
+        <button ref={toggle} type="button" className="header-toggle" data-account={hosted}
+          aria-expanded={open} aria-controls="header-links" title="Settings" aria-label="Settings"
+          onClick={() => setOpen(!open)}><Settings size={19} /></button>
+        <div className="header-links" id="header-links" onClick={event => {
+          if ((event.target as Element).closest('a,button')) setOpen(false);
+        }}>
+          <Link href="/sets">Sets</Link>
+          {actions}
+          {demo ? (
+            <a href="/tour" target="_top" className="demo-link text-xs text-navy-700">{demo === 'sample' ? 'Demo · Samples' : 'Demo · Live AI'}</a>
+          ) : hosted ? (
+            <div className="header-account">
+              <button className="mcp-open" onClick={() => { toggle.current?.focus(); setKeys(true); }}>
+                <KeyRound size={16} /> MCP keys
+              </button>
+              <a href="/auth/logout"><LogOut size={16} /> Sign out</a>
+            </div>
+          ) : <SocialLinks className="hidden xl:flex" />}
+        </div>
+      </nav>
+      {keys && <KeyManager close={() => setKeys(false)} />}
     </header>
   );
 }

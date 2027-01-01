@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Copy, KeyRound } from 'lucide-react';
+import { Check, Copy } from 'lucide-react';
 import { appFetch } from '@/lib/app-fetch';
 import { EditorDialog } from './editor/dialog';
 import './mcp-keys.css';
@@ -50,7 +50,7 @@ function Setup() {
   </section>;
 }
 
-function KeyManager({ close }: { close: () => void }) {
+export function KeyManager({ close }: { close: () => void }) {
   const [keys, setKeys] = useState<AccessKey[]>();
   const [name, setName] = useState('');
   const [role, setRole] = useState('viewer');
@@ -122,14 +122,4 @@ function KeyManager({ close }: { close: () => void }) {
       </section>}
     </div>
   </EditorDialog>;
-}
-
-export function McpKeys() {
-  const [open, setOpen] = useState(false);
-  return <>
-    <button className="mcp-open" title="MCP keys" aria-label="MCP keys" onClick={() => setOpen(true)}>
-      <KeyRound size={15} /><span>MCP</span>
-    </button>
-    {open && <KeyManager close={() => setOpen(false)} />}
-  </>;
 }

@@ -63,7 +63,7 @@ function Gallery() {
   }
   return <>
     <header>
-      <a href="/" className="brand"><Logo/><span>Kindred Paths</span></a>
+      <a href={address(search)} className="brand"><Logo/><span>Kindred Paths</span></a>
       <div className="guest-search"><Search size={17}/><SearchInput value={search} onChange={value => {
         filter(value);
         history.replaceState(null, '', address(value));

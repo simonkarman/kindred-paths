@@ -55,6 +55,17 @@ try {
   assert.ok(Math.abs(left - await mirror.evaluate(i => i.scrollLeft)) <= 2);
   await page.getByRole('button', { name: 'Clear search' }).click();
   await check('', 0);
+  await page.setViewportSize({ width: 375, height: 812 });
+  assert.ok((await input.boundingBox()).width > 190);
+  const menu = page.getByRole('button', { name: 'Settings' });
+  await menu.click();
+  await page.getByRole('link', { name: 'Sets', exact: true }).waitFor();
+  await menu.press('Escape');
+  assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+  await input.fill('set:KMR');
+  await page.locator('.brand').click();
+  await page.waitForURL(url => url.pathname === '/' && url.searchParams.get('q') === 'set:KMR');
+  assert.equal(await input.inputValue(), 'set:KMR');
   assert.deepEqual(errors, []);
   console.log('Search caret, highlights, history, scrolling and public collection passed');
 } finally { await browser.close(); }
