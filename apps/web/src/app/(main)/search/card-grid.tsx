@@ -7,21 +7,21 @@ import { LayoutGrid, List } from 'lucide-react';
 import { filterCardsBasedOnSearchWithFaces, Layout, renderTypeLine, type SerializedCard } from '@kindred-paths/shared';
 import { useCollectionActions } from '@/components/workspace/model';
 import { cardPreviewKey } from '@/lib/card-preview-key';
+import { useGalleryImage } from '@/components/use-gallery-image';
 import { FlipButton } from '@/components/flip-button';
 import { assetPath, IS_STATIC_EXPORT } from '@/lib/asset-path';
 
 const BATCH_SIZE = 48;
 
 function Thumbnail({ src, name }: { src: string; name: string }) {
-  const [status, setStatus] = useState<'pending' | 'ready' | 'error'>('pending');
-  if (status === 'error') return <span className="thumb-error">{name || '—'}</span>;
+  const { ref, status, attempt, url } = useGalleryImage(src);
+  if (status === 'failed') return <span className="thumb-error">{name || '—'}</span>;
   return (
-    <span className="relative block h-full" aria-busy={status === 'pending'}>
-      {status === 'pending' && <span className="card-skeleton absolute inset-0" aria-hidden="true" />}
+    <span className="relative block h-full" aria-busy={status === 'loading'}>
+      {status === 'loading' && <span className="card-skeleton absolute inset-0" aria-hidden="true" />}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={name} loading="lazy" decoding="async"
-        className={status === 'pending' ? 'opacity-0' : undefined}
-        onLoad={() => setStatus('ready')} onError={() => setStatus('error')} />
+      <img key={attempt} ref={ref} src={url} alt={name} loading="lazy" decoding="async"
+        className={status === 'loading' ? 'opacity-0' : undefined} />
     </span>
   );
 }

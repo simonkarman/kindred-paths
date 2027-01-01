@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Search, X, RotateCw } from 'lucide-react';
 import { Layout, filterCardsBasedOnSearchWithFaces } from '@kindred-paths/shared';
 import { SearchInput } from '../../apps/web/src/components/search-input';
+import { useGalleryImage } from '../../apps/web/src/components/use-gallery-image';
 import { Logo } from '../../apps/web/src/components/logo';
 
 const { cards, thumbs } = JSON.parse(document.getElementById('catalog').textContent);
@@ -11,19 +12,12 @@ const { cards, thumbs } = JSON.parse(document.getElementById('catalog').textCont
 const searchable = cards.map(card => ({ ...card, tags: { ...card.tags, public: true } }));
 
 function Picture({ card, side, large = false }) {
-  const [status, set] = useState('loading');
-  const [attempt, retry] = useState(0);
-  const inline = !large && !side && !attempt && thumbs[card.cid];
-  const src = inline || '/api/render/' + card.cid + '/' + side + '?variant=' + (large ? 'preview' : 'thumb');
-  useEffect(() => {
-    if (status !== 'retrying') return;
-    const id = setTimeout(() => { set('loading'); retry(n => n + 1); }, 600 * (attempt + 1));
-    return () => clearTimeout(id);
-  }, [status, attempt]);
-  return <span className={status === 'retrying' ? 'loading' : status}>
+  const src = '/api/render/' + card.cid + '/' + side + '?variant=' + (large ? 'preview' : 'thumb');
+  const { ref, status, attempt, url } = useGalleryImage(src, !large && !side ? thumbs[card.cid] : undefined);
+  return <span className={status}>
     {status === 'failed' ? <span>Image unavailable · {card.faces[side].name}</span> :
-      <img key={attempt} onLoad={() => set('ready')} onError={() => set(attempt < 2 ? 'retrying' : 'failed')}
-        alt={card.faces[side].name} loading={large || inline ? 'eager' : 'lazy'} src={src} />}
+      <img key={attempt} ref={ref} alt={card.faces[side].name}
+        loading={large || url.startsWith('data:') ? 'eager' : 'lazy'} src={url} />}
   </span>;
 }
 

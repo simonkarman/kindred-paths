@@ -14,6 +14,24 @@ try {
   await page.route('**/api/render/**', route => route.fulfill({
     contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="14"/>',
   }));
+  // Reproduce a fast cache hit before hydration installs any load listeners.
+  const scripts = Promise.withResolvers();
+  const hold = async route => { await scripts.promise; await route.continue(); };
+  await page.route('**/_next/static/**/*.js', hold);
+  await page.goto(origin, { waitUntil: 'commit' });
+  const firstCard = page.locator('.collection-card').first();
+  try {
+    await firstCard.locator('img').evaluate(image => image.decode());
+    assert.equal(await firstCard.locator('.card-skeleton').count(), 1);
+  } finally { scripts.resolve(); }
+  await firstCard.locator('[aria-busy=false] img').waitFor();
+  assert.equal(await firstCard.locator('.card-skeleton').count(), 0);
+  await page.unroute('**/_next/static/**/*.js', hold);
+  await page.route('**/api/render/**', route => route.abort(), { times: 1 });
+  await page.reload();
+  await firstCard.locator('img[src*="retry=1"]').waitFor();
+  await firstCard.locator('[aria-busy=false] img').waitFor();
+  console.log('Pre-hydration images and retry after network failure passed');
   await page.goto(origin + '/sets');
   const input = page.getByRole('searchbox', { name: 'Search cards' });
   await page.getByRole('link', { name: /Public cards/ }).click();
