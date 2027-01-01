@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { LayoutGrid, List } from 'lucide-react';
-import { filterCardsBasedOnSearchWithFaces, Layout, type SerializedCard } from '@kindred-paths/shared';
+import { filterCardsBasedOnSearchWithFaces, Layout, renderTypeLine, type SerializedCard } from '@kindred-paths/shared';
 import { useCollectionActions } from '@/components/workspace/model';
 import { cardPreviewKey } from '@/lib/card-preview-key';
 import { FlipButton } from '@/components/flip-button';
@@ -26,7 +26,24 @@ function Thumbnail({ src, name }: { src: string; name: string }) {
   );
 }
 
-function Result({ card, match, index }: { card: SerializedCard; match: number; index: boolean }) {
+function SetMark({ card, symbols }: { card: SerializedCard; symbols: string[] }) {
+  const code = String(card.tags?.set ?? '').toUpperCase();
+  const letter = card.rarity[0].toUpperCase();
+  const file = (code + '-' + letter).toLowerCase() + '.svg';
+  const [failed, setFailed] = useState('');
+  const label = [code, card.rarity].filter(Boolean).join(' · ');
+  return (
+    <span className="set-mark" title={label} aria-label={label} role="img">
+      {symbols.includes(file) && failed !== file ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={'/api/renderer/assets/img/setSymbols/official/custom/' + file}
+          alt="" width={18} height={16} loading="lazy" onError={() => setFailed(file)} />
+      ) : <>{code} <b data-rarity={card.rarity}>({letter})</b></>}
+    </span>
+  );
+}
+
+function Result({ card, match, index, symbols }: { card: SerializedCard; match: number; index: boolean; symbols: string[] }) {
   const workspace = useCollectionActions();
   const [face, setFace] = useState(match);
   const dual = new Layout(card.layout).isDualRenderLayout();
@@ -59,7 +76,11 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
         <Link href={href} prefetch={false} aria-label={name} onNavigate={open}>{image}</Link>
         <button aria-label={`Edit ${name}`} onClick={() => workspace.gathering ? workspace.toggleSelection(card.cid, name) : edit()}>
           <span>{name}</span>
-          <small>{[String(card.tags?.set ?? '').toUpperCase(), number, card.rarity, face ? new Layout(card.layout).faceLabel(face) : ''].filter(Boolean).join(' · ')}</small>
+          <small>
+            <span className="printing"><SetMark card={card} symbols={symbols} /> {number}</span>
+            {' · '}{renderTypeLine(card.faces[face], card.isToken)}
+            {face ? ' · ' + new Layout(card.layout).faceLabel(face) : ''}
+          </small>
         </button>
       </div>
     );
@@ -76,7 +97,7 @@ function Result({ card, match, index }: { card: SerializedCard; match: number; i
   );
 }
 
-export function CardGrid({ initialCards }: { initialCards: SerializedCard[] }) {
+export function CardGrid({ initialCards, symbols }: { initialCards: SerializedCard[]; symbols: string[] }) {
   const workspace = useCollectionActions();
   const query = useSearchParams().get('q') ?? '';
   const [view, setView] = useState<'gallery' | 'index'>();
@@ -125,7 +146,7 @@ export function CardGrid({ initialCards }: { initialCards: SerializedCard[] }) {
       {!results.length && <p className="py-5 text-muted">No matching cards. <Link className="underline" href="/search">Clear search</Link></p>}
       <div className={index ? 'card-index' : 'workspace-card-grid'}>
         {results.slice(0, visibleCount).map(({ card, matchingFaceIndices: [match] }) => (
-          <Result key={card.cid + match + card.layout} card={card} match={match} index={index} />
+          <Result key={card.cid + match + card.layout} card={card} match={match} index={index} symbols={symbols} />
         ))}
       </div>
       <div ref={sentinel} className="h-px" />

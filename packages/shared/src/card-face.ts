@@ -396,21 +396,7 @@ export class CardFace {
   }
 
   public renderTypeLine(): string {
-    let typeLine = '';
-    if (this.card.isToken) {
-      typeLine += 'Token ';
-    }
-    if (this.supertype) {
-      typeLine += capitalize(this.supertype) + ' ';
-    }
-    typeLine += this.types.map(t => capitalize(t)).join(' ');
-    if (this.subtypes.length > 0) {
-      typeLine += ' — ' + this.subtypes.map(st => capitalize(st)).join(' ');
-    }
-    if (this.types.includes('planeswalker')) {
-      typeLine += ` — ${this.name.split(',')[0].trim()}`;
-    }
-    return typeLine;
+    return renderTypeLine(this, this.card.isToken);
   }
 
   public renderRules(): string {
@@ -677,4 +663,25 @@ export class CardFace {
 
     return Array.from(tokens);
   }
+}
+
+export function renderTypeLine(
+  face: Pick<SerializedCardFace, 'name' | 'types' | 'subtypes' | 'supertype'>,
+  isToken = false,
+): string {
+  let typeLine = '';
+  if (isToken) {
+    typeLine += 'Token ';
+  }
+  if (face.supertype) {
+    typeLine += capitalize(face.supertype) + ' ';
+  }
+  typeLine += face.types.map(t => capitalize(t)).join(' ');
+  if (face.subtypes?.length) {
+    typeLine += ' — ' + face.subtypes.map(st => capitalize(st)).join(' ');
+  }
+  if (face.types.includes('planeswalker')) {
+    typeLine += ` — ${face.name.split(',')[0].trim()}`;
+  }
+  return typeLine;
 }

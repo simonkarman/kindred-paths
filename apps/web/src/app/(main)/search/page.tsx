@@ -1,3 +1,6 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { getCollectionPath } from '@/core/config';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { browseCards } from '../browse-cards';
@@ -19,7 +22,10 @@ export async function generateMetadata({
 }
 
 async function CardResults() {
-  return <CardGrid initialCards={await browseCards()} />;
+  const cards = await browseCards();
+  const files = IS_STATIC ? [] : await readdir(join(getCollectionPath(), 'symbols')).catch(() => []);
+  const symbols = files.filter(file => /^[a-z0-9]{3}-[curm]\.svg$/.test(file));
+  return <CardGrid initialCards={cards} symbols={symbols} />;
 }
 
 function GallerySkeleton() {
