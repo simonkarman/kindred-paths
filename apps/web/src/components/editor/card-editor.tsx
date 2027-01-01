@@ -335,6 +335,29 @@ export function CardEditor({
       .split(/\s+/)
       .every((word) => `${c.label} ${c.keywords ?? ''}`.toLowerCase().includes(word)),
   );
+  useEffect(() => {
+    const openMenu = () => form.current?.querySelector<HTMLDetailsElement>('.rule-menu[open]');
+    const dismiss = (event: Event) => {
+      const menu = openMenu();
+      if (menu && !menu.contains(event.target as Node)) menu.open = false;
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      const menu = openMenu();
+      if (!menu) return;
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('focusin', dismiss, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
   const openCommands = () => {
     setCommandQuery('');
     setCommandIndex(0);
@@ -697,7 +720,12 @@ export function CardEditor({
                         setFocusedRule(moved.index);
                       }}><GripVertical size={14} /></button>}
                   />
-                  <details className="rule-menu">
+                  <details className="rule-menu"
+                    onClick={event => {
+                      if ((event.target as Element).closest('button')) event.currentTarget.open = false;
+                    }}
+                    onChange={event => { event.currentTarget.open = false; }}
+                  >
                     <summary aria-label={`Actions for rule ${i + 1}`}>
                       <Ellipsis size={16} />
                     </summary>
