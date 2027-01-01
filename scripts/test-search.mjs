@@ -32,6 +32,12 @@ try {
   await firstCard.locator('img[src*="retry=1"]').waitFor();
   await firstCard.locator('[aria-busy=false] img').waitFor();
   console.log('Pre-hydration images and retry after network failure passed');
+  await page.getByRole('button', { name: 'Card index', exact: true }).click();
+  await page.reload();
+  await page.locator('.card-index .index-row').first().waitFor();
+  await page.getByRole('button', { name: 'Gallery', exact: true }).click();
+  await page.reload();
+  await firstCard.waitFor();
   await page.goto(origin + '/sets');
   const input = page.getByRole('searchbox', { name: 'Search cards' });
   await page.getByRole('link', { name: /Public cards/ }).click();

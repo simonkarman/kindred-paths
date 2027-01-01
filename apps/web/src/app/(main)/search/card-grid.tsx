@@ -100,12 +100,22 @@ function Result({ card, match, index, symbols }: { card: SerializedCard; match: 
 export function CardGrid({ initialCards, symbols }: { initialCards: SerializedCard[]; symbols: string[] }) {
   const workspace = useCollectionActions();
   const query = useSearchParams().get('q') ?? '';
-  const [view, setView] = useState<'gallery' | 'index'>();
-  const index = !!workspace && (view ? view === 'index' : !!workspace.activeEditor);
+  // Keep the full collection and the narrow editor sidebar independent.
+  const scope = workspace?.activeEditor ? 'editor' : 'collection';
+  const [preferences, setPreferences] = useState({ collection: 'gallery', editor: 'index' });
+  const index = !!workspace && preferences[scope] === 'index';
   useEffect(() => {
-    if (workspace?.activeEditor) setView('index');
-    else setView(undefined);
-  }, [workspace?.activeEditor]);
+    try {
+      setPreferences({
+        collection: localStorage.getItem('kp.view.collection') === 'index' ? 'index' : 'gallery',
+        editor: localStorage.getItem('kp.view.editor') === 'gallery' ? 'gallery' : 'index',
+      });
+    } catch { /* Storage may be disabled. Keep in-memory preferences. */ }
+  }, []);
+  const setView = (view: 'gallery' | 'index') => {
+    setPreferences(previous => ({ ...previous, [scope]: view }));
+    try { localStorage.setItem('kp.view.' + scope, view); } catch { /* Session only. */ }
+  };
   const [sort, setSort] = useState('collection');
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const sentinel = useRef<HTMLDivElement>(null);
