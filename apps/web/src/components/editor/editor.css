@@ -947,6 +947,22 @@
     max-height: 170px;
   }
 }
+/* Let the entire card scroll out of the way when editing on a phone. */
+@container card-editor (width < 540px) {
+  .editor-body {
+    container-type: size;
+    display: block;
+    overflow: auto;
+    overscroll-behavior-y: contain;
+    overflow-anchor: none;
+  }
+  .editor-preview { container-type: normal; }
+  /* Fit the 5:7 card above the composer, with room for the first field when possible. */
+  .editor-preview-images { max-width: clamp(226px, calc((100cqh - 86px) * 5 / 7), 410px); }
+  .editor-body .editor-preview-images figure { max-width: 100%; }
+  .editor-preview-images figure[data-selected='false'] { display: none; }
+  .editor-form { overflow: visible; }
+}
 @media (max-width: 600px) {
   .standalone-editor {
     padding: 12px 8px;

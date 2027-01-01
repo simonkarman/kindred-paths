@@ -76,6 +76,17 @@ try {
   for (const width of [1360, 320]) {
     const editor = await browser.newPage({ viewport: { width, height: 812 }, hasTouch: width < 500 });
     await editor.goto(origin + '/editor?cid=' + encodeURIComponent(cid));
+    if (width === 320) {
+      const region = editor.locator('.editor-body');
+      await region.waitFor();
+      const bounds = await region.evaluate(body => {
+        const card = body.querySelector('figure[data-selected=true] canvas').getBoundingClientRect();
+        return { width: card.width, bottom: card.bottom, end: body.getBoundingClientRect().bottom,
+          scrolls: body.scrollHeight > body.clientHeight, fits: body.scrollWidth === body.clientWidth };
+      });
+      assert.ok(bounds.width >= 240 && bounds.bottom <= bounds.end, JSON.stringify(bounds));
+      assert.ok(bounds.scrolls && bounds.fits, JSON.stringify(bounds));
+    }
     await testManaEditor(editor);
     await editor.close();
   }

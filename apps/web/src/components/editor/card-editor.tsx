@@ -153,12 +153,18 @@ export function CardEditor({
       patch: { face: activeFace, ...patch },
       coalesce: coalesce ? `${activeFace}:${coalesce}` : undefined,
     });
+  // Narrow editors scroll the preview and fields together. Wider editors scroll just the form.
+  const scrollRegion = () => {
+    const fields = form.current;
+    return fields && getComputedStyle(fields).overflowY === 'visible' ? fields.parentElement : fields;
+  };
   const switchFace = (next: number) => {
     setDrag(undefined);
-    faceScroll.current[activeFace] = form.current?.scrollTop ?? 0;
+    faceScroll.current[activeFace] = scrollRegion()?.scrollTop ?? 0;
     setFace(next);
     requestAnimationFrame(() => {
-      if (form.current) form.current.scrollTop = faceScroll.current[next] ?? 0;
+      const region = scrollRegion();
+      if (region) region.scrollTop = faceScroll.current[next] ?? 0;
     });
   };
   useEffect(() => {
@@ -640,7 +646,7 @@ export function CardEditor({
                       }}
                       onPointerMove={e => {
                         if (!drag || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
-                        const region = form.current!;
+                        const region = scrollRegion()!;
                         const bounds = region.getBoundingClientRect();
                         if (e.clientY < bounds.top + 30) region.scrollTop -= 14;
                         if (e.clientY > bounds.bottom - 30) region.scrollTop += 14;
