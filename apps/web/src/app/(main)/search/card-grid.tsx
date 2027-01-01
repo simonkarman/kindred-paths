@@ -28,7 +28,7 @@ function Thumbnail({ src, name, card, side }: { src: string; name: string; card:
   );
 }
 
-function SetMark({ card, symbols }: { card: SerializedCard; symbols: string[] }) {
+function SetMark({ card, symbols }: { card: SerializedCard; symbols: Record<string, string> }) {
   const code = String(card.tags?.set ?? '').toUpperCase();
   const letter = card.rarity[0].toUpperCase();
   const file = (code + '-' + letter).toLowerCase() + '.svg';
@@ -36,22 +36,23 @@ function SetMark({ card, symbols }: { card: SerializedCard; symbols: string[] })
   const label = [code, card.rarity].filter(Boolean).join(' · ');
   return (
     <span className="set-mark" title={label} aria-label={label} role="img">
-      {symbols.includes(file) && failed !== file ? (
+      {symbols[file] && failed !== file ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={'/api/renderer/assets/img/setSymbols/official/custom/' + file}
+        <img src={'/api/renderer/assets/img/setSymbols/official/custom/' + file + '?v=' + symbols[file]}
           alt="" width={18} height={16} loading="lazy" onError={() => setFailed(file)} />
       ) : <>{code} <b data-rarity={card.rarity}>({letter})</b></>}
     </span>
   );
 }
 
-function Result({ card, match, index, symbols, release }: { release: string; card: SerializedCard; match: number; index: boolean; symbols: string[] }) {
+function Result({ card, match, index, symbols, release }: { release: string; card: SerializedCard; match: number; index: boolean; symbols: Record<string, string> }) {
   const workspace = useCollectionActions();
   const [face, setFace] = useState(match);
   const dual = new Layout(card.layout).isDualRenderLayout();
   const renderFace = dual ? face : 0;
   const name = card.faces[face].name;
-  const version = useMemo(() => cardPreviewKey(card) + release, [card, release]);
+  const symbol = symbols[String(card.tags?.set).toLowerCase() + '-' + card.rarity[0] + '.svg'];
+  const version = useMemo(() => cardPreviewKey(card) + release + (symbol ?? ''), [card, release, symbol]);
   const src = IS_STATIC_EXPORT
     ? assetPath(`/renders/${card.cid}-${renderFace}.thumb.webp`)
     : `/api/render/${card.cid}/${renderFace}?variant=thumb&v=${version}`;
@@ -99,7 +100,7 @@ function Result({ card, match, index, symbols, release }: { release: string; car
   );
 }
 
-export function CardGrid({ initialCards, symbols, release = '' }: { release?: string; initialCards: SerializedCard[]; symbols: string[] }) {
+export function CardGrid({ initialCards, symbols, release = '' }: { release?: string; initialCards: SerializedCard[]; symbols: Record<string, string> }) {
   const workspace = useCollectionActions();
   const query = useSearchParams().get('q') ?? '';
   // Keep the full collection and the narrow editor sidebar independent.

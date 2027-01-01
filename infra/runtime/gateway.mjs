@@ -124,7 +124,7 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
       const target = new URL(result.headers.get('location'), origin);
       res.setHeader('Location', origin + target.pathname + target.search);
     }
-    if (asset && result.ok) res.setHeader('Cache-Control', 'private, max-age=3600');
+    if (asset && result.ok) res.setHeader('Cache-Control', customSymbol ? 'private, no-store' : 'private, max-age=3600');
     res.writeHead(result.status).end(output);
   }
 

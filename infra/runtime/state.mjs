@@ -68,7 +68,7 @@ export function store(client, bucket, root, seed) {
   function remember(raw) {
     current = raw;
     cards = undefined;
-    if (library.id()) { assets = library.id(); return; }
+    if (library.id()) { library.trackSymbols(JSON.parse(raw)); assets = library.id(); return; }
     const files = Object.entries(JSON.parse(raw)).filter(([name]) =>
       name.startsWith('collection/art/') || name.startsWith('collection/symbols/'));
     assets = digest(JSON.stringify(files));
@@ -106,7 +106,7 @@ export function store(client, bucket, root, seed) {
     etag = result.ETag;
     remember(raw);
   }
-  return { load, save, catalog, library: { ...library, ensureFiles }, assets: () => assets, invalidate: () => { etag = undefined; } };
+  return { load, save, catalog, library: { ...library, ensureFiles }, assets: card => [assets, library.symbolVersion(card) ?? ''], invalidate: () => { etag = undefined; } };
 }
 
 export async function readCards(root) {

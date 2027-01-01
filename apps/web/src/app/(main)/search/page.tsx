@@ -1,5 +1,6 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { contentVersion } from '@/core/storage';
 import { getCollectionPath } from '@/core/config';
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
@@ -25,7 +26,10 @@ async function CardResults() {
   const cards = await browseCards();
   const files = IS_STATIC ? [] : await readdir(join(getCollectionPath(), 'symbols')).catch(() => []);
   const symbols = files.filter(file => /^[a-z0-9]{3}-[curm]\.svg$/.test(file));
-  return <CardGrid initialCards={cards} symbols={symbols} release={process.env.KP_RENDER_VERSION ?? ''} />;
+  const versions = Object.fromEntries(await Promise.all(symbols.map(async file => [
+    file, contentVersion(await readFile(join(getCollectionPath(), 'symbols', file), 'utf8')).slice(0, 12),
+  ])));
+  return <CardGrid initialCards={cards} symbols={versions} release={process.env.KP_RENDER_VERSION ?? ''} />;
 }
 
 function GallerySkeleton() {

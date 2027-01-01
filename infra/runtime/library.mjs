@@ -22,6 +22,19 @@ export function viewKey(card, side) {
 const hashPattern = /^[a-f0-9]{64}$/;
 export function library(client, Bucket, root) {
   let base, hash;
+  const overrides = new Map();
+  function trackSymbols(files) {
+    overrides.clear();
+    if (!base) return;
+    for (const file of new Set([...Object.keys(files), ...Object.keys(base.files)])) {
+      if (file.startsWith('collection/symbols/') && files[file] !== base.files[file])
+        overrides.set(file, digest(files[file] ?? 'removed'));
+    }
+  }
+  function symbolVersion(card) {
+    const code = String(card.tags?.set ?? '').toLowerCase();
+    return overrides.get('collection/symbols/' + code + '-' + card.rarity[0] + '.svg');
+  }
   async function get(prefix, id) {
     if (!hashPattern.test(id)) throw new Error('Invalid library reference');
     const result = await client.send(new GetObjectCommand({ Bucket, Key: 'library/' + prefix + '/' + id }));
@@ -54,7 +67,7 @@ export function library(client, Bucket, root) {
     return { library: hash, changes };
   }
   function prepared(card, side, variant) {
-    if (!base || variant === 'png') return;
+    if (!base || variant === 'png' || symbolVersion(card)) return;
     const id = base.views[viewKey(card, side)]?.[variant];
     if (id && hashPattern.test(id)) return 'library/views/' + id;
   }
@@ -90,5 +103,5 @@ export function library(client, Bucket, root) {
     }
     res.writeHead(200, { 'Content-Type': /\.png$/i.test(file) ? 'image/png' : 'image/jpeg' }).end(bytes);
   }
-  return { load, encode, prepared, prepare, serve, id: () => hash };
+  return { load, encode, prepared, prepare, serve, trackSymbols, symbolVersion, id: () => hash };
 }

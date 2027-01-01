@@ -14,7 +14,9 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { renderCachePaths } from '@kindred-paths/renderer/cache';
 import { getCardByCid } from '../collection/cards';
-import { getCacheDir } from '../config';
+import { getCacheDir, getCollectionPath } from '../config';
+import { join } from 'node:path';
+import { contentVersion } from '../storage';
 import { getRenderer } from './renderer';
 import { createSemaphore } from './semaphore';
 
@@ -38,7 +40,11 @@ export async function renderCardFace(
   if (!card.faces[faceIndex] || (faceIndex > 0 && !new Layout(card.layout).isDualRenderLayout())) return { status: 'face-not-found' };
 
   const renderer = await getRenderer();
-  const input = { ...card, __faceIndex: faceIndex };
+  const code = String(card.tags?.set ?? '').toLowerCase();
+  const symbol = join(getCollectionPath(), 'symbols', code + '-' + card.rarity[0] + '.svg');
+  const symbolVersion = /^[a-z0-9]{3}$/.test(code) && existsSync(symbol)
+    ? contentVersion(await readFile(symbol, 'utf8')) : undefined;
+  const input = { ...card, __faceIndex: faceIndex, ...(symbolVersion && { symbolVersion }) };
   // withCache() always resolves `version` (it throws at construction time otherwise — see
   // packages/renderer/src/cache.js) — the JSDoc-inferred type just reflects the general
   // Renderer interface, where `version` is optional.

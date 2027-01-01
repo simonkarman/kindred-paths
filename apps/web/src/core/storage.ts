@@ -48,12 +48,15 @@ export async function withOperationLock<T>(key: string, operation: () => Promise
   }
 }
 export async function writeAtomic(path: string, value: unknown): Promise<void> {
+  return writeTextAtomic(path, JSON.stringify(value, null, 2) + '\n');
+}
+export async function writeTextAtomic(path: string, value: string): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   const temporary = `${path}.${randomUUID()}.tmp`;
   try {
     const file = await open(temporary, 'wx');
     try {
-      await file.writeFile(JSON.stringify(value, null, 2) + '\n', 'utf8');
+      await file.writeFile(value, 'utf8');
       await file.sync();
     } finally {
       await file.close();

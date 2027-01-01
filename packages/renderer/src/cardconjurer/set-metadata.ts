@@ -59,7 +59,7 @@ export function getSetMetadataForCard(cardOrJson: CardMetadataInput): SetMetadat
   const tags = cardOrJson.tags ?? {};
   const rarity = cardOrJson.rarity ?? 'common';
 
-  const shortName = typeof tags.set === 'string' && tags.set.length === 3
+  const shortName = typeof tags.set === 'string' && /^[a-z0-9]{3}$/i.test(tags.set)
     ? (tags.set as string).toLowerCase()
     : undefined;
 

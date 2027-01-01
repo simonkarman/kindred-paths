@@ -217,6 +217,12 @@ test('private imports load only on demand, resolve art by checksum and persist o
   const fresh = store(client, 'test', join(root, 'other'));
   await fresh.load();
   assert.equal(fresh.catalog().length, 5);
+  const oldAssets = fresh.assets(card);
+  await writeFile(join(root, 'other/collection/symbols/hrb-r.svg'), '<svg/>');
+  await fresh.save();
+  assert.notDeepEqual(fresh.assets(card), oldAssets);
+  assert.deepEqual(fresh.assets({ ...card, rarity: 'common' }), oldAssets);
+  assert.equal(fresh.library.prepared(card, 0, 'thumb'), undefined);
   assert.equal((await snapshot(join(root, 'other'))).includes(Buffer.from('saved').toString('base64')), true);
 });
 

@@ -58,4 +58,15 @@ export type EditorAIResult = {
   options: (Omit<Option, 'card'> & { after?: SerializedCard; quick?: boolean })[];
   documents: string[];
   sources?: ScryfallLookup[];
+  symbols?: SymbolProposal[];
+};
+
+export const symbolRarities = ['common', 'uncommon', 'rare', 'mythic'] as const;
+export type SymbolRarity = typeof symbolRarities[number];
+export type SymbolProposal = {
+  code: string;
+  rarity: SymbolRarity;
+  version: string;
+  action: 'set' | 'hide' | 'remove';
+  image?: string;
 };
