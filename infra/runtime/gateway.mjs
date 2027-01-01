@@ -63,7 +63,7 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
     if (!write && req.method !== 'GET' && req.method !== 'HEAD') return reject(res, 405);
     if (!write && path.startsWith('/auth/')) return auth.route(req, res, url);
     if (!write && ['/gallery.js', '/gallery.css'].includes(path)) return guest(req, res, url);
-    if (!await auth.authorized(req)) return write ? reject(res, 401) : guest(req, res, url);
+    if (!await auth.authorized(req, res)) return write ? reject(res, 401) : guest(req, res, url);
     if (write && (req.headers.origin !== origin || !/^application\/json\b/i.test(req.headers['content-type'] ?? ''))) {
       return reject(res, 403);
     }

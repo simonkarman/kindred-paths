@@ -11,7 +11,7 @@ test('private data, invite-only users, signed Lambda origin and uncached CloudFr
   });
   const t = Template.fromStack(stack);
   t.hasResourceProperties('AWS::Cognito::UserPool', { AdminCreateUserConfig: { AllowAdminCreateUserOnly: true } });
-  t.hasResourceProperties('AWS::Cognito::UserPoolClient', { AllowedOAuthFlows: ['code'] });
+  t.hasResourceProperties('AWS::Cognito::UserPoolClient', { AllowedOAuthFlows: ['code'], RefreshTokenValidity: 43200, EnableTokenRevocation: true });
   t.resourceCountIs('AWS::ApiGatewayV2::Route', 3);
   for (const verb of ['POST', 'GET', 'DELETE'])
     t.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: verb + ' /mcp' });

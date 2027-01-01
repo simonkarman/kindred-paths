@@ -3,7 +3,7 @@
 [Open Kindred Paths](https://kindred-paths.aws.karman.dev/) to browse the public gallery.
 [Sign in](https://kindred-paths.aws.karman.dev/auth/login) with the invited email address and set a personal password on first use.
 The distribution redirects its generated hostname to the Route 53 name before sign-in. This keeps the PKCE cookie on the callback host.
-The Cognito access token lives in an HttpOnly, Secure cookie for up to one hour. Sign in again after expiry.
+Sign-in lasts up to 30 days. The gateway renews the hourly access token with a separate Secure, HttpOnly refresh cookie and checks editor membership again. Renewal never extends the original 30-day window. Sign-out clears both cookies and requests revocation from Cognito.
 Sign out clears this origin's browser storage. Save important work first.
 
 ## Access and publishing

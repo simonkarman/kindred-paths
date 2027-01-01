@@ -11,8 +11,8 @@ function read(req, key) {
 
 const nonce = () => randomBytes(32).toString('base64url');
 
-export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId, KP_LOGIN: login, KP_ORIGIN: origin }) {
-  const verifier = CognitoJwtVerifier.create({ userPoolId, tokenUse: 'access', clientId });
+export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId, KP_LOGIN: login, KP_ORIGIN: origin }, { request = fetch, verify } = {}) {
+  const verifier = verify ?? CognitoJwtVerifier.create({ userPoolId, tokenUse: 'access', clientId });
   const redirect = origin + '/auth/callback';
   const client = { client_id: clientId, redirect_uri: redirect };
 
@@ -24,9 +24,35 @@ export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId,
     } catch { return false; }
   }
 
+  const clear = ['login', 'session', 'refresh'].map(name => cookie(name, '', 0));
+  const access = tokens => cookie('session', tokens.access_token, Math.min(3600, tokens.expires_in));
+  const post = (endpoint, params) => request(login + '/oauth2/' + endpoint, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+    body: new URLSearchParams({ client_id: clientId, ...params }),
+  });
+
+  async function authorized(req, res) {
+    if (await editor(read(req, 'session'))) return true;
+    const refresh = read(req, 'refresh');
+    if (!refresh) return false;
+    const result = await post('token', { grant_type: 'refresh_token', refresh_token: refresh });
+    if (result.ok) {
+      const tokens = await result.json();
+      if (await editor(tokens.access_token)) {
+        // The non-rotating refresh cookie keeps its original, absolute expiry.
+        res.setHeader('Set-Cookie', [access(tokens)]);
+        return true;
+      }
+    } else if (result.status !== 400 || (await result.json()).error !== 'invalid_grant') {
+      // Preserve the session through a temporary provider failure.
+      throw new Error('Session renewal unavailable');
+    }
+    res.setHeader('Set-Cookie', clear.slice(1));
+    return false;
+  }
+
   async function route(req, res, url) {
     const go = (location, cookies) => res.writeHead(303, { location, 'Set-Cookie': cookies }).end();
-    const clear = [cookie('login', '', 0), cookie('session', '', 0)];
     if (url.pathname === '/auth/login') {
       const state = nonce(), verifier = nonce();
       const params = new URLSearchParams({
@@ -36,6 +62,8 @@ export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId,
       return go(login + '/oauth2/authorize?' + params, [cookie('login', state + '.' + verifier, 600)]);
     }
     if (url.pathname === '/auth/logout') {
+      const token = read(req, 'refresh');
+      if (token) await post('revoke', { token }).catch(() => undefined);
       res.setHeader('Clear-Site-Data', '"cache", "storage"');
       return go(login + '/logout?' + new URLSearchParams({ client_id: clientId, logout_uri: origin + '/' }), clear);
     }
@@ -51,18 +79,17 @@ export function authentication({ KP_POOL_ID: userPoolId, KP_CLIENT_ID: clientId,
     const [state, proof] = (read(req, 'login') ?? '').split('.');
     const code = url.searchParams.get('code');
     if (url.pathname === '/auth/callback' && code && proof && state && state === url.searchParams.get('state')) {
-      const result = await fetch(login + '/oauth2/token', {
-        method: 'POST', redirect: 'error',
-        body: new URLSearchParams({ ...client, code, grant_type: 'authorization_code', code_verifier: proof }),
-      });
+      const result = await post('token', { ...client, code, grant_type: 'authorization_code', code_verifier: proof });
       if (result.ok) {
-        const { access_token: token, expires_in: duration } = await result.json();
-        if (await editor(token)) return go(origin + '/', [clear[0], cookie('session', token, Math.min(3600, duration))]);
+        const tokens = await result.json();
+        if (await editor(tokens.access_token)) return go(origin + '/', [
+          clear[0], access(tokens), cookie('refresh', tokens.refresh_token, 30 * 86400),
+        ]);
       }
     }
     if (url.pathname !== '/auth/callback') return res.writeHead(404).end();
     return go(origin + '/auth/retry', [clear[0]]);
   }
 
-  return { route, authorized: req => editor(read(req, 'session')) };
+  return { route, authorized };
 }

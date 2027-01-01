@@ -34,7 +34,7 @@ export class PilotStack extends Stack {
     new CfnUserPoolGroup(this, 'EditorsGroup', { groupName: 'editors', userPoolId: pool.userPoolId });
     const domain = pool.addDomain('Login', { cognitoDomain: { domainPrefix: n('simonkarman') } });
     const client = new UserPoolClient(this, 'WebClient', {
-      userPool: pool, generateSecret: false, preventUserExistenceErrors: true,
+      userPool: pool, refreshTokenValidity: Duration.days(30), enableTokenRevocation: true, generateSecret: false, preventUserExistenceErrors: true,
       oAuth: {
         flows: { authorizationCodeGrant: true }, scopes: [OAuthScope.OPENID, OAuthScope.EMAIL],
         callbackUrls: [origin + '/auth/callback'], logoutUrls: [origin + '/'],
