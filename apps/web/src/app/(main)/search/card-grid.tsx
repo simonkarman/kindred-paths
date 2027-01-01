@@ -45,13 +45,13 @@ function SetMark({ card, symbols }: { card: SerializedCard; symbols: string[] })
   );
 }
 
-function Result({ card, match, index, symbols }: { card: SerializedCard; match: number; index: boolean; symbols: string[] }) {
+function Result({ card, match, index, symbols, release }: { release: string; card: SerializedCard; match: number; index: boolean; symbols: string[] }) {
   const workspace = useCollectionActions();
   const [face, setFace] = useState(match);
   const dual = new Layout(card.layout).isDualRenderLayout();
   const renderFace = dual ? face : 0;
   const name = card.faces[face].name;
-  const version = useMemo(() => cardPreviewKey(card), [card]);
+  const version = useMemo(() => cardPreviewKey(card) + release, [card, release]);
   const src = IS_STATIC_EXPORT
     ? assetPath(`/renders/${card.cid}-${renderFace}.thumb.webp`)
     : `/api/render/${card.cid}/${renderFace}?variant=thumb&v=${version}`;
@@ -99,7 +99,7 @@ function Result({ card, match, index, symbols }: { card: SerializedCard; match: 
   );
 }
 
-export function CardGrid({ initialCards, symbols }: { initialCards: SerializedCard[]; symbols: string[] }) {
+export function CardGrid({ initialCards, symbols, release = '' }: { release?: string; initialCards: SerializedCard[]; symbols: string[] }) {
   const workspace = useCollectionActions();
   const query = useSearchParams().get('q') ?? '';
   // Keep the full collection and the narrow editor sidebar independent.
@@ -158,7 +158,7 @@ export function CardGrid({ initialCards, symbols }: { initialCards: SerializedCa
       {!results.length && <p className="py-5 text-muted">No matching cards. <Link className="underline" href="/search">Clear search</Link></p>}
       <div className={index ? 'card-index' : 'workspace-card-grid'}>
         {results.slice(0, visibleCount).map(({ card, matchingFaceIndices: [match] }) => (
-          <Result key={card.cid + match + card.layout} card={card} match={match} index={index} symbols={symbols} />
+          <Result key={card.cid + match + card.layout} card={card} match={match} index={index} symbols={symbols} release={release} />
         ))}
       </div>
       <div ref={sentinel} className="h-px" />

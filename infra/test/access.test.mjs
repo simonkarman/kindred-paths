@@ -219,3 +219,33 @@ test('private imports load only on demand, resolve art by checksum and persist o
   assert.equal(fresh.catalog().length, 5);
   assert.equal((await snapshot(join(root, 'other'))).includes(Buffer.from('saved').toString('base64')), true);
 });
+
+test('edited thumbnails survive fresh workers, JSON reordering and UI releases, but respect render inputs', async () => {
+  const cache = new Map();
+  let renders = 0;
+  const client = {
+    async send({ input }) {
+      if (input.Body) { cache.set(input.Key, input.Body); return; }
+      if (!cache.has(input.Key)) throw Object.assign(new Error(), { name: 'NoSuchKey' });
+      return { Body: { transformToByteArray: () => cache.get(input.Key) } };
+    },
+  };
+  const make = (renderer = 'cc1', asset = 'art1') =>
+    images(client, 'bucket', renderer, () => asset, async () => {
+      renders++;
+      return { thumb: Buffer.from('small'), preview: Buffer.from('preview') };
+    });
+  const headers = {};
+  const res = { setHeader(k, v) { headers[k] = v; }, writeHead() { return this; }, end() {} };
+  const card = { cid: 'demo0001', tags: { 'art/zoom': 198 }, faces: [{ name: 'Dino' }] };
+  const show = (worker, c) => worker.serve({ headers: {} }, res, c, 0, 'thumb', true);
+  await show(make(), card);
+  await show(make(), { faces: card.faces, tags: card.tags, cid: card.cid });
+  assert.equal(renders, 1);
+  assert.equal(headers.Vary, 'Cookie');
+  assert.match(headers['Cache-Control'], /^private, max-age=/);
+  await show(make('cc2'), card);
+  await show(make('cc1', 'art2'), card);
+  await show(make(), { ...card, tags: { 'art/zoom': 190 } });
+  assert.equal(renders, 4);
+});

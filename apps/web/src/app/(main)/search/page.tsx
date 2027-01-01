@@ -25,7 +25,7 @@ async function CardResults() {
   const cards = await browseCards();
   const files = IS_STATIC ? [] : await readdir(join(getCollectionPath(), 'symbols')).catch(() => []);
   const symbols = files.filter(file => /^[a-z0-9]{3}-[curm]\.svg$/.test(file));
-  return <CardGrid initialCards={cards} symbols={symbols} />;
+  return <CardGrid initialCards={cards} symbols={symbols} release={process.env.KP_RENDER_VERSION ?? ''} />;
 }
 
 function GallerySkeleton() {

@@ -30,6 +30,10 @@
       "types": "./dist/cardconjurer/node.d.ts",
       "default": "./dist/cardconjurer/node.js"
     },
+    "./cardconjurer/version": {
+      "types": "./dist/cardconjurer/version.d.ts",
+      "default": "./dist/cardconjurer/version.js"
+    },
     "./cardconjurer/pin": {
       "types": "./dist/cardconjurer/pin.d.ts",
       "default": "./dist/cardconjurer/pin.js"

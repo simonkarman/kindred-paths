@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { Layout } from '@kindred-paths/shared';
+import { canonical, Layout } from '@kindred-paths/shared';
 
 export const digest = value => createHash('sha256').update(value).digest('hex');
 const formats = { thumb: 'image/webp', preview: 'image/webp', png: 'image/png' };
@@ -20,10 +20,10 @@ async function generate(card, side) {
 
 // No cache keys or S3 paths come from the client. The caller must first authorize
 // the current card in the current snapshot, even for an If-None-Match request.
-export function images(client, bucket, revision, assets, render = generate, library) {
+export function images(client, bucket, rendererVersion, assets, render = generate, library) {
   const key = (card, side, variant) => ({
     Bucket: bucket,
-    Key: library?.prepared(card, side, variant) ?? 'renders/' + digest(JSON.stringify([revision, assets(), card, side])) + '/' + variant,
+    Key: library?.prepared(card, side, variant) ?? 'renders/' + digest(canonical([rendererVersion, assets(card), card, side])) + '/' + variant,
   });
   async function read(object) {
     try {
@@ -34,12 +34,17 @@ export function images(client, bucket, revision, assets, render = generate, libr
     }
   }
 
-  async function serve(req, res, card, side, requested) {
+  async function serve(req, res, card, side, requested, versioned = false) {
     const variant = Object.hasOwn(formats, requested) ? requested : 'png';
     if (!card.faces[side] || (side && !new Layout(card.layout).isDualRenderLayout())) return res.writeHead(404).end();
     const object = key(card, side, variant);
     const etag = '"' + digest(object.Key) + '"';
-    res.setHeader('Cache-Control', 'private, no-cache');
+    // Only signed-in thumbnails have versioned URLs. Keep sessions isolated,
+    // and recheck publication on every anonymous request.
+    if (versioned && variant === 'thumb') {
+      res.setHeader('Vary', 'Cookie');
+      res.setHeader('Cache-Control', 'private, max-age=3600');
+    } else res.setHeader('Cache-Control', 'private, no-cache');
     res.setHeader('ETag', etag);
     if (req.headers['if-none-match'] === etag) return res.writeHead(304).end();
     const body = await bytes(card, side, variant);

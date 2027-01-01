@@ -96,7 +96,7 @@ export function gateway({ auth, data, root, query, origin, loadKey, proxy, image
     if (image && (data.library?.id() || url.searchParams.get('force') !== 'true')) {
       const card = (await catalog()).find(card => card.cid === image[1]);
       if (!card) return reject(res);
-      return images.serve(req, res, card, Number(image[2]), url.searchParams.get('variant'));
+      return images.serve(req, res, card, Number(image[2]), url.searchParams.get('variant'), !!url.searchParams.get('v'));
     }
     if (ai.has(path)) await loadKey();
     const headers = {};

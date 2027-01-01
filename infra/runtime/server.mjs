@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
+import { computeCardconjurerVersion } from '@kindred-paths/renderer/cardconjurer/version';
 import { images } from './images.mjs';
 import { S3Client } from '@aws-sdk/client-s3';
 import { SSMClient, GetParameterCommand } from '@aws-sdk/client-ssm';
@@ -13,6 +14,7 @@ process.env.KP_COLLECTION_PATH = root + '/collection';
 process.env.KP_WORKSPACE_DIR = root + '/workspace';
 process.env.KP_CACHE_DIR = '/tmp/kp-pilot/cache';
 const env = process.env;
+env.KP_RENDER_VERSION = computeCardconjurerVersion();
 let editor;
 async function startEditor() {
   const { default: next } = await import('next');
@@ -29,7 +31,7 @@ const parameters = new SSMClient({});
 let expires = 0;
 const handle = gateway({
   root, query: env.KP_PUBLIC_QUERY, origin: env.KP_ORIGIN, auth: authentication(env),
-  data, keys: keyStore(s3, env.KP_BUCKET), images: images(s3, env.KP_BUCKET, env.KP_RELEASE, data.assets, undefined, data.library),
+  data, keys: keyStore(s3, env.KP_BUCKET), images: images(s3, env.KP_BUCKET, env.KP_RENDER_VERSION, data.assets, undefined, data.library),
   async loadKey() {
     if (Date.now() < expires) return;
     const { Parameter } = await parameters.send(new GetParameterCommand({ Name: env.KP_AI_PARAMETER, WithDecryption: true }));
