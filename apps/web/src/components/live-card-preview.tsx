@@ -1,10 +1,23 @@
 'use client';
+import { cardPreviewKey } from '@/lib/card-preview-key';
 import { appFetch } from '@/lib/app-fetch';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Layout, type SerializedCard } from '@kindred-paths/shared';
 import { BrowserPreview, draftToRenderables, type Renderable, type SetMetadata, type PreviewResult } from '@kindred-paths/renderer/cardconjurer/browser';
 
-function PreviewFace({ value, index, label, paused, selected, nativeSize, onSelect }: {
+// Match the gallery URL so an already decoded card can cover renderer startup.
+function SavedFace({ url, selected }: { url: string; selected?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className="absolute inset-0 h-full w-full" src={url} alt=""
+      loading={selected ? 'eager' : 'lazy'} onError={() => setFailed(true)} />
+  );
+}
+
+function PreviewFace({ value, index, label, paused, selected, nativeSize, onSelect, savedUrl, dirty }: {
+  savedUrl?: string; dirty?: boolean;
   value?: Renderable; index: number; label: string; paused?: string; nativeSize?: boolean; selected?: boolean; onSelect?: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -50,6 +63,10 @@ function PreviewFace({ value, index, label, paused, selected, nativeSize, onSele
   return <figure className="min-w-0 flex-1" aria-label={`${label} preview`} data-selected={selected}>
     <div className="relative aspect-[2010/2814] overflow-hidden rounded-lg bg-white">
       {!ready && <div className="absolute inset-0 grid place-items-center p-5 text-center text-sm text-muted">{status}</div>}
+      {!ready && savedUrl && <SavedFace key={savedUrl} url={savedUrl} selected={selected} />}
+      {!ready && savedUrl && dirty && (
+        <span className="absolute left-2 top-2 rounded bg-white/95 px-2 py-1 text-xs text-muted">Saved version</span>
+      )}
       <canvas ref={canvas} data-preview-face={index} data-input={value ? JSON.stringify(value) : undefined} aria-label={`${label} card image`} className={`h-full w-full ${ready ? '' : 'invisible'}`} />
       {onSelect && <button type="button" className="absolute inset-0 rounded-xl" aria-label={`Edit ${label.toLowerCase()}`} aria-pressed={selected} onClick={onSelect} />}
     </div>
@@ -60,8 +77,17 @@ function PreviewFace({ value, index, label, paused, selected, nativeSize, onSele
   </figure>;
 }
 
-/** Takes the same draft snapshot for keyboard, UI and AI edits. Never saves or reads saved card renders. */
-export function LiveCardPreview({ card, activeFace, onFaceSelect, nativeSize }: { card: SerializedCard; nativeSize?: boolean; activeFace?: number; onFaceSelect?: (index: number) => void }) {
+/** Saved images are only placeholders. Live rendering always uses the current draft. */
+export function LiveCardPreview({ card, savedCard, dirty, activeFace, onFaceSelect, nativeSize }: {
+  card: SerializedCard; savedCard?: SerializedCard; dirty?: boolean; nativeSize?: boolean;
+  activeFace?: number; onFaceSelect?: (index: number) => void;
+}) {
+  const savedUrls = useMemo(() => {
+    if (!savedCard || savedCard.cid !== card.cid) return [];
+    const key = cardPreviewKey(savedCard);
+    const sides = new Layout(savedCard.layout).isDualRenderLayout() ? 2 : 1;
+    return Array.from({ length: sides }, (_, i) => `/api/render/${savedCard.cid}/${i}?variant=thumb&v=${key}`);
+  }, [savedCard, card.cid]);
   const [context, setContext] = useState<{ key: string; sets: SetMetadata[] }>();
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
@@ -84,7 +110,7 @@ export function LiveCardPreview({ card, activeFace, onFaceSelect, nativeSize }: 
   const count = new Layout(card.layout).isDualRenderLayout() ? 2 : 1;
   return <div className="w-full" data-live-preview>
     <div className="flex items-start justify-center gap-4">
-      {Array.from({ length: count }, (_, i) => <PreviewFace key={`${card.cid}-${i}`} value={values[i]} index={i} paused={renderError}
+      {Array.from({ length: count }, (_, i) => <PreviewFace key={`${card.cid}-${i}`} value={values[i]} index={i} paused={renderError} savedUrl={savedUrls[i]} dirty={dirty}
         nativeSize={nativeSize} selected={count === 1 || activeFace === i} onSelect={count > 1 && onFaceSelect ? () => onFaceSelect(i) : undefined}
         label={count === 2 ? i === 0 ? 'Front face' : 'Back face' : card.layout === 'adventure' ? 'Main face + adventure' : 'Card'} />)}
     </div>

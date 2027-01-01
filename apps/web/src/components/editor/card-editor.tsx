@@ -439,6 +439,7 @@ export function CardEditor({
             <LiveCardPreview
               key={previewGeneration}
               card={state.card}
+              savedCard={state.isNew ? undefined : state.baseline} dirty={dirty}
               activeFace={activeFace}
               onFaceSelect={switchFace}
             />
@@ -937,7 +938,7 @@ export function CardEditor({
       {dialog === 'enlarge' && (
         <EditorDialog title="Inspect card" wide onClose={() => setDialog(null)}>
           <div className="inspect-preview">
-            <LiveCardPreview card={state.card} />
+            <LiveCardPreview card={state.card} savedCard={state.isNew ? undefined : state.baseline} dirty={dirty} />
           </div>
         </EditorDialog>
       )}

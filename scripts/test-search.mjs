@@ -63,7 +63,13 @@ try {
     await page.getByRole('button', { name: 'Hide editors' }).waitFor();
   };
   const rail = page.getByRole('navigation', { name: 'Collapsed editors' });
+  // A saved image stays usable even if live preview setup fails.
+  await page.route('**/api/renderer/context', route => route.fulfill({ status: 503 }), { times: 1 });
   await openCard();
+  await page.locator('.editor-preview [role=alert]').waitFor();
+  const savedFace = page.locator('.editor-preview figure img').first();
+  await savedFace.evaluate(image => image.decode());
+  assert.equal(new URL(await savedFace.getAttribute('src'), origin).pathname, '/api/render/' + cid + '/0');
   await page.locator('.brand').click();
   await page.locator('.workspace-editor').waitFor({ state: 'detached' });
   assert.equal(await rail.count(), 0);
