@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beforeEach, afterEach, test } from 'node:test';
+import { cardVersions } from '../git';
 import { collectionStatus, publishChanges } from '../publish';
 import { writeFile, mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -619,4 +620,22 @@ test('short questions and multi-card chats get a first-message title without a m
   assert.equal(await chatTitle(prompt, true, undefined, 3), 'Which of these cards would work best together');
   assert.equal(api.mock.callCount(), 0);
   assert.equal(await chatTitle(prompt, true), 'Which of these cards would work best together');
+});
+
+test('card history includes Git and intermediate saves without crossing card IDs', async () => {
+  const git = (...args: string[]) => promisify(execFile)('git', ['-C', join(dir, 'collection'), ...args]);
+  await git('init');
+  await git('add', 'cards');
+  await git('-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-m', 'Initial cards');
+  const { cid } = cards[0];
+  const saved = (await readVersionedCard(cid))!;
+  saved.card.faces[0].name = 'Second name';
+  const updated = await saveCard({ card: saved.card, expectedVersion: saved.version });
+  updated.card.faces[0].name = 'Current name';
+  await saveCard({ card: updated.card, expectedVersion: updated.version });
+  const result = await cardVersions(cid);
+  assert.equal(result.gitAvailable, true);
+  assert.deepEqual(result.versions.map(row => row.card.faces[0].name).sort(), ['First Sentinel', 'Second name']);
+  assert.ok(result.versions.some(row => row.label.includes('Initial cards')));
+  await assert.rejects(cardVersions('../cards'));
 });

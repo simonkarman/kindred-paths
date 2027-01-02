@@ -1260,3 +1260,9 @@
   .editor-heading-actions .command-trigger { padding-inline: 3px; }
   .editor-heading-actions .save-button { padding-inline: 9px; }
 }
+
+.version-picker { max-width: 100%; padding: 9px; margin: 14px 0; border: 1px solid var(--color-line); border-radius: 5px; }
+@container card-editor (max-width: 605px) {
+  .card-editor .editor-heading { flex-wrap: wrap; gap: 4px; }
+  .card-editor .editor-heading-actions { flex-wrap: wrap; }
+}

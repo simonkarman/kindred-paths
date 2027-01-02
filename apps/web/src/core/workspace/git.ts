@@ -3,13 +3,14 @@ import { promisify } from 'node:util';
 import { realpath, readdir, readFile } from 'node:fs/promises';
 import { relative, join } from 'node:path';
 import {
+  canonical,
   CardIdSchema,
   SerializedCardSchema,
   changedProperties,
   type SerializedCard,
   type RecentChanges,
 } from '@kindred-paths/shared';
-import { getCardsDir, getCollectionPath } from '../config';
+import { getCardsDir, getCollectionPath, getWorkspaceDir } from '../config';
 
 const exec = promisify(execFile);
 async function git(...args: string[]): Promise<string> {
@@ -125,4 +126,37 @@ export async function checkpointChanges(revision: string): Promise<RecentChanges
       status: !before ? 'created' : !after ? 'missing' : 'modified' });
   }
   return { head: checkpoint.previous, changes };
+}
+
+// Use the card ID across file renames. Only Git-provided hashes reach cat-file.
+// Older card schemas are still inspectable as JSON.
+export async function cardVersions(id: string) {
+  const cid = CardIdSchema.parse(id);
+  const versions: { at: string; label: string; card: SerializedCard }[] = [];
+  let gitAvailable = true;
+  try {
+    const log = await git('log', '--raw', '--no-abbrev', '--no-renames', '-z',
+      '--format=%x1e%H%x00%cI%x00%s%x00', '--', 'cards/*--' + cid + '.json');
+    const entries = log.split('\x1e').slice(1).flatMap(entry => {
+      const [commit, at, title, ...files] = entry.split('\0');
+      const hash = files.map(line => /^:100\d{3} 100\d{3} [0-9a-f]+ ([0-9a-f]+) M$|^:000000 100\d{3} [0-9a-f]+ ([0-9a-f]+) A$/.exec(line.trim()))
+        .map(match => match?.[1] ?? match?.[2]).find(Boolean);
+      return hash ? [{ at, hash, label: commit.slice(0, 8) + ' · ' + title }] : [];
+    });
+    const texts = await readBlobs(entries.map(entry => entry.hash));
+    entries.forEach(({ at, label }, i) => versions.push({ at, label, card: { ...JSON.parse(texts[i]), cid } }));
+  } catch { gitAvailable = false; }
+  const known = new Set(versions.map(row => canonical(row.card)));
+  const dir = join(getWorkspaceDir(), 'card-versions', cid);
+  const files = await readdir(dir).catch(error => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  for (const file of files) {
+    if (!/^[a-f0-9]{64}\.json$/.test(file)) continue;
+    const { card, at } = JSON.parse(await readFile(join(dir, file), 'utf8'));
+    if (card.cid === cid && !known.has(canonical(card))) versions.push({ at, card, label: 'Before save' });
+  }
+  versions.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return { gitAvailable, versions };
 }

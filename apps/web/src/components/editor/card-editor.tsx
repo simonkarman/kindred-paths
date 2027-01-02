@@ -1,8 +1,9 @@
 'use client';
+import { CardVersions } from './card-versions';
 import { Artwork } from './artwork';
 import { CardConversation, type CardThreads } from './card-conversation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, CircleHelp, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
+import { RotateCcw, History, ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, CircleHelp, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
 import {
   Card,
   cardHref,
@@ -82,7 +83,7 @@ export function CardEditor({
   saveError,
 }: CardEditorProps) {
   const [face, setFace] = useState(faceRequest?.index ?? 0),
-    [dialog, setDialog] = useState<'commands' | 'mana' | 'types' | 'enlarge' | 'shortcuts' | 'text-codes' | null>(null),
+    [dialog, setDialog] = useState<'commands' | 'mana' | 'types' | 'enlarge' | 'shortcuts' | 'text-codes' | 'versions' | null>(null),
     [commandQuery, setCommandQuery] = useState('');
   const [commandIndex, setCommandIndex] = useState(0),
     [dialogTarget, setDialogTarget] = useState('types'),
@@ -230,6 +231,11 @@ export function CardEditor({
       else setNotice(errors.length ? 'Resolve the listed errors before saving' : 'No unsaved changes');
     } else if (action.type === 'new') onNew();
     else if (action.type === 'clone') onClone();
+    else if (action.type === 'versions') setDialog('versions');
+    else if (action.type === 'summary') {
+      void navigator.clipboard.writeText(explanation).then(() => setNotice('Copied card summary'))
+        .catch(() => window.prompt('Copy card summary', explanation));
+    }
     else if (action.type === 'close') onClose();
     else if (action.type === 'compare') onCompare?.();
     else if (action.type === 'flip') switchFace(1 - activeFace);
@@ -459,6 +465,12 @@ export function CardEditor({
           >
             <CornerUpLeft size={16} className="rotate-180" />
           </button>
+          <button className="quiet-button" aria-label="Reset card changes" title="Reset card changes · can be undone"
+            disabled={saving || canonical(state.card) === canonical(state.baseline)} onClick={() => runId('revertAll')}>
+            <RotateCcw size={15} />
+          </button>
+          {!state.isNew && <button className="quiet-button" aria-label="Card history" title="Card history"
+            onClick={() => runId('versions')}><History size={16} /></button>}
           <button className="quiet-button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"
             onClick={() => setDialog('shortcuts')}>
             <CircleHelp size={16} />
@@ -871,7 +883,7 @@ export function CardEditor({
                 Rules font size
                 <input
                   type="number"
-                  min="1"
+                  min="0"
                   aria-label="Rules font size"
                   placeholder="Automatic"
                   value={
@@ -882,7 +894,7 @@ export function CardEditor({
                       property: 'tags',
                       value: {
                         ...state.card.tags,
-                        'fs/rules': e.target.value ? Number(e.target.value) : undefined,
+                        'fs/rules': Number(e.target.value) || undefined,
                       },
                     })
                   }
@@ -958,6 +970,7 @@ export function CardEditor({
           ) : null}
         </div>
       )}
+      {dialog === 'versions' && <CardVersions state={state} close={() => setDialog(null)} />}
       <CardConversation state={state} activeFace={activeFace} onChange={onChange} threads={threads} />
       {dialog === 'text-codes' && <TextCodeHelp onClose={() => setDialog(null)} />}
       {dialog === 'shortcuts' && (

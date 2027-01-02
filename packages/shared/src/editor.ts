@@ -386,6 +386,7 @@ export function updateDraft(state: DraftSession, command: DraftCommand): DraftSe
     const card = command.type === 'replace' ? command.card : state.baseline;
     if (card.cid !== state.card.cid) throw new Error('A draft cannot change its identity');
     next.card = DraftCardSchema.parse(card);
+    if (command.type === 'revertAll') next.stash = {};
   } else if (command.type === 'revert') {
     const baseline = structuredClone(state.baseline);
     const face = command.face ?? 0;

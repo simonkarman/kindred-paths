@@ -8,7 +8,7 @@ import {
   requireValidCard,
   type SerializedCard,
 } from '@kindred-paths/shared';
-import { getCardsDir } from '../config';
+import { getCardsDir, getWorkspaceDir } from '../config';
 import { OperationError } from '../operations';
 import { contentVersion, withOperationLock, writeAtomic } from '../storage';
 import { findCardFilename, invalidateCards } from './cards';
@@ -51,6 +51,11 @@ export async function saveCard(input: {
     // Keep existing filenames stable: identity is cid, and no rename transaction is needed for a name edit.
     const { cid, ...json } = card;
     void cid;
+    // A save may never be committed. Preserve the exact predecessor before overwriting it.
+    if (current) {
+      const archived = join(getWorkspaceDir(), 'card-versions', cid, current.version + '.json');
+      await writeAtomic(archived, { at: new Date().toISOString(), card: current.card });
+    }
     await writeAtomic(join(getCardsDir(), filename), json);
     invalidateCards();
     return (await readVersionedCard(card.cid))!;

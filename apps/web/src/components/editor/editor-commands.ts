@@ -20,6 +20,8 @@ export type EditorCommand = {
     | { type: 'close' }
     | { type: 'refresh' }
     | { type: 'flip' }
+    | { type: 'versions' }
+    | { type: 'summary' }
     | { type: 'enlarge' }
     | { type: 'compare' };
   disabled?: string;
@@ -80,7 +82,9 @@ export function editorCommands(state: DraftSession, face: number): EditorCommand
       action: { type: 'redo' },
       disabled: !state.future.length ? 'Nothing to redo' : undefined,
     },
-    { id: 'revertAll', label: 'Revert entire draft to saved baseline', action: { type: 'revertAll' } },
+    { id: 'revertAll', label: 'Reset card changes', keywords: 'revert discard baseline', action: { type: 'revertAll' } },
+    { id: 'versions', label: 'Card history · previous versions', action: { type: 'versions' }, disabled: state.isNew ? 'Save first' : undefined },
+    { id: 'summary', label: 'Copy card summary', keywords: 'explain explanation', action: { type: 'summary' } },
     { id: 'save', label: 'Save card', action: { type: 'save' } },
     {
       id: 'compare',
