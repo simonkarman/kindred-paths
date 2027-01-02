@@ -1,9 +1,9 @@
 'use client';
 import { appFetch } from '@/lib/app-fetch';
-import { useEffect, useRef, useState } from 'react';
-import { ChevronUp, ChevronDown, Send, Sparkles } from 'lucide-react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ChevronUp, ChevronDown, Send, Zap } from 'lucide-react';
 import {
-  Layout, canonical, changedProperties, updateDraft, type DraftCommand, type DraftSession, type EditorAIResult,
+  Layout, isDraftDirty, canonical, changedProperties, updateDraft, type DraftCommand, type DraftSession, type EditorAIResult,
 } from '@kindred-paths/shared';
 import { SymbolChanges } from '../symbol-changes';
 import { KindredReply, ScryfallSources, ToolHelp, Thinking, composerKey } from '../kindred-reply';
@@ -13,6 +13,7 @@ import type { CardThread } from '@/core/ai/card-threads';
 import { cardDiff } from '@/core/workspace/card-diff';
 import { ProposalReview } from '../proposal-review';
 import { SuggestionDiff } from '../suggestion-diff';
+import { LiveCardPreview } from '../live-card-preview';
 import { ModelPicker } from '../model-picker';
 
 type Turn = {
@@ -49,7 +50,8 @@ function context(turn: Turn) {
     applied: applied && applied.label + ' · ' + applied.fields };
 }
 
-export function CardConversation({ state, activeFace, onChange, threads }: {
+export function CardConversation({ state, activeFace, onChange, threads, open, balance }: {
+  open: boolean; balance: React.RefObject<(() => void) | null>;
   state: DraftSession; activeFace: number; onChange: (command: DraftCommand) => void; threads: CardThreads;
 }) {
   const { cid } = state.card;
@@ -60,7 +62,6 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
   const [model, setModel] = useState<string | undefined>(() => threads.get(cid)?.model);
   const [prompt, setPrompt] = useState(() => threads.get(cid)?.prompt ?? '');
   const [question, setQuestion] = useState('');
-  const [mode, setMode] = useState<'change' | 'options'>('change');
   const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState('');
   const [full, setFull] = useState(false);
@@ -99,13 +100,13 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
       fields: changedProperties(draft.card, next.card).join(', ') } };
   };
 
-  const submitAI = async () => {
-    if (!prompt.trim() || aiController.current) return;
+  const submitAI = async (mode: 'change' | 'options' = 'options', message = prompt) => {
+    if (!message.trim() || aiController.current) return;
     const controller = new AbortController();
     aiController.current = controller;
     setCollapsed(false);
-    setQuestion(prompt);
-    setPrompt('');
+    setQuestion(message);
+    if (message === prompt) setPrompt('');
     setAiBusy(true);
     setError('');
     try {
@@ -114,19 +115,19 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
         body: JSON.stringify({
           card: state.card, baseline: state.baseline, isNew: state.isNew, revision: state.revision,
           thread: { id, length: turns.length },
-          face: activeFace, model, mode, prompt, history: turns.slice(-12).map(context),
+          face: activeFace, model, mode, prompt: message, history: turns.slice(-12).map(context),
         }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       if (controller.signal.aborted) return;
-      const turn: Turn = { question: prompt, result };
+      const turn: Turn = { question: message, result };
       const answer = mode === 'change' && result.options.length === 1 && result.options[0].quick ? apply(turn, 0) : turn;
       setTurns(old => [...old, answer]);
     } catch (e) {
       if (!controller.signal.aborted) {
         setError((e as Error).message);
-        setPrompt(text => text || prompt);
+        setPrompt(text => text || message);
       }
     } finally {
       if (aiController.current === controller) {
@@ -135,9 +136,14 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
       }
     }
   };
+  useImperativeHandle(balance, () => () => { void submitAI('options', '/balance'); });
+  if (!open && !full) return null;
   const hasMessages = turns.length > 0 || aiBusy || error;
   const panel = (
     <div className="editor-ai" data-field="ai">
+      {full && <div className="chat-scope-preview">
+        <LiveCardPreview card={state.card} savedCard={state.isNew ? undefined : state.baseline} dirty={isDraftDirty(state)} />
+      </div>}
       {hasMessages && !collapsed && (
         <div className="ai-results" ref={transcript}>
           {turns.map(({ question: asked, result, applied, historical }, n) => {
@@ -149,6 +155,11 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
               <p className="ai-question">{asked}</p>
               <strong className="ai-speaker">Kindred</strong>
               <KindredReply text={result.message} sources={result.sources} />
+              {result.balanceHash && (state.card.tags?.balanced === result.balanceHash
+                ? <p className="field-help">Marked as balanced for this version.</p>
+                : !stale && <button className="text-button" onClick={() => onChange({
+                  type: 'set', patch: { property: 'tags', value: { ...state.card.tags, balanced: result.balanceHash } },
+                })}>Mark this draft as balanced</button>)}
               <SymbolChanges items={result.symbols} />
               <ScryfallSources sources={result.sources} />
               {!!result.documents.length && <p className="field-help">Read {result.documents.join(', ')}</p>}
@@ -195,42 +206,19 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
           </article>}
         </div>
       )}
-      <div className="ai-context">
-        <span>
-          <Sparkles size={12} /> This card · current draft ·{' '}
-          {layout.isDualRenderLayout() ? 'both faces' : layout.id === 'adventure' ? 'main + adventure' : 'one face'}
-        </span>
-        <ToolHelp editor />
-        {!!turns.length && <CopyChat id={id} />}
-        {!full && <ExpandChat label="Full screen card chat" open={() => { setCollapsed(false); setFull(true); }} />}
-        {!!turns.length && !aiBusy && <button title="Start a fresh conversation for this card" onClick={() => {
-          setId(crypto.randomUUID()); setChoiceError(false); setTurns([]); setError(''); setQuestion('');
-        }}>New conversation</button>}
-        {hasMessages && !full && <button aria-label={collapsed ? 'Show card conversation' : 'Hide card conversation'}
-          onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</button>}
-        <ModelPicker label="Editor model" value={model} onChange={setModel} />
-      </div>
       {aiBusy && <NextMessage />}
       <div className="ai-composer">
         <textarea
           aria-label="Ask AI to change this card"
           aria-keyshortcuts="Meta+J Control+J"
           onFocus={() => setCollapsed(false)}
-          placeholder="Ask Kindred to refine this card…"
+          placeholder={`Ask about ${state.card.faces[0].name || 'this card'}…`}
           rows={1}
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           title="⌘J focuses chat · Enter sends · ⌘/Ctrl + Enter adds a line"
           onKeyDown={event => composerKey(event, submitAI, setPrompt)}
         />
-        <select
-          aria-label="AI request mode"
-          value={mode}
-          onChange={(e) => setMode(e.target.value as typeof mode)}
-        >
-          <option value="change">Change</option>
-          <option value="options">Options</option>
-        </select>
         {aiBusy ? (
           <button
             className="send-button"
@@ -243,16 +231,31 @@ export function CardConversation({ state, activeFace, onChange, threads }: {
           >
             ×
           </button>
-        ) : (
+        ) : (<>
+          <button aria-label="Edit draft with AI" className="ai-edit" title="Edit draft · apply small edits with Undo, review larger ones"
+            disabled={!prompt.trim()} onClick={() => void submitAI('change')}><Zap size={16} /> Edit</button>
           <button
             className="send-button"
+            title="Discuss or suggest options · Enter"
             aria-label="Send to AI"
             disabled={!prompt.trim()}
             onClick={() => void submitAI()}
           >
             <Send size={16} />
           </button>
-        )}
+        </>)}
+      </div>
+      <div className="ai-context">
+        <span>Ask about {state.card.faces[0].name || 'this card'}</span>
+        <ToolHelp editor />
+        {!!turns.length && <CopyChat id={id} />}
+        {!full && <ExpandChat label="Full screen card chat" open={() => { setCollapsed(false); setFull(true); }} />}
+        {!!turns.length && !aiBusy && <button title="Start a fresh conversation for this card" onClick={() => {
+          setId(crypto.randomUUID()); setChoiceError(false); setTurns([]); setError(''); setQuestion('');
+        }}>New conversation</button>}
+        {hasMessages && !full && <button aria-label={collapsed ? 'Show card conversation' : 'Hide card conversation'}
+          onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</button>}
+        <ModelPicker label="Editor model" value={model} onChange={setModel} />
       </div>
     </div>
   );

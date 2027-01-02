@@ -218,27 +218,12 @@ export function TagsEditor({
     [error, setError] = useState('');
   return (
     <div className="tags-editor">
-      <label className="public-tag">
-        <input type="checkbox" checked={tags.public === true} onChange={event => {
-          const next = { ...tags };
-          if (event.target.checked) next.public = true;
-          else delete next.public;
-          onChange(Object.keys(next).length ? next : undefined);
-        }} />
-        Show in public gallery
-        <small>Anyone can view this card after you save.</small>
-      </label>
       {Object.entries(tags)
-        .filter(([name, v]) => name !== 'public' && v !== undefined)
+        .filter(([name, v]) => !reservedTag(name) && v !== undefined)
         .map(([name, value]) => (
-          reservedTag(name) ? (
-            <div className="managed-tag" key={name} title="Managed by Kindred Paths">
-              <span>{name}</span><span>{String(value)}</span><small>Read only</small>
-            </div>
-          ) : <div className="tag-row" key={name}>
+          <div className="tag-row" key={name}>
             <input
               aria-label={`Tag name ${name}`}
-              readOnly={reservedTag(name)}
               defaultValue={name}
               onBlur={(e) => {
                 const next = e.target.value.trim();
@@ -256,7 +241,6 @@ export function TagsEditor({
             />
             <select
               aria-label={`Type of ${name}`}
-              disabled={reservedTag(name)}
               value={typeof value}
               onChange={(e) =>
                 onChange({
@@ -277,7 +261,6 @@ export function TagsEditor({
             {typeof value === 'boolean' ? (
               <select
                 aria-label={`Value of ${name}`}
-                disabled={reservedTag(name)}
                 value={String(value)}
                 onChange={(e) => onChange({ ...tags, [name]: e.target.value === 'true' })}
               >
@@ -287,7 +270,6 @@ export function TagsEditor({
             ) : (
               <input
                 aria-label={`Value of ${name}`}
-                readOnly={reservedTag(name)}
                 type={typeof value === 'number' ? 'number' : 'text'}
                 value={value ?? ''}
                 onChange={(e) =>
@@ -300,7 +282,6 @@ export function TagsEditor({
             )}
             <button
               aria-label={`Remove tag ${name}`}
-              disabled={reservedTag(name)}
               onClick={() => {
                 const next = { ...tags };
                 delete next[name];

@@ -20,6 +20,7 @@ export type EditorCommand = {
     | { type: 'close' }
     | { type: 'refresh' }
     | { type: 'flip' }
+    | { type: 'balance' }
     | { type: 'versions' }
     | { type: 'summary' }
     | { type: 'enlarge' }
@@ -83,6 +84,7 @@ export function editorCommands(state: DraftSession, face: number): EditorCommand
       disabled: !state.future.length ? 'Nothing to redo' : undefined,
     },
     { id: 'revertAll', label: 'Reset card changes', keywords: 'revert discard baseline', action: { type: 'revertAll' } },
+    { id: 'balance', label: '/balance · Compare with recent cards on Scryfall', action: { type: 'balance' } },
     { id: 'versions', label: 'Card history · previous versions', action: { type: 'versions' }, disabled: state.isNew ? 'Save first' : undefined },
     { id: 'summary', label: 'Copy card summary', keywords: 'explain explanation', action: { type: 'summary' } },
     { id: 'save', label: 'Save card', action: { type: 'save' } },
@@ -100,7 +102,7 @@ export function editorCommands(state: DraftSession, face: number): EditorCommand
     { id: 'ask', label: 'Ask AI about this draft · ⌘J', keywords: 'chat kindred', action: { type: 'focus', property: 'ai', face } },
     {
       id: 'delete',
-      label: state.card.tags?.deleted ? 'Restore soft-deleted card' : 'Soft-delete this card',
+      label: state.card.tags?.deleted ? 'Restore card' : 'Delete card',
       action: {
         type: 'set',
         patch: {

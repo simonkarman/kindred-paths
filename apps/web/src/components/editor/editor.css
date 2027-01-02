@@ -574,14 +574,15 @@
   margin-top: 5px;
 }
 .editor-errors {
-  background: #fff7ed;
-  border-top: 1px solid #fed7aa;
+  background: #fff1f2;
+  border-left: 4px solid #be123c;
   max-height: 92px;
   overflow: auto;
   padding: 8px 18px;
   flex-shrink: 0;
-  font-size: 11px;
-  color: #9a3412;
+  font-size: 13px;
+  font-weight: 500;
+  color: #9f1239;
 }
 .editor-errors button {
   display: block;
@@ -1295,3 +1296,15 @@
 @container card-editor (min-width: 540px) {
   .editor-preview[data-dual=true] .editor-preview-images figure { max-width: min(100%, clamp(345px, 64cqh, 520px)); }
 }
+
+.editor-heading { flex-wrap: wrap; }
+.editor-heading-actions { flex-wrap: wrap; gap: 5px; margin-left: auto; }
+.editor-heading-actions [aria-expanded=true], .editor-heading-actions [data-balanced=true] { color: #176557; background: #e4f2ee; }
+.editor-ai .ai-context { margin: 6px 0 0; border-top: 0; padding-top: 0; }
+.ai-edit { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--accent); }
+.ai-composer textarea { min-width: 0; }
+.chat-scope-preview { width: min(230px, 30vw); max-height: 24vh; align-self: center; overflow: auto; }
+.chat-scope-preview figcaption { display: none; }
+.chat-scope-preview figure { max-width: 16vh; }
+.chat-screen .editor-ai .ai-composer { margin-top: auto; }
+.chat-screen .chat-surface > .main-card-strip { max-width: 100%; padding-inline: 20px; }

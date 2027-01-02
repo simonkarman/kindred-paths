@@ -12,7 +12,7 @@ export function recentPrints(now = new Date()) {
 
 export const balanceRequest = (prompt: string) => /^\/balance(?:\s|$)/i.test(prompt.trim());
 export const balanceInstructions = () => '\nRun a read-only balance review. Return no changes or symbol proposals. ' +
-  'Use the supplied recent Scryfall results. Search again for a closer Oracle ability or keyword if needed. ' +
+  'The supplied recentComparisons already count as Scryfall searches. Cite two from them. Only search if missing. ' +
   'Restrict comparisons to ' + recentPrints() + '. Compare at least two distinct printed cards by exact [scryfall|Name] links, ' +
   'mana value, color requirements, stats, type, keyword, role, rarity and drawbacks. Consider both faces, ' +
   'repeatability, play patterns, Limited versus Constructed and synergy risks. Explain uncertainty and give a playtest suggestion. ' +
@@ -57,5 +57,7 @@ export function canStamp(message: string, sources: ScryfallLookup[], input: Seri
   const cited = new Set(sources.filter(s => !s.error && allowed.has(s.query))
     .flatMap(s => s.cards).filter(card => !self.has(card.name.toLowerCase()) && message.includes('[scryfall|' + card.name + ']'))
     .map(card => card.name));
-  return /^balanced[.!]?(?:\r?\n|$)/i.test(message.trim()) && cited.size >= 2;
+  const verdicts = message.split(/\r?\n/).map(line => line.replace(/[*#.!]/g, '').trim().toLowerCase())
+    .filter(line => ['balanced', 'too weak', 'too strong', 'inconclusive'].includes(line));
+  return verdicts.length === 1 && verdicts[0] === 'balanced' && cited.size >= 2;
 }

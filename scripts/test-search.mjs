@@ -122,7 +122,8 @@ try {
   await rail.getByRole('button', { name: 'Close all editors' }).click();
   await rail.waitFor({ state: 'detached' });
   await openCard();
-  const question = page.getByPlaceholder(/Ask Kindred to refine/);
+  await page.getByRole('button', { name: 'Card chat', exact: true }).click();
+  const question = page.getByLabel('Ask AI to change this card');
   await question.fill('Unsent question');
   await page.locator('.brand').click();
   await rail.getByRole('button', { name: 'Show editors' }).click();

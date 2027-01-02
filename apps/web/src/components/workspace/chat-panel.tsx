@@ -226,6 +226,32 @@ export function ChatPanel({
           {chat.messages.some(m => m.role === 'user') && <CopyChat id={chat.id} />}
           <button onClick={() => { setTitle(chat.title); setRenameError(''); setRenaming(true); }}>Rename chat</button>
         </div>
+        <div className="main-card-strip" aria-label="Main cards">
+          {ids.map((cid) => {
+            const draft = workspace.drafts[cid];
+            const name = draft?.card.faces[0].name ?? cid;
+            return (
+              <div className="main-card" key={cid}>
+                <span className="picked-name">{name}</span>
+                <div className="main-card-visual">
+                  <WorkspaceCardImage cid={cid} draft={draft} />
+                </div>
+                <button
+                  className="open-main-card"
+                  onClick={() => openEditor(cid)}
+                  title={`${name}${workspace.origins[cid] === chat.id ? ' · Created here' : ''} · open editor`}
+                  aria-label={`Edit selected ${name}`}
+                />
+                {workspace.origins[cid] === chat.id && (
+                  <span className="origin-badge" title="Created in this chat">
+                      +
+                  </span>
+                )}
+                {draft && isDraftDirty(draft) && <span className="main-card-dirty" title="Unsaved draft" />}
+              </div>
+            );
+          })}
+        </div>
         {!hasConversation && <div className="conversation-intro">
           <h2>{ids.length ? 'What would you like to explore?' : 'Ask about your collection'}</h2>
           <p>{ids.length ? 'Compare these cards, check wording or request edits. Review each proposal before applying it.'
@@ -380,32 +406,6 @@ export function ChatPanel({
           </div>
         )}
         <div className="chat-composer-row">
-          <div className="main-card-strip" aria-label="Main cards">
-            {ids.map((cid) => {
-              const draft = workspace.drafts[cid];
-              const name = draft?.card.faces[0].name ?? cid;
-              return (
-                <div className="main-card" key={cid}>
-                  <span className="picked-name">{name}</span>
-                  <div className="main-card-visual">
-                    <WorkspaceCardImage cid={cid} draft={draft} />
-                  </div>
-                  <button
-                    className="open-main-card"
-                    onClick={() => openEditor(cid)}
-                    title={`${name}${workspace.origins[cid] === chat.id ? ' · Created here' : ''} · open editor`}
-                    aria-label={`Edit selected ${name}`}
-                  />
-                  {workspace.origins[cid] === chat.id && (
-                    <span className="origin-badge" title="Created in this chat">
-                      +
-                    </span>
-                  )}
-                  {draft && isDraftDirty(draft) && <span className="main-card-dirty" title="Unsaved draft" />}
-                </div>
-              );
-            })}
-          </div>
           <div className="chat-composer">
             <div className="composer-context">
               <span>{ids.length ? 'Only selected cards can be edited' : 'No cards selected'}</span>

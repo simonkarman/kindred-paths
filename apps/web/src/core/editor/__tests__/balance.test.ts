@@ -16,7 +16,7 @@ test('balance uses recent public comparisons, checks citations and expires on ed
       name, rarity: 'common', cmc: 1, scryfall_uri: 'https://scryfall.com/card/test/' + name,
     })),
   }));
-  const message = 'Balanced\n[scryfall|Alpha] and [scryfall|Beta]';
+  const message = 'Test Sentinel\n\nBalanced\n[scryfall|Alpha] and [scryfall|Beta]';
   const result = await requestEditorAI({ card, face: 0, mode: 'change', prompt: '/balance', revision: 1 }, async input => {
     assert.match(input.prompt, /Mana value 1/);
     return { message, options: [] };
@@ -25,6 +25,7 @@ test('balance uses recent public comparisons, checks citations and expires on ed
   assert.deepEqual(result.options, []);
   assert.equal(result.balanceHash, balanceHash(card));
   assert.ok(!canStamp('Balanced\n[scryfall|Alpha]', sources, card));
+  assert.ok(!canStamp(message + '\nInconclusive', sources, card));
   assert.ok(!canStamp(message.replace('Balanced', 'Too strong'), sources, card));
   assert.ok(!canStamp(message, sources.map(s => ({ ...s, query: s.query + ' or c:w' })), card));
   const stamped = updateDraft(createDraft(card), {

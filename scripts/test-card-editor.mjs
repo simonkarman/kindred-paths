@@ -102,12 +102,12 @@ try {
       },
     });
   });
+  await page.getByRole('button', { name: 'Card chat', exact: true }).click();
   await page.getByRole('textbox', { name: 'Ask AI to change this card' }).fill('Suggest a name');
   const cardBeforePromptUndo = await draft();
   await page.keyboard.press('Meta+z');
   assert.deepEqual(await draft(), cardBeforePromptUndo);
   await page.getByRole('textbox', { name: 'Ask AI to change this card' }).fill('Suggest a name');
-  await page.getByRole('combobox', { name: 'AI request mode' }).selectOption('options');
   await page.getByRole('button', { name: 'Send to AI', exact: true }).click();
   await page.getByRole('button', { name: 'Use option 1' }).click();
   assert.equal((await draft()).faces[0].name, 'Ledger Sentinel');
@@ -179,7 +179,7 @@ try {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.editor-identity')?.textContent.includes('Saved'));
   // Soft-delete the temporary created fixture through the same explicit save operation.
-  await command('soft-delete');
+  await command('delete card');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.editor-identity')?.textContent.includes('Saved'));
   assert.equal(

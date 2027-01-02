@@ -3,7 +3,7 @@ import { CardVersions } from './card-versions';
 import { Artwork } from './artwork';
 import { CardConversation, type CardThreads } from './card-conversation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ZoomIn, RotateCcw, History, ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, CircleHelp, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
+import { Scale, WandSparkles, ZoomIn, RotateCcw, History, ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, CircleHelp, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
 import {
   Card,
   cardHref,
@@ -91,10 +91,13 @@ export function CardEditor({
   const [keywords, setKeywords] = useState<SerializableKeyword[]>([]),
     [notice, setNotice] = useState(''),
     [focusedRule, setFocusedRule] = useState(0);
+  const [chatOpen, setChatOpen] = useState(() => !!threads.get(state.card.cid)?.turns.length || !!threads.get(state.card.cid)?.prompt);
+  const balance = useRef<(() => void) | null>(null);
   const [rawRules, setRawRules] = useState(false);
   const [drag, setDrag] = useState<{ from: number; to: number; revision: number }>();
   const root = useRef<HTMLDivElement>(null),
     form = useRef<HTMLDivElement>(null),
+    artDetails = useRef<HTMLDetailsElement>(null),
     details = useRef<HTMLDetailsElement>(null),
     faceScroll = useRef<Record<number, number>>({});
   const layout = new Layout(state.card.layout);
@@ -192,6 +195,7 @@ export function CardEditor({
   }, [faceRequest]);
   const focus = (property: EditorProperty | 'ai', targetFace = activeFace) => {
     if (targetFace !== activeFace) switchFace(targetFace);
+    if (property === 'ai') setChatOpen(true);
     if (property === 'manaCost') {
       setDialog('mana');
       return;
@@ -201,7 +205,8 @@ export function CardEditor({
       setDialog('types');
       return;
     }
-    if (['collectorNumber', 'tags', 'art', 'setting', 'artFocus'].includes(property) && details.current)
+    if (['art', 'setting', 'artFocus'].includes(property) && artDetails.current) artDetails.current.open = true;
+    if (['collectorNumber', 'tags'].includes(property) && details.current)
       details.current.open = true;
     requestAnimationFrame(() => {
       const target = property === 'ai'
@@ -231,6 +236,10 @@ export function CardEditor({
       else setNotice(errors.length ? 'Resolve the listed errors before saving' : 'No unsaved changes');
     } else if (action.type === 'new') onNew();
     else if (action.type === 'clone') onClone();
+    else if (action.type === 'balance') {
+      setChatOpen(true);
+      balance.current?.();
+    }
     else if (action.type === 'versions') setDialog('versions');
     else if (action.type === 'summary') {
       void navigator.clipboard.writeText(explanation).then(() => setNotice('Copied card summary'))
@@ -471,6 +480,12 @@ export function CardEditor({
           </button>
           {!state.isNew && <button className="quiet-button" aria-label="Card history" title="Card history"
             onClick={() => runId('versions')}><History size={16} /></button>}
+          <button className="quiet-button" title={state.card.tags?.balanced ? 'Balance reviewed · check again' : 'Compare with recent sets · /balance'}
+            aria-label="Check balance" data-balanced={!!state.card.tags?.balanced} onClick={() => runId('balance')}>
+            <Scale size={16} />
+          </button>
+          <button className="quiet-button" title="Card chat · ⌘J" aria-label="Card chat" aria-expanded={chatOpen}
+            onClick={() => chatOpen ? setChatOpen(false) : focus('ai')}><WandSparkles size={16} /></button>
           <button className="quiet-button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"
             onClick={() => setDialog('shortcuts')}>
             <CircleHelp size={16} />
@@ -509,6 +524,36 @@ export function CardEditor({
           ))}
         </div>
       )}
+      {(errors.length > 0 || saveError) && (
+        <div className="editor-errors" role="alert">
+          {saveError && (
+            <p>
+              {saveError}{' '}
+              {onCompare && (
+                <button className="text-button" onClick={onCompare}>
+                  Compare saved version
+                </button>
+              )}
+            </p>
+          )}
+          {errors.map((e, i) => (
+            <button key={i} onClick={() => focus(e.property, e.face ?? activeFace)}>
+              {e.face === undefined ? 'Card' : layout.faceLabel(e.face)} · {e.message}
+            </button>
+          ))}
+        </div>
+      )}
+      {(notice || state.notice.length > 0) && (
+        <div className="editor-notice" role="status">
+          <span>{notice || state.notice.join(' · ').replaceAll('givenColors', colorLabel(state.card.isToken))}</span>
+          {notice ? (
+            <button aria-label="Dismiss notice" onClick={() => setNotice('')}>
+              ×
+            </button>
+          ) : null}
+        </div>
+      )}
+      {dialog === 'versions' && <CardVersions state={state} close={() => setDialog(null)} />}
       <div className="editor-body" onScroll={event => {
         if (previewMode !== 'live' && event.currentTarget.scrollTop > 16) startPreview();
       }}>
@@ -842,11 +887,44 @@ export function CardEditor({
             </div>,
             'rules-property',
           )}
+          {!(state.card.layout === 'adventure' && activeFace === 1) && (
+            <details ref={artDetails} className="editor-details">
+              <summary>Artwork <span>Image, positioning &amp; scene</span></summary>
+              <div className="details-fields">
+                {property(
+                  'art',
+                  <Artwork key={activeFace} face={activeFace} card={state.card} change={onChange} />,
+                )}
+                {property(
+                  'setting',
+                  <label>
+                    Art setting
+                    <textarea
+                      aria-label="Art setting"
+                      rows={3}
+                      value={String(state.card.tags?.[activeFace ? 'setting-back' : 'setting'] ?? '')}
+                      onChange={(e) => set({ property: 'setting', value: e.target.value }, 'setting')}
+                    />
+                  </label>,
+                )}
+              </div>
+            </details>
+          )}
           <details ref={details} className="editor-details">
             <summary>
-              Details <span>Tags, artwork & metadata</span>
+              Details <span>{state.card.tags?.createdAt ? 'Created ' + state.card.tags.createdAt : 'Tags & visibility'}</span>
             </summary>
             <div className="details-fields">
+              <label className="public-tag">
+                <input type="checkbox" checked={state.card.tags?.public === true} onChange={event => {
+                  const next = { ...state.card.tags };
+                  if (event.target.checked) next.public = true;
+                  else delete next.public;
+                  set({ property: 'tags', value: Object.keys(next).length ? next : undefined });
+                }} />
+                Show in public gallery
+                <small>Anyone can view this card after you save.</small>
+              </label>
               {property(
                 'collectorNumber',
                 <label>
@@ -862,26 +940,6 @@ export function CardEditor({
                   />
                 </label>,
               )}
-              {!(state.card.layout === 'adventure' && activeFace === 1) && (
-                <>
-                  {property(
-                    'art',
-                    <Artwork key={activeFace} face={activeFace} card={state.card} change={onChange} />,
-                  )}
-                  {property(
-                    'setting',
-                    <label>
-                      Art setting
-                      <textarea
-                        aria-label="Art setting"
-                        rows={3}
-                        value={String(state.card.tags?.[activeFace ? 'setting-back' : 'setting'] ?? '')}
-                        onChange={(e) => set({ property: 'setting', value: e.target.value }, 'setting')}
-                      />
-                    </label>,
-                  )}
-                </>
-              )}
               <label>
                 Rules font size
                 <input
@@ -892,15 +950,13 @@ export function CardEditor({
                   value={
                     state.card.tags?.['fs/rules'] === undefined ? '' : Number(state.card.tags['fs/rules'])
                   }
-                  onChange={(e) =>
-                    set({
-                      property: 'tags',
-                      value: {
-                        ...state.card.tags,
-                        'fs/rules': Number(e.target.value) || undefined,
-                      },
-                    })
-                  }
+                  onChange={(e) => {
+                    const tags = { ...state.card.tags };
+                    const size = Number(e.target.value);
+                    if (size > 0) tags['fs/rules'] = size;
+                    else delete tags['fs/rules'];
+                    set({ property: 'tags', value: tags });
+                  }}
                 />
               </label>
               {property(
@@ -937,44 +993,14 @@ export function CardEditor({
                   Clone card
                 </button>
                 <button className="text-button" onClick={() => runId('delete')}>
-                  {state.card.tags?.deleted ? 'Restore card' : 'Soft-delete card'}
+                  {state.card.tags?.deleted ? 'Restore card' : 'Delete'}
                 </button>
               </div>
             </div>
           </details>
         </div>
       </div>
-      {(errors.length > 0 || saveError) && (
-        <div className="editor-errors" role="alert">
-          {saveError && (
-            <p>
-              {saveError}{' '}
-              {onCompare && (
-                <button className="text-button" onClick={onCompare}>
-                  Compare saved version
-                </button>
-              )}
-            </p>
-          )}
-          {errors.map((e, i) => (
-            <button key={i} onClick={() => focus(e.property, e.face ?? activeFace)}>
-              {e.face === undefined ? 'Card' : layout.faceLabel(e.face)} · {e.message}
-            </button>
-          ))}
-        </div>
-      )}
-      {(notice || state.notice.length > 0) && (
-        <div className="editor-notice" role="status">
-          <span>{notice || state.notice.join(' · ').replaceAll('givenColors', colorLabel(state.card.isToken))}</span>
-          {notice ? (
-            <button aria-label="Dismiss notice" onClick={() => setNotice('')}>
-              ×
-            </button>
-          ) : null}
-        </div>
-      )}
-      {dialog === 'versions' && <CardVersions state={state} close={() => setDialog(null)} />}
-      <CardConversation state={state} activeFace={activeFace} onChange={onChange} threads={threads} />
+      <CardConversation open={chatOpen} balance={balance} state={state} activeFace={activeFace} onChange={onChange} threads={threads} />
       {dialog === 'text-codes' && <TextCodeHelp onClose={() => setDialog(null)} />}
       {dialog === 'shortcuts' && (
         <EditorDialog title="Keyboard shortcuts" onClose={() => setDialog(null)}>
