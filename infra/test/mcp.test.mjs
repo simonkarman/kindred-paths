@@ -10,6 +10,7 @@ const card = { cid: 'demo0008', layout: 'normal', faces: [{ name: 'Test', manaCo
   tags: { set: 'lab' }, collectorNumber: 8, rarity: 'rare' };
 
 test('only signed-in editors can administer MCP keys, and every tool request checks live access', async t => {
+  const outside = { ...card, cid: 'demo0009', tags: { set: 'xyz' }, faces: [{ ...card.faces[0], name: 'Private' }] };
   let records, etag, writes = 0, conflict = false;
   const keys = keyStore({ async send({ input }) {
     assert.equal(input.Key, 'mcp-keys.json');
@@ -45,7 +46,8 @@ test('only signed-in editors can administer MCP keys, and every tool request che
         const id = new URL(path, origin).searchParams.get('id');
         return Response.json(id ? { id, messages: [{ text: 'Example' }] } : { chats: [] });
       }
-      if (path === '/api/cards') return Response.json([card]);
+      if (path === '/api/cards') return Response.json([card, outside]);
+      if (path === '/api/editor/card/demo0009') return Response.json({ card: outside, version: 'v1' });
       if (path === '/api/editor/card/demo0008') return Response.json({ card, version: 'v1' });
       assert.equal(path, '/api/editor/save');
       const body = JSON.parse(options.body);
@@ -131,11 +133,39 @@ test('only signed-in editors can administer MCP keys, and every tool request che
   assert.equal((await call(write, 'update_card', { card, version: 'stale' })).isError, true);
   assert.equal((await value(call(write, 'update_set_symbol', update))).source, 'custom');
   assert.equal((await value(call(write, 'remove_set_symbol', { ...slot, version: 'v1' }))).source, 'missing');
+  const restrict = (key, scope, previous = '') => manage({ action: 'scope', id: key.keys[0].id, scope, previous });
+  for (const scope of ['or', '()', 'is:public or', 'is:public or ()', 'set:', 'is:bogus', ' '])
+    assert.equal((await restrict(viewer, scope)).status, 400);
+  assert.equal((await restrict(viewer, 'is:public')).status, 200);
+  assert.equal((await value(call(read, 'search_cards', { query: 'or color:blue' }))).total, 0);
+  assert.equal((await restrict(viewer, 'set:LAB', 'is:public')).status, 200);
+  assert.equal((await restrict(viewer, '')).status, 409);
+  assert.equal((await restrict(editor, 'set:LAB')).status, 200);
+  for (const client of [read, write]) {
+    const tools = (await client.listTools()).tools.map(t => t.name);
+    assert.ok(!tools.some(name => /chat|symbol|delete/.test(name)));
+    for (const query of ['', 'or color:blue', 'set:xyz or color:blue', '(set:xyz) or (set:lab)']) {
+      const result = await value(call(client, 'search_cards', { query }));
+      assert.deepEqual(result.cards.map(c => c.cid), [card.cid]);
+      assert.equal(result.total, 1);
+    }
+    assert.equal((await value(call(client, 'list_sets', {}))).sets.length, 1);
+    for (const name of ['get_card', 'get_card_image'])
+      assert.equal((await call(client, name, { cid: outside.cid })).isError, true);
+  }
+  for (const change of [{ ...card, tags: outside.tags }, { ...card, cid: outside.cid },
+    { ...card, tags: { set: 'lab', deleted: true } }, { ...card, faces: [{ ...card.faces[0], art: 'secret.jpg' }] }])
+    assert.equal((await call(write, 'update_card', { card: change, version: 'v1' })).isError, true);
+  assert.equal((await call(write, 'create_card', { card: { ...input, tags: outside.tags } })).isError, true);
+  assert.equal(writes, 5);
+  assert.equal((await value(call(write, 'update_card', { card, version: 'v1' }))).version, 'v2');
+  assert.equal((await value(call(write, 'create_card', { card: input }))).version, 'v2');
+  assert.equal((await restrict(editor, '', 'set:LAB')).status, 200);
   conflict = true;
   const error = await call(write, 'update_card', { card, version: 'v1' });
   assert.equal(error.isError, true);
   assert.match(error.content[0].text, /latest version/);
-  assert.equal(writes, 5);
+  assert.equal(writes, 7);
   assert.equal((await manage({ action: 'revoke', id: viewer.keys[0].id })).status, 200);
   assert.equal((await fetch(endpoint, { method: 'POST', headers })).status, 401);
   assert.equal((await write.listTools()).tools.length, 14);

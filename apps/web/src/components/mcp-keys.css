@@ -14,6 +14,7 @@
 .mcp-copy-row code { flex: 1; user-select: all; font-size: 12px; line-height: 1.6; min-width: 0; }
 .mcp-item { margin-top: 13px; flex-wrap: wrap; }
 .mcp-item div { flex: 1; min-width: 100px; }
+.mcp-item > button { max-width: 100%; overflow-wrap: anywhere; }
 .mcp-item p { font-size: 12px; }
 .mcp-manager form { display: grid; grid-template-columns: minmax(0, 1fr) 126px auto; align-items: end; gap: 12px; margin-bottom: 10px; }
 .mcp-manager label { font-weight: 500; }

@@ -6,7 +6,7 @@ import { appFetch } from '@/lib/app-fetch';
 import { EditorDialog } from './editor/dialog';
 import './mcp-keys.css';
 
-type AccessKey = { id: string; name: string; role: 'viewer' | 'editor'; hint: string; created: string };
+type AccessKey = { id: string; name: string; role: 'viewer' | 'editor'; hint: string; scope?: string; created: string };
 type Result = { keys: AccessKey[]; token?: string };
 
 async function request(action?: object): Promise<Result> {
@@ -54,6 +54,9 @@ export function KeyManager({ close }: { close: () => void }) {
   const [keys, setKeys] = useState<AccessKey[]>();
   const [name, setName] = useState('');
   const [role, setRole] = useState('viewer');
+  const [scope, setScope] = useState('');
+  const [editing, setEditing] = useState<AccessKey>();
+  const [policy, setPolicy] = useState('');
   const [secret, setSecret] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,9 +73,11 @@ export function KeyManager({ close }: { close: () => void }) {
       const result = await request(action);
       setKeys(result.keys);
       setConfirm('');
+      setEditing(undefined);
       if (result.token) {
         setSecret(result.token);
         setName('');
+        setScope('');
         setRole('viewer');
       }
     } catch (e) {
@@ -83,7 +88,7 @@ export function KeyManager({ close }: { close: () => void }) {
   return <EditorDialog title="MCP keys" onClose={() => { if (!busy) close(); }} initialFocus="name">
     <div className="mcp-manager">
       <section>
-        <p>Connect an assistant to all saved cards, including private sets. Use a separate key for each connection.</p>
+        <p>A blank scope includes all saved cards, even private sets. Use a separate key for each connection.</p>
         <div className="mcp-copy-row"><code>{location.origin}/mcp</code><CopyButton label="server URL" value={location.origin + '/mcp'} /></div>
       </section>
       {secret ? <section className="mcp-secret">
@@ -94,7 +99,7 @@ export function KeyManager({ close }: { close: () => void }) {
       </section> : <section>
         <form onSubmit={event => {
           event.preventDefault();
-          void submit({ action: 'create', name, role });
+          void submit({ action: 'create', name, role, scope });
         }}>
           <label>Key name<input data-dialog-field="name" value={name} placeholder="e.g. Codex on Mac"
             autoComplete="off" maxLength={60} required onChange={event => setName(event.target.value)} /></label>
@@ -102,8 +107,11 @@ export function KeyManager({ close }: { close: () => void }) {
             <option value="viewer">Read only</option><option value="editor">Editor</option>
           </select></label>
           <button className="mcp-primary" disabled={busy || !keys || !name.trim()} type="submit">Create key</button>
+          <label style={{ gridColumn: '1 / -1' }}>Card scope
+            <input maxLength={512} placeholder="All cards · try is:public or set:KMR" value={scope} onChange={e => setScope(e.target.value)} />
+          </label>
         </form>
-        {role === 'editor' ? <p className="mcp-warning">Can also read saved chats and directly create, update and soft-delete cards.
+        {scope ? <p>Scoped keys cannot access chats, manage symbols or delete cards. Edits and new cards must match the scope. New artwork must be attached in the app.</p> : role === 'editor' ? <p className="mcp-warning">Can also read saved chats and directly create, update and soft-delete cards.
           Changes to public cards go live immediately.</p> : <p>Can search, read, render and validate cards. Cannot save changes.</p>}
       </section>}
       {error && <p role="alert">{error}</p>}
@@ -114,10 +122,25 @@ export function KeyManager({ close }: { close: () => void }) {
         {keys?.map(key => <div className="mcp-item" key={key.id}>
           <div><strong>{key.name}</strong><p>{key.role === 'viewer' ? 'Read only' : 'Editor'} · ••••{key.hint} ·
             {' '}{new Date(key.created).toLocaleDateString()}</p></div>
+          <button disabled={busy} onClick={() => { setEditing(key); setPolicy(key.scope ?? ''); setConfirm(''); }}>
+            {key.scope || 'All cards'} · Edit scope
+          </button>
           {confirm === key.id ? <>
             <button disabled={busy} onClick={() => setConfirm('')}>Cancel</button>
             <button className="mcp-warning" disabled={busy} onClick={() => void submit({ action: 'revoke', id: key.id })}>Revoke now</button>
           </> : <button disabled={busy} onClick={() => setConfirm(key.id)}>Revoke</button>}
+          {editing?.id === key.id && <form style={{ flexBasis: '100%' }} onSubmit={event => {
+            event.preventDefault();
+            void submit({ action: 'scope', id: key.id, scope: policy, previous: key.scope ?? '' });
+          }}>
+            <label style={{ gridColumn: '1 / -1' }}>Card scope for {key.name}
+              <input value={policy} placeholder="All cards" maxLength={512} onChange={e => setPolicy(e.target.value)} />
+            </label>
+            <p style={{ gridColumn: '1 / -1' }}>{policy ? 'Only matching cards. No chats, symbol tools, new artwork or deletes.' :
+              'Unrestricted access, including private cards' + (key.role === 'editor' ? ', chats and deletes.' : '.')}</p>
+            <button type="button" onClick={() => setEditing(undefined)}>Cancel</button>
+            <button className="mcp-primary" disabled={busy || policy === (key.scope ?? '')}>Save scope</button>
+          </form>}
         </div>)}
       </section>}
     </div>
