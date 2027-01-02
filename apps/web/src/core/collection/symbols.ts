@@ -56,10 +56,14 @@ async function read(path: string) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
 }
-async function original(code: string, rarity: string) {
+export function bundledSymbolPath(code: string, rarity: string) {
   const png = pngCodes.includes(code);
   const name = code === 'j22' ? 'J22' : aliases.get(code) ?? code;
-  return read(join(bundled(), png || code === 'joe' ? 'custom' : 'official', name + '-' + rarity[0] + (png ? '.png' : '.svg')));
+  return (png || code === 'joe' ? 'custom/' : 'official/') + name + '-' + rarity[0] + (png ? '.png' : '.svg');
+}
+
+async function original(code: string, rarity: string) {
+  return read(join(bundled(), bundledSymbolPath(code, rarity)));
 }
 
 async function pixels(input: Buffer, size: number) {

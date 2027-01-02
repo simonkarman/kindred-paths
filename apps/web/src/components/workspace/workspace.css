@@ -645,7 +645,7 @@
 .index-row button { flex: 1; text-align: left; min-width: 0; padding: 13px 0; font-size: 13px; font-weight: 500; }
 .index-row button > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .index-row .printing { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.set-mark img { display: inline-block; vertical-align: middle; object-fit: contain; width: 18px; height: 16px; }
+.set-mark img { display: inline-block; vertical-align: middle; object-fit: contain; width: 1.08em; height: 1em; }
 .set-mark b { font-weight: 600; color: #252c30; }
 .set-mark b[data-rarity=uncommon] { color: #526e80; }
 .set-mark b[data-rarity=rare] { color: #946711; }

@@ -38,8 +38,9 @@ function SetMark({ card, symbols }: { card: SerializedCard; symbols: Record<stri
     <span className="set-mark" title={label} aria-label={label} role="img">
       {symbols[file] && failed !== file ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={'/api/renderer/assets/img/setSymbols/official/custom/' + file + '?v=' + symbols[file]}
-          alt="" width={18} height={16} loading="lazy" onError={() => setFailed(file)} />
+        <img src={'/api/renderer/assets/img/setSymbols/' + symbols[file]}
+          alt="" width={13} height={12} loading="lazy"
+          onLoad={event => { if (event.currentTarget.naturalWidth === 1) setFailed(file); }} onError={() => setFailed(file)} />
       ) : <>{code} <b data-rarity={card.rarity}>({letter})</b></>}
     </span>
   );

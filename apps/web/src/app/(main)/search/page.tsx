@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { bundledSymbolPath, symbolCatalog } from '@/core/collection/symbols';
 import { contentVersion } from '@/core/storage';
 import { getCollectionPath } from '@/core/config';
 import { Suspense } from 'react';
@@ -29,7 +30,17 @@ async function CardResults() {
   const versions = Object.fromEntries(await Promise.all(symbols.map(async file => [
     file, contentVersion(await readFile(join(getCollectionPath(), 'symbols', file), 'utf8')).slice(0, 12),
   ])));
-  return <CardGrid initialCards={cards} symbols={versions} release={process.env.KP_RENDER_VERSION ?? ''} />;
+  const marks: Record<string, string> = {};
+  const used = new Set(cards.map(card => String(card.tags?.set).toUpperCase()));
+  for (const { code, bundled } of IS_STATIC ? [] : await symbolCatalog()) {
+    if (!used.has(code)) continue;
+    for (const rarity of bundled)
+      marks[code.toLowerCase() + '-' + rarity[0] + '.svg'] = bundledSymbolPath(code.toLowerCase(), rarity);
+  }
+  for (const file of symbols) {
+    marks[file] = 'official/custom/' + file + '?v=' + versions[file];
+  }
+  return <CardGrid initialCards={cards} symbols={marks} release={process.env.KP_RENDER_VERSION ?? ''} />;
 }
 
 function GallerySkeleton() {
