@@ -538,7 +538,9 @@ export function CardEditor({
           )}
           {errors.map((e, i) => (
             <button key={i} onClick={() => focus(e.property, e.face ?? activeFace)}>
-              {e.face === undefined ? 'Card' : layout.faceLabel(e.face)} · {e.message}
+              {e.face === undefined || !layout.isDualFaceLayout() ? '' : layout.faceLabel(e.face) + ' · '}
+              {labels[e.property] ?? 'Card'} · {e.property === 'name' && !state.card.faces[e.face ?? 0]?.name
+                ? 'Enter a card name before saving.' : e.message}
             </button>
           ))}
         </div>
