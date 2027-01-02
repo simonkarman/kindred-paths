@@ -132,7 +132,8 @@ try {
   await page.reload();
   await ready();
   const reopen = async () => {
-    await button('Chats').click();
+    await button('Settings').click();
+    await page.getByRole('link', { name: 'Chats', exact: true }).click();
     await page.locator(`[data-chat-id="${firstChat}"]`).click();
     await button('Close chat').waitFor();
   };
@@ -260,6 +261,7 @@ try {
   });
   const title = page.getByLabel('Card name', { exact: true });
   const previous = await title.inputValue();
+  await button('Card chat').click();
   const prompt = page.getByLabel('Ask AI to change this card');
   await prompt.fill('Redesign this card');
   await prompt.press('Enter');

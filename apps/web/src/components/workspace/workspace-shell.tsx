@@ -400,6 +400,11 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           </p>
           <div className="close-options">
             <button onClick={() => setClosing(undefined)}>Keep editing</button>
+            <button disabled={saving} onClick={() => {
+              void run({ type: 'editors.dismiss', ids: [closing.cid] })
+                .then(() => { view.close(closing.cid); setClosing(undefined); })
+                .catch(() => {});
+            }}>Keep draft &amp; close</button>
             <button className="discard" disabled={saving}
               onClick={() =>
                 void run({
