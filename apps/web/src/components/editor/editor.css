@@ -181,7 +181,7 @@
   gap: 12px;
 }
 .editor-preview-images figure {
-  max-width: min(440px, calc(100cqh * 0.7143));
+  max-width: min(100%, clamp(365px, calc(100cqh * .67), 540px));
 }
 .editor-preview-images figure > div {
   border-radius: 9px;
@@ -203,7 +203,7 @@
   margin: auto;
 }
 .inspect-preview figure {
-  max-width: 330px;
+  max-width: 640px;
 }
 .editor-form {
   overflow: auto;
@@ -942,9 +942,7 @@
   .editor-preview-images {
     max-width: 410px;
   }
-  .editor-preview-images figure {
-    max-width: min(150px, calc(100cqh * 0.7143));
-  }
+  .editor-preview-images figure { max-width: 100%; }
   .editor-form {
     padding: 19px 28px;
   }
@@ -1265,4 +1263,35 @@
 @container card-editor (max-width: 605px) {
   .card-editor .editor-heading { flex-wrap: wrap; gap: 4px; }
   .card-editor .editor-heading-actions { flex-wrap: wrap; }
+}
+
+.editor-preview { position: relative; }
+.inspect-card {
+  position: absolute; z-index: 3; right: 6px; top: 6px; color: var(--color-muted);
+  background: #ffffffeb; border-radius: 6px; padding: 8px;
+}
+.inspect-card:hover { color: var(--accent); }
+@container card-editor (min-width: 540px) {
+  .editor-preview { overflow: auto; justify-content: safe center; }
+  .standalone-editor .editor-body { grid-template-columns: minmax(215px, .9fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .standalone-editor .editor-preview { display: flex; padding: 14px; }
+  .editor-preview-images { flex-shrink: 0; min-width: min(360px, 100%); }
+}
+.editor-preview[data-dual=true] .editor-preview-images [data-live-preview] > div {
+  position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr);
+  justify-items: center; padding-right: 15%; padding-block: 5%;
+}
+.editor-preview[data-dual=true] .editor-preview-images figure {
+  grid-area: 1 / 1; width: 100%; align-self: center;
+}
+.editor-preview[data-dual=true] .editor-preview-images figure[data-selected=false] {
+  display: block; transform: translateX(10%) rotate(7deg); transform-origin: 50% 70%;
+}
+.editor-preview[data-dual=true] figure[data-selected=false] button { cursor: pointer; }
+.editor-preview[data-dual=true] figure[data-selected=false] figcaption { display: none; }
+.editor-preview[data-dual=true] figure[data-selected=true] { z-index: 1; filter: drop-shadow(2px 3px 4px #10253333); }
+
+.inspect-preview figure[data-selected=false] { display: none; }
+@container card-editor (min-width: 540px) {
+  .editor-preview[data-dual=true] .editor-preview-images figure { max-width: min(100%, clamp(345px, 64cqh, 520px)); }
 }

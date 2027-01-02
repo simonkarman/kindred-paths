@@ -50,7 +50,7 @@ function PreviewFace({ value, index, label, paused, selected, nativeSize, onSele
     const source = nativeSize ? display : document.createElement('canvas');
     const paint = () => {
       if (source === display || !display.clientWidth) return;
-      const width = Math.min(source.width, Math.round(display.clientWidth * window.devicePixelRatio));
+      const width = Math.min(source.width, Math.round(display.clientWidth * Math.max(2, window.devicePixelRatio)));
       const height = Math.round(width * source.height / source.width);
       if (display.width !== width) display.width = width;
       if (display.height !== height) display.height = height;
@@ -60,7 +60,10 @@ function PreviewFace({ value, index, label, paused, selected, nativeSize, onSele
       ctx.drawImage(source, 0, 0, width, height);
     };
     const observer = new ResizeObserver(paint);
-    if (!nativeSize) observer.observe(display);
+    if (!nativeSize) {
+      observer.observe(display);
+      window.addEventListener('resize', paint);
+    }
     const preview = new BrowserPreview(source, (result: PreviewResult) => {
       paint();
       setReady(true); setFailed(false); setStatus('Live preview');
@@ -70,7 +73,7 @@ function PreviewFace({ value, index, label, paused, selected, nativeSize, onSele
       canvas.current!.dataset.mode = result.mode;
     }, error => { setFailed(true); setStatus(error.message); });
     session.current = preview;
-    return () => { observer.disconnect(); preview.dispose(); session.current = null; };
+    return () => { observer.disconnect(); window.removeEventListener('resize', paint); preview.dispose(); session.current = null; };
   }, [nativeSize, deferred]);
   useEffect(() => {
     if (deferred) return;

@@ -595,7 +595,7 @@
 /* A compact side preview leaves the form usable when editor and chat share a tablet viewport. */
 @container card-editor (min-width:540px) and (max-width:760px) {
   .workspace-editor .editor-body {
-    grid-template-columns: minmax(150px, 0.42fr) minmax(0, 1fr);
+    grid-template-columns: minmax(218px, 0.85fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
   .workspace-editor .editor-preview {
@@ -605,7 +605,7 @@
     border-bottom: 0;
   }
   .workspace-editor .editor-preview-images figure {
-    max-width: min(160px, calc((100cqh - 48px) * 0.7143));
+    max-width: 100%;
   }
   .workspace-editor .preview-controls {
     flex-direction: row;
@@ -620,7 +620,7 @@
 @media (min-width: 761px) {
   .searching.with-editor .workspace-collection { flex: 0 0 var(--index-width); }
   .workspace-editor .editor-preview-images figure {
-    max-width: min(100%, 480px, calc((100cqh - 85px) * .7143));
+    max-width: min(100%, clamp(365px, calc((100cqh - 12px) * .7143), 540px));
   }
 }
 .workspace-collection > .search-page:has(.card-index) { padding: 0 12px 12px; }

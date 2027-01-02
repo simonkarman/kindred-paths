@@ -3,7 +3,7 @@ import { CardVersions } from './card-versions';
 import { Artwork } from './artwork';
 import { CardConversation, type CardThreads } from './card-conversation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, History, ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, CircleHelp, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
+import { ZoomIn, RotateCcw, History, ArrowDown, ArrowUp, CornerUpLeft, Ellipsis, Plus, X, Link2, Copy, CircleHelp, ArrowLeftRight, Check, GripVertical } from 'lucide-react';
 import {
   Card,
   cardHref,
@@ -512,7 +512,10 @@ export function CardEditor({
       <div className="editor-body" onScroll={event => {
         if (previewMode !== 'live' && event.currentTarget.scrollTop > 16) startPreview();
       }}>
-        <aside className="editor-preview">
+        <aside className="editor-preview" data-dual={layout.isDualRenderLayout()}>
+          <button className="inspect-card" aria-label="Inspect card" title="Inspect at full resolution" onClick={() => setDialog('enlarge')}>
+            <ZoomIn size={17} />
+          </button>
           <div className="editor-preview-images" data-active-face={activeFace}>
             <LiveCardPreview
               key={previewGeneration}
@@ -1005,7 +1008,7 @@ export function CardEditor({
       {dialog === 'enlarge' && (
         <EditorDialog title="Inspect card" wide onClose={() => setDialog(null)}>
           <div className="inspect-preview">
-            <LiveCardPreview card={state.card} savedCard={state.isNew ? undefined : state.baseline} dirty={dirty} />
+            <LiveCardPreview nativeSize activeFace={activeFace} card={state.card} savedCard={state.isNew ? undefined : state.baseline} dirty={dirty} />
           </div>
         </EditorDialog>
       )}
