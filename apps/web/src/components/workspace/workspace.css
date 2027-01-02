@@ -815,3 +815,19 @@
 .card-checkpoints details > button { display: flex; gap: 8px; align-items: center; padding: 7px 8px 7px 18px; width: 100%; color: var(--accent); }
 .card-checkpoints details > button span { margin-left: auto; }
 .card-checkpoints details > button:hover { background: var(--color-canvas); }
+
+.collection-card[aria-current=true] > a { box-shadow: 0 0 0 3px var(--accent); }
+.index-row { position: relative; }
+.hover-select {
+  position: absolute; top: 10px; left: 10px; z-index: 1;
+  width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer;
+  opacity: 0; pointer-events: none;
+}
+.index-row .hover-select { left: 6px; top: 6px; }
+@media (hover: hover) {
+  :is(.collection-card,.index-row):hover .hover-select { opacity: 1; pointer-events: auto; }
+}
+.hover-select:focus-visible { opacity: 1; pointer-events: auto; }
+@media (pointer: coarse) {
+  :is(.collection-card,.index-row) { -webkit-touch-callout: none; user-select: none; }
+}

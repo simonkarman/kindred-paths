@@ -15,6 +15,7 @@ export type CollectionActions = {
   activeEditor?: string;
   openEditor: (cid?: string, clone?: boolean, face?: number) => void;
   chooseCards: () => void;
+  selectCards: (cards: { cid: string; name: string }[]) => void;
   gathering: boolean;
   selectedIds: string[];
   toggleSelection: (cid: string, name?: string) => void;

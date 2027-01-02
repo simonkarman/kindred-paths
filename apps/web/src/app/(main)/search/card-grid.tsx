@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { LayoutGrid, List } from 'lucide-react';
+import { LayoutGrid, List, SquareCheck } from 'lucide-react';
 import { cardHref, filterCardsBasedOnSearchWithFaces, Layout, renderTypeLine, type SerializedCard } from '@kindred-paths/shared';
 import { useCollectionActions } from '@/components/workspace/model';
 import { cardPreviewKey } from '@/lib/card-preview-key';
@@ -46,7 +46,8 @@ function SetMark({ card, symbols }: { card: SerializedCard; symbols: Record<stri
   );
 }
 
-function Result({ card, match, index, symbols, release }: { release: string; card: SerializedCard; match: number; index: boolean; symbols: Record<string, string> }) {
+function Result({ card, match, index, symbols, release, pick }: { pick: (extend: boolean) => void;
+  release: string; card: SerializedCard; match: number; index: boolean; symbols: Record<string, string> }) {
   const workspace = useCollectionActions();
   const [face, setFace] = useState(match);
   const dual = new Layout(card.layout).isDualRenderLayout();
@@ -59,26 +60,49 @@ function Result({ card, match, index, symbols, release }: { release: string; car
     : `/api/render/${card.cid}/${renderFace}?variant=thumb&v=${version}`;
   const href = cardHref(card.cid, card.faces[0].name, face);
   const selected = workspace?.selectedIds.includes(card.cid);
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const held = useRef(false);
+  useEffect(() => () => clearTimeout(hold.current), []);
+  const gestures = workspace ? {
+    onClickCapture: (e: React.MouseEvent) => {
+      if (held.current || (e.shiftKey && !(e.target as Element).closest('input'))) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!held.current) pick(true);
+        held.current = false;
+      }
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      held.current = false;
+      clearTimeout(hold.current);
+      if (e.pointerType !== 'touch' || workspace.gathering || (e.target as Element).closest('.gallery-flip')) return;
+      hold.current = setTimeout(() => { held.current = true; pick(false); }, 460);
+    },
+    onPointerUp: () => clearTimeout(hold.current),
+    onPointerCancel: () => clearTimeout(hold.current),
+    onPointerMove: () => clearTimeout(hold.current),
+    onContextMenu: (e: React.MouseEvent) => { if (held.current) e.preventDefault(); },
+  } : {};
   const edit = () => workspace?.openEditor(card.cid, false, face);
   const open = (event: { preventDefault(): void }) => {
     if (!workspace) return;
     event.preventDefault();
-    if (workspace.gathering) workspace.toggleSelection(card.cid, name);
+    if (workspace.gathering) pick(false);
     else edit();
   };
   const image = <Thumbnail card={card} side={renderFace} key={src} src={src} name={index ? '' : name} />;
-  const selection = workspace?.gathering && (
-    <input className="card-selection" type="checkbox" aria-label={`Select ${name}`}
-      checked={selected} onChange={() => workspace.toggleSelection(card.cid, name)} />
+  const selection = workspace && (
+    <input className={workspace.gathering ? 'card-selection' : 'hover-select'} type="checkbox" aria-label={`Select ${name}`}
+      checked={selected} onChange={() => pick(false)} />
   );
 
   if (index && workspace) {
     const number = card.collectorNumber == null ? '' : String(card.collectorNumber).padStart(3, '0');
     return (
-      <div className="index-row" data-picked={selected} aria-current={workspace.activeEditor === card.cid}>
+      <div {...gestures} className="index-row" data-picked={selected} aria-current={workspace.activeEditor === card.cid}>
         {selection}
         <Link href={href} prefetch={false} aria-label={name} onNavigate={open}>{image}</Link>
-        <button aria-label={`Edit ${name}`} onClick={() => workspace.gathering ? workspace.toggleSelection(card.cid, name) : edit()}>
+        <button aria-label={`Edit ${name}`} onClick={() => workspace.gathering ? pick(false) : edit()}>
           <span>{name}</span>
           <small>
             <span className="printing"><SetMark card={card} symbols={symbols} /> {number}</span>
@@ -90,7 +114,7 @@ function Result({ card, match, index, symbols, release }: { release: string; car
     );
   }
   return (
-    <div className={`collection-card relative ${selected ? 'selected' : ''}`}>
+    <div {...gestures} aria-current={workspace?.activeEditor === card.cid} className={`collection-card relative ${selected ? 'selected' : ''}`}>
       <Link href={href} prefetch={false} aria-label={name} onNavigate={open}
         title={workspace?.gathering ? 'Toggle selection' : name} className="block aspect-[488/684] overflow-hidden rounded-lg bg-canvas">
         {image}
@@ -120,20 +144,37 @@ export function CardGrid({ initialCards, symbols, release = '' }: { release?: st
     setPreferences(previous => ({ ...previous, [scope]: view }));
     try { localStorage.setItem('kp.view.' + scope, view); } catch { /* Session only. */ }
   };
-  const [sort, setSort] = useState('collection');
+  const anchor = useRef<string | undefined>(undefined);
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const sentinel = useRef<HTMLDivElement>(null);
-  const results = useMemo(() => {
-    const matches = filterCardsBasedOnSearchWithFaces(initialCards, query);
-    if (sort === 'name') matches.sort((a, b) =>
-      a.card.faces[a.matchingFaceIndices[0]].name.localeCompare(b.card.faces[b.matchingFaceIndices[0]].name));
-    return matches;
-  }, [initialCards, query, sort]);
-
+  const results = useMemo(() => filterCardsBasedOnSearchWithFaces(initialCards, query), [initialCards, query]);
+  const active = workspace?.activeEditor;
+  const position = active ? results.findIndex(r => r.card.cid === active) : -1;
+  const count = Math.max(visibleCount, position + 1);
+  const selectRange = (from: number, to: number) => workspace?.selectCards(
+    results.slice(Math.min(from, to), Math.max(from, to) + 1)
+      .map(({ card }) => ({ cid: card.cid, name: card.faces[0].name })));
   useEffect(() => {
+    anchor.current = undefined;
     setVisibleCount(BATCH_SIZE);
     sentinel.current?.closest('.workspace-collection')?.scrollTo(0, 0);
-  }, [query, sort]);
+  }, [query]);
+  useEffect(() => {
+    if (position < 0) return;
+    setVisibleCount(n => Math.max(n, position + 1));
+    const area = sentinel.current?.closest('.workspace-collection');
+    const target = area?.querySelector('[aria-current=true]');
+    if (!area || !target) return;
+    const reveal = () => {
+      const box = target.getBoundingClientRect(), bounds = area.getBoundingClientRect();
+      if (box.top < bounds.top || box.bottom > bounds.bottom)
+        area.scrollTop += box.top - bounds.top - Math.max(0, (bounds.height - box.height) / 2);
+    };
+    const observer = new ResizeObserver(reveal);
+    observer.observe(target);
+    reveal();
+    return () => observer.disconnect();
+  }, [active, position, index, query]);
   useEffect(() => {
     const el = sentinel.current;
     if (!el || visibleCount >= results.length) return;
@@ -148,10 +189,10 @@ export function CardGrid({ initialCards, symbols, release = '' }: { release?: st
     <>
       <div className="result-tools">
         <span>{results.length} {results.length === 1 ? 'card' : 'cards'}</span>
-        {workspace && !workspace.gathering && <button className="select-cards" onClick={workspace.chooseCards}>Select</button>}
-        <select aria-label="Sort cards" value={sort} onChange={e => setSort(e.target.value)}>
-          <option value="collection">Set / №</option><option value="name">Name</option>
-        </select>
+        {workspace && query.trim() && !!results.length &&
+          <button onClick={() => selectRange(0, results.length - 1)}>Select all</button>}
+        {workspace && !workspace.gathering && <button aria-label="Select" title="Select cards · Shift-click or hold a card"
+          onClick={workspace.chooseCards}><SquareCheck size={16} /></button>}
         {workspace && <>
           <button title="Card index" aria-label="Card index" aria-pressed={index} onClick={() => setView('index')}><List size={17} /></button>
           <button title="Gallery" aria-label="Gallery" aria-pressed={!index} onClick={() => setView('gallery')}><LayoutGrid size={16} /></button>
@@ -159,8 +200,14 @@ export function CardGrid({ initialCards, symbols, release = '' }: { release?: st
       </div>
       {!results.length && <p className="py-5 text-muted">No matching cards. <Link className="underline" href="/search">Clear search</Link></p>}
       <div className={index ? 'card-index' : 'workspace-card-grid'}>
-        {results.slice(0, visibleCount).map(({ card, matchingFaceIndices: [match] }) => (
-          <Result key={card.cid + match + card.layout} card={card} match={match} index={index} symbols={symbols} release={release} />
+        {results.slice(0, count).map(({ card, matchingFaceIndices: [match] }, i) => (
+          <Result key={card.cid + match + card.layout} pick={extend => {
+            const start = extend && workspace?.selectedIds.includes(anchor.current ?? '')
+              ? results.findIndex(r => r.card.cid === anchor.current) : -1;
+            if (start >= 0 && start !== i) selectRange(start, i);
+            else workspace?.toggleSelection(card.cid, card.faces[match].name);
+            anchor.current = card.cid;
+          }} card={card} match={match} index={index} symbols={symbols} release={release} />
         ))}
       </div>
       <div ref={sentinel} className="h-px" />

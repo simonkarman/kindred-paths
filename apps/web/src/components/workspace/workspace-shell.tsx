@@ -97,7 +97,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   useEffect(() => {
     if (browsing && !params.has('chat')) setLastSearch(pathname + (params.size ? '?' + params.toString() : ''));
   }, [browsing, pathname, params]);
-  const activeEditor = selection || view.hidden || !browsing ? undefined : view.active;
+  const activeEditor = view.hidden || !browsing ? undefined : view.active;
   const showEditor = useCallback(() => {
 
     setSelection(undefined);
@@ -138,9 +138,15 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
   const toggleSelection = useCallback((cid: string, name?: string) => {
     if (selecting) return;
     if (name) setPickedNames(names => ({ ...names, [cid]: name }));
-    setSelection(s => s && {
-      ...s, ids: s.ids.includes(cid) ? s.ids.filter(id => id !== cid) : [...s.ids, cid],
+    setSelection(s => {
+      const ids = s?.ids ?? [];
+      return { ...s, ids: ids.includes(cid) ? ids.filter(id => id !== cid) : [...ids, cid] };
     });
+  }, [selecting]);
+  const selectCards = useCallback((cards: { cid: string; name: string }[]) => {
+    if (selecting) return;
+    setPickedNames(names => ({ ...names, ...Object.fromEntries(cards.map(c => [c.cid, c.name])) }));
+    setSelection(old => ({ ...old, ids: [...new Set([...(old?.ids ?? []), ...cards.map(c => c.cid)])] }));
   }, [selecting]);
   const startChat = async (ids: string[], chatId?: string, revision?: number) => {
     setSelecting(true);
@@ -153,8 +159,8 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
     finally { setSelecting(false); }
   };
   const collectionActions = useMemo(() => enabled && !isolated ? {
-    activeEditor, openEditor, chooseCards, gathering: !!selection, selectedIds: selection?.ids ?? [], toggleSelection,
-  } : null, [enabled, isolated, activeEditor, openEditor, chooseCards, selection, toggleSelection]);
+    activeEditor, openEditor, chooseCards, selectCards, gathering: !!selection, selectedIds: selection?.ids ?? [], toggleSelection,
+  } : null, [enabled, isolated, activeEditor, openEditor, chooseCards, selectCards, selection, toggleSelection]);
   const closeAll = () => {
     const restore = view.close();
     void run({ type: 'editors.dismiss', ids: view.ids }).catch(restore);
