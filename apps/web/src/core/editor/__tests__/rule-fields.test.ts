@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tryParseLoyaltyAbility, type Rule } from '@kindred-paths/shared';
+import { Card, tryParseLoyaltyAbility, type Rule } from '@kindred-paths/shared';
 import { parseBullet, bulletText, addBullet, addLoyalty, moveRule, sortLoyalty } from '../rule-fields';
 
 const ability = (content: string): Rule => ({ variant: 'ability', content });
@@ -42,4 +42,13 @@ test('loyalty parser and sorting agree on variable, zero and numeric costs and k
   const three = addLoyalty(addLoyalty(addLoyalty([])!)!)!;
   assert.deepEqual(three.map(r => r.content), ['+1: ', '0: ', '-6: ']);
   assert.equal(addLoyalty(three), undefined);
+});
+
+test('attached reminders render before the indent closes without changing saved rules', () => {
+  const card = Card.new('normal').toJson();
+  const bullet = ability('{bullet} {indent}Create a token.{/indent}');
+  card.faces[0].rules = [bullet, reminder, ability('Draw.')];
+  assert.equal(new Card(card).faces[0].renderRules(),
+    '{bullet} {indent}Create a token. {i}(It is every creature type.){/i}{/indent}\nDraw.');
+  assert.equal(bullet.content, '{bullet} {indent}Create a token.{/indent}');
 });

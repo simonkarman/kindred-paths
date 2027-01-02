@@ -70,6 +70,12 @@ export const tryParseLoyaltyAbility = (rule: Rule): { success: false } | { succe
 
 const tokenExtractor = new TokenExtractor();
 
+function reminderText(content: string, suffix = '') {
+  return content.endsWith('{lns}')
+    ? `{i}(${content.slice(0, -5)}){lns}{/i}${suffix}\n\n`
+    : `{i}(${content}){/i}${suffix}`;
+}
+
 export class CardFace {
   public readonly card: Card;
   public readonly faceIndex: number;
@@ -395,10 +401,10 @@ export class CardFace {
       switch (rule.variant) {
         case 'card-type-reminder':
         case 'inline-reminder':
-          if (rule.content.endsWith('{lns}')) {
-            text += `{i}(${rule.content.substring(0, rule.content.length - 5)}){lns}{/i}\n\n`;
+          if (rule.variant === 'inline-reminder' && text.endsWith('{/indent} ')) {
+            text = text.slice(0, -'{/indent} '.length) + ' ' + reminderText(rule.content, '{/indent}');
           } else {
-            text += `{i}(${rule.content}){/i}`;
+            text += reminderText(rule.content);
           }
           checkLineEnding();
           break;
@@ -435,8 +441,12 @@ export class CardFace {
       const ability = tryParseLoyaltyAbility(rule);
       if (ability.success) {
         const nextRule = this.rules[ruleIndex + 1];
-        const postfix = nextRule?.variant === 'inline-reminder' ? ` {i}(${nextRule.content}){/i}` : '';
-        const content = this.sanitize(ability.content + postfix);
+        let body = ability.content;
+        if (nextRule?.variant === 'inline-reminder') {
+          const close = body.endsWith('{/indent}') ? '{/indent}' : '';
+          body = body.slice(0, body.length - close.length) + ' ' + reminderText(nextRule.content, close);
+        }
+        const content = this.sanitize(body);
         abilities.push({
           cost: ability.cost,
           content,

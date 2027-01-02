@@ -13,6 +13,9 @@ export function viewKey(card, side) {
     delete tags.public;
     card = { ...card, tags };
   }
+  if (card.faces.some(face => face.rules?.some((rule, i, rules) =>
+    rule.variant === 'inline-reminder' && rules[i - 1]?.content.endsWith('{/indent}'))))
+    return digest(canonical([card, side, 'indented-reminders']));
   // The original import predates measured ability rows. Regenerate planeswalkers
   // on demand while keeping all other pre-rendered thumbnails warm.
   const key = card.faces[side]?.types?.includes('planeswalker')
