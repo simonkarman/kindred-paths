@@ -86,7 +86,8 @@ export function keyStore(client, bucket) {
         return json(res, 409, { error: 'Choose a different name for this key.' });
       token = 'kp_' + randomBytes(32).toString('base64url');
       records.unshift({
-        id: randomUUID(), hash: digest(token), hint: token.slice(-4), name, role: args.role, scope: scope || undefined, created: new Date().toISOString(),
+        id: randomUUID(), hash: digest(token), hint: token.slice(-4), name, role: args.role,
+        scope: scope || undefined, created: new Date().toISOString(),
       });
     } else if (args?.action === 'scope') {
       const record = records.find(item => item.id === args.id);
