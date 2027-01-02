@@ -1,5 +1,6 @@
 import { correctionFor, proposeEdit } from '../ai/proposals';
 import { referencedChats } from '../ai/archive';
+import { balanceInstructions, balanceRequest, researchBalance } from '../ai/balance';
 import { chatTitle } from '../ai/chat-title';
 import { randomUUID } from 'node:crypto';
 import {
@@ -97,6 +98,9 @@ export async function sendChatMessage(
   const symbols: SymbolProposal[] = [];
   const sources: ScryfallLookup[] = [];
   try {
+    const balance = balanceRequest(input.prompt);
+    if (balance && prepared.cards.length === 1)
+      sources.push(...await researchBalance(prepared.cards[0].card, requestSignal));
     const sets = [
       ...new Set(
         prepared.cards.map((c) => c.card.tags?.set).filter((s): s is string => typeof s === 'string'),
@@ -111,7 +115,7 @@ export async function sendChatMessage(
         kind: 'chat',
         model: prepared.context.model,
         system:
-          cardAIInstructions +
+          cardAIInstructions + (balance ? balanceInstructions() : '') +
           `\nThis is a persistent collection chat. Return {blocks:[],actions:[]}.
 Blocks: {type:"text",text:"..."}, {type:"card_link",cid,label?}, {type:"card_preview",cid}. Omit unrelated keys. Use these to show real
 cards rather than URLs or HTML. Actions: {type:"edit",cid,patches,reason} or {type:"edit",cid,card,reason}, {type:"delete",cid,reason},
@@ -123,7 +127,7 @@ patches. If alternatives are requested, describe them and propose only the user'
         prompt: JSON.stringify({
           prompt: input.prompt,
           references,
-          mainCards: prepared.cards,
+          mainCards: prepared.cards, recentComparisons: balance ? sources : undefined,
           currentSearch: input.query,
           searchUse: 'Only when the user refers to this search/results',
           availableDocuments,
@@ -139,6 +143,12 @@ patches. If alternatives are requested, describe them and propose only the user'
       });
       try {
         result = ChatResultSchema.parse(response);
+        if (balance) {
+          result.actions = [];
+          symbols.length = 0;
+          if (!sources.some(source => !source.error && source.cards.length))
+            result.blocks = [{ type: 'text', text: 'Inconclusive. No Scryfall comparisons were available.' }];
+        }
         if (!result.actions.length && !result.blocks.some(b => b.type !== 'text' || b.text.trim()))
           throw new Error('Answer the question or propose a change');
         actions = [];

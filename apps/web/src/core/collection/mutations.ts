@@ -8,6 +8,7 @@ import {
   requireValidCard,
   type SerializedCard,
 } from '@kindred-paths/shared';
+import { balanceHash } from '../ai/balance';
 import { getCardsDir, getWorkspaceDir } from '../config';
 import { OperationError } from '../operations';
 import { contentVersion, withOperationLock, writeAtomic } from '../storage';
@@ -28,7 +29,9 @@ export async function saveCard(input: {
   card: SerializedCard;
   expectedVersion: string | null;
 }): Promise<VersionedCard> {
-  const card = requireValidCard(input.card);
+  const card = structuredClone(requireValidCard(input.card));
+  if (card.tags?.balanced !== undefined && card.tags.balanced !== balanceHash(card))
+    delete card.tags.balanced;
   if (input.expectedVersion !== null && typeof input.expectedVersion !== 'string')
     throw new OperationError('A disk version is required');
   for (const face of card.faces)

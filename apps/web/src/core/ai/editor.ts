@@ -10,6 +10,7 @@ import {
 import { anthropicProvider, cardAIInstructions, listDesignDocuments, type AIProvider } from './provider';
 import { correctionFor, proposeEdit } from './proposals';
 import { referencedChats } from './archive';
+import { balanceHash, balanceInstructions, balanceRequest, canStamp, researchBalance } from './balance';
 import { OperationError } from '../operations';
 
 /** Transient: no chat, prompt, candidate or result is written to storage. */
@@ -28,6 +29,11 @@ export async function requestEditorAI(
   const availableDocuments = await listDesignDocuments(
     typeof input.card.tags?.set === 'string' ? input.card.tags.set : undefined,
   );
+  const balance = balanceRequest(input.prompt);
+  if (balance) {
+    if (validateDraft(input.card).length) throw new OperationError('Resolve the card errors before checking balance.');
+    sources.push(...await researchBalance(input.card, signal));
+  }
   const references = await referencedChats(input.prompt);
   let correction: ReturnType<typeof correctionFor> | undefined;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -35,11 +41,12 @@ export async function requestEditorAI(
       kind: 'editor',
       model: input.model,
       system:
-        cardAIInstructions +
+        cardAIInstructions + (balance ? balanceInstructions() : '') +
         '\nReturn {message:string,options:[{label:string,reason:string,patches?:FieldPatch[],card?:CompleteCard}]}. ' +
-        'For change mode, return one option; for options mode return 2-5 different suggestions. ' +
+        (balance ? 'Leave options empty. ' : 'For change mode, return one option; for options mode return 2-5 different suggestions. ') +
         'You may return no options to answer a question. Only this current draft is an existing-card edit target.',
-      prompt: JSON.stringify({ ...input, references, changedFields, validationIssues: validateDraft(input.card),
+      prompt: JSON.stringify({ ...input, recentComparisons: balance ? sources : undefined, references, changedFields,
+        validationIssues: validateDraft(input.card),
         mainCardIds: [input.card.cid], availableDocuments, correction }),
       signal,
       documents,
@@ -47,6 +54,16 @@ export async function requestEditorAI(
     });
     try {
       const parsed = EditorAIResultSchema.parse(result);
+      if (balance) {
+        if (!parsed.message.trim()) throw new Error('Explain the balance review');
+        const eligible = canStamp(parsed.message, sources, input.card);
+        const evidence = sources.some(source => !source.error && source.cards.length);
+        return {
+          message: evidence ? parsed.message : 'Inconclusive. No recent Scryfall comparisons were available.',
+          balanceHash: eligible ? balanceHash(input.card) : undefined,
+          options: [], revision: input.revision, before: input.card, documents, sources,
+        };
+      }
       if (input.mode === 'change' && parsed.options.length > 1)
         throw new Error('Change mode must have at most one option');
       if (!parsed.message.trim() && !parsed.options.length) throw new Error('Answer the question or propose an edit');

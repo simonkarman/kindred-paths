@@ -53,6 +53,7 @@ type Option = z.infer<typeof EditorAIResultSchema>['options'][number];
 export type EditorAIResult = {
   revision: number;
   message: string;
+  balanceHash?: string;
   // Historical conversations predate before/after snapshots.
   before?: SerializedCard;
   options: (Omit<Option, 'card'> & { after?: SerializedCard; quick?: boolean })[];

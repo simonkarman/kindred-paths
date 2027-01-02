@@ -206,7 +206,7 @@ export function TypesEditor({
     </>
   );
 }
-const reservedTag = (name: string) => ['public', 'createdAt', 'deleted'].includes(name) || /^setting(?:-back)?$|^(?:fs|art)\//.test(name);
+const reservedTag = (name: string) => ['public', 'createdAt', 'deleted', 'balanced'].includes(name) || /^setting(?:-back)?$|^(?:fs|art)\//.test(name);
 export function TagsEditor({
   tags = {},
   onChange,

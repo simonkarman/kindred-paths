@@ -401,6 +401,8 @@ export function updateDraft(state: DraftSession, command: DraftCommand): DraftSe
   } else
     for (const patch of command.type === 'patch' ? command.patches : [command.patch]) applyPatch(next, patch);
   if (canonical(next.card) === canonical(current.card)) return state;
+  if (command.type !== 'revertAll' && next.card.tags?.balanced && next.card.tags.balanced === current.card.tags?.balanced)
+    delete next.card.tags.balanced;
   const at = command.type === 'set' ? (command.at ?? Date.now()) : Date.now();
   const key = command.type === 'set' ? command.coalesce : undefined;
   const coalesce = key && state.lastEdit?.key === key && at - state.lastEdit.at < 700;
