@@ -42,7 +42,7 @@ export function useEditorView(state?: Workspace) {
     setView(next);
     return () => setView(latest => latest === next ? { ids, active, hidden, previews } : latest);
   };
-  const drafts = Object.values(state?.drafts ?? {}).filter(d => !ids.includes(d.card.cid) && isDraftDirty(d));
+  const drafts = Object.values(state?.drafts ?? {}).filter(isDraftDirty);
   return {
     active, ids, hidden, drafts, open, close, previews,
     hide: (dismiss: string[] = []) => setView({

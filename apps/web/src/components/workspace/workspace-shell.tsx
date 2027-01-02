@@ -6,7 +6,7 @@ import { CardDiffDialog } from './card-diff-dialog';
 import { PublishPanel, useCollectionGit } from './collection-git';
 import { useEditorView } from './editor-view';
 import { SiteHeader } from '../site-header';
-import { MessagesSquare, MessageSquarePlus, Plus, History } from 'lucide-react';
+import { Files, MessageSquarePlus, Plus, History } from 'lucide-react';
 import {
   isDraftDirty,
   type DraftSession,
@@ -239,16 +239,19 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           </button>
           {browsing && !selection && !hasEditor && <button title="New Chat" aria-label="New Chat" disabled={selecting}
             onClick={() => void startChat([])}><MessageSquarePlus size={15} /><span>New Chat</span></button>}
-          <button aria-label="Recent changes" title={git.label} className={git.label === 'No changes' ? 'git-clean' : undefined}
+          {browsing && hasEditor && !!view.ids.length && <button title="Chat about open cards" aria-label="Chat about open cards"
+            disabled={selecting || view.ids.length > 100} onClick={() => void startChat(view.ids)}>
+            <MessageSquarePlus size={16} /><span>Open cards</span> {view.ids.length}
+          </button>}
+          <button aria-label="Recent changes" title={'Recent changes · ' + git.label} className={git.label === 'No changes' ? 'git-clean' : undefined}
             onClick={() => {
               setRecentOpen(true);
             }}
           >
             <History size={16} /> <span>{git.label}</span>
           </button>
-          <button aria-label="Chats" title="Chat history" onClick={() => router.push('/chats')}><MessagesSquare size={16} /><span>Chats</span></button>
-          {!!view.drafts.length && <button aria-label="Other drafts" title="Other drafts" onClick={() => setDraftsOpen(true)}>
-            Drafts {view.drafts.length}
+          {!!view.drafts.length && <button aria-label="Unsaved drafts" title="Unsaved drafts" onClick={() => setDraftsOpen(true)}>
+            <Files size={16} /><span>Drafts</span> {view.drafts.length}
           </button>}
         </div>
       </>)} />
@@ -378,7 +381,7 @@ export function WorkspaceShell({ children, demo }: { children: React.ReactNode; 
           )}
         </div>
       )}
-      {draftsOpen && <EditorDialog title="Other drafts" onClose={() => setDraftsOpen(false)}>
+      {draftsOpen && <EditorDialog title="Unsaved drafts" onClose={() => setDraftsOpen(false)}>
         <div className="chat-history-list">
           {view.drafts.map(({ card }) => <button key={card.cid} onClick={() => {
             setDraftsOpen(false);

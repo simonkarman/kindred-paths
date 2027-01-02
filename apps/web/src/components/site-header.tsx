@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { KeyRound, LoaderCircle, LogOut, Search, Settings } from 'lucide-react';
+import { KeyRound, Layers, MessagesSquare, Shapes, LoaderCircle, LogOut, Search, Settings } from 'lucide-react';
 import { SearchInput } from './search-input';
 import { KeyManager } from './mcp-keys';
 import { Logo } from './logo';
@@ -103,24 +103,27 @@ export function SiteHeader({ demo, actions, onHome }: { demo?: string; actions?:
           onComposing={(active, next) => { setComposing(active); onChange(next, active); }} />
       </div>
       <nav ref={navigation} className="header-nav" data-open={open} aria-label="Main">
-        <button ref={toggle} type="button" className="header-toggle" data-account={hosted}
+        <button ref={toggle} type="button" className="header-toggle" data-account={hosted || !!actions}
           aria-expanded={open} aria-controls="header-links" title="Settings" aria-label="Settings"
           onClick={() => setOpen(!open)}><Settings size={19} /></button>
         <div className="header-links" id="header-links" onClick={event => {
           if ((event.target as Element).closest('a,button')) setOpen(false);
         }}>
-          <Link href="/sets">Sets</Link>
+          <Link href="/sets" aria-label="Sets" title="Sets"><Layers size={18} /><span>Sets</span></Link>
           {actions}
-          {demo ? (
-            <a href="/tour" target="_top" className="demo-link text-xs text-navy-700">{demo === 'sample' ? 'Demo · Samples' : 'Demo · Live AI'}</a>
-          ) : hosted ? (
-            <div className="header-account">
+          {(actions || hosted) && <div className="header-account">
+            <Link href="/chats"><MessagesSquare size={16} />Chats</Link>
+            <Link href="/sets/symbols"><Shapes size={16} />Set symbols</Link>
+            {hosted && <>
               <button className="mcp-open" onClick={() => { toggle.current?.focus(); setKeys(true); }}>
                 <KeyRound size={16} /> MCP keys
               </button>
               <a href="/auth/logout"><LogOut size={16} /> Sign out</a>
-            </div>
-          ) : <SocialLinks className="hidden xl:flex" />}
+            </>}
+          </div>}
+          {demo ? (
+            <a href="/tour" target="_top" className="demo-link text-xs text-navy-700">{demo === 'sample' ? 'Demo · Samples' : 'Demo · Live AI'}</a>
+          ) : hosted ? null : <SocialLinks className="hidden xl:flex" />}
         </div>
       </nav>
       {keys && <KeyManager close={() => setKeys(false)} />}
