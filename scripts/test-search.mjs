@@ -122,6 +122,16 @@ try {
   await rail.getByRole('button', { name: 'Close all editors' }).click();
   await rail.waitFor({ state: 'detached' });
   await openCard();
+  await page.getByRole('button', { name: /Commands/ }).click();
+  const commands = page.getByLabel('Search commands');
+  await commands.fill('compare');
+  assert.match(await page.locator('.command-results .highlighted').innerText(), /^Compare or reload/);
+  await commands.fill('/balance');
+  assert.match(await page.locator('.command-results .highlighted').innerText(), /^\/balance/);
+  await commands.fill('reset card');
+  assert.equal(await page.locator('.command-results .highlighted').innerText(), 'Reset card changes');
+  await commands.press('Escape');
+  assert.equal(await page.locator('.editor-ai').count(), 0);
   await page.getByRole('button', { name: 'Card chat', exact: true }).click();
   const question = page.getByLabel('Ask AI to change this card');
   await question.fill('Unsent question');

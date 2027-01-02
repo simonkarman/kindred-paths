@@ -64,16 +64,16 @@ try {
   await page.keyboard.press('Escape');
   await command('adventure');
   assert.equal((await draft()).layout, 'adventure');
-  await command('back rules');
+  await command('adventure rules');
   await page.waitForFunction(() =>
     document.querySelector('.face-switcher [aria-pressed=true]')?.textContent.includes('Adventure'),
   );
   await command('revert name');
   assert.equal((await draft()).faces[1].name, 'Other Side');
-  await command('revert entire');
+  await command('reset card changes');
   assert.equal((await draft()).layout, 'normal');
   await testManaEditor(page);
-  await command('revert entire');
+  await command('reset card changes');
   // Typed blocks, reminder commands and face-specific navigation.
   await command('add inline-reminder');
   await page.getByRole('textbox', { name: 'Rule 3 inline-reminder' }).fill('Temporary reminder');
@@ -135,26 +135,21 @@ try {
   await page.reload();
   await page.getByRole('textbox', { name: 'Card name', exact: true }).waitFor();
   assert.equal((await draft()).faces[0].name, 'Newest Manual Name');
-  // A second card uses minimal top tabs. Both previews and face controls remain visible while scrolling.
+  // The straight face stays in front of a clickable, tilted back. Chat opens on demand.
   await page.getByRole('combobox', { name: 'Open a card' }).selectOption(dual.cid);
   await ready(2);
   assert.equal(await page.getByRole('tab', { name: new RegExp(dual.faces[0].name) }).count(), 1);
   await page.screenshot({ path: output + '/dual-face.png', fullPage: true });
   await page.setViewportSize({ width: 700, height: 620 });
-  await page.locator('.editor-form').evaluate((e) => (e.scrollTop = e.scrollHeight));
-  const bounds = await page.evaluate(() => ({
-    previews: [...document.querySelectorAll('.editor-preview canvas')].map((e) =>
-      e.getBoundingClientRect().toJSON(),
-    ),
-    form: document.querySelector('.editor-form').getBoundingClientRect().toJSON(),
-    face: document.querySelector('.face-switcher').getBoundingClientRect().toJSON(),
-    ai: document.querySelector('.editor-ai').getBoundingClientRect().toJSON(),
-    height: innerHeight,
-  }));
-  assert(bounds.previews.every((p) => p.y >= bounds.face.bottom && p.bottom <= bounds.form.y + 1));
-  assert(bounds.previews.every(p => p.height >= 80), 'Compact previews must remain legible');
-  assert(bounds.form.height >= 100, 'Short-window form must remain usable: ' + bounds.form.height);
-  assert(bounds.ai.bottom <= bounds.height + 1);
+  const reverse = page.locator('.editor-preview figure[data-selected=false] button');
+  await reverse.waitFor();
+  const front = page.locator('.editor-preview figure[data-selected=true]');
+  const bounds = await front.boundingBox();
+  const pane = await page.locator('.editor-preview').boundingBox();
+  assert(bounds.width >= pane.width * 0.75, 'Active face should fill most of the preview pane');
+  assert.equal(await page.locator('.editor-ai').count(), 0);
+  await page.mouse.click(bounds.x + bounds.width + 10, bounds.y + bounds.height * 0.3);
+  await front.locator('[data-preview-face="1"]').waitFor();
   await page.screenshot({ path: output + '/compact.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   // Clone/create uses an explicit save, then a fresh version baseline; no original card is modified.
@@ -174,6 +169,8 @@ try {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText(/changed on disk/).waitFor();
   await command('compare');
+  await page.getByRole('dialog', { name: 'Compare saved version' }).waitFor();
+  assert.equal(await page.locator('.editor-ai').count(), 0, 'Compare must never start a balance request');
   await page.getByRole('button', { name: 'Keep my draft over this version' }).click();
   assert.equal((await draft()).faces[0].name, 'Local fixture change');
   await page.getByRole('button', { name: 'Save', exact: true }).click();

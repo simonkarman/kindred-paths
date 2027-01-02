@@ -11,8 +11,8 @@ This checklist tracks the January 2 review. Checked items have implementation an
 - [x] Compact header, settings and set directory
 - [x] Readable zoom and angled second rendered face
 - [x] Scryfall balance review and card-specific stamp
-- [ ] Compare editor designs for rarity, layout, stats, rules, art, metadata, actions and validation
-- [ ] Compare chat designs for the wand, discussion and edits, model controls and visible context
+- [ ] Choose Inline or Inspector for rarity, layout, stats, rules, art, metadata, actions and validation
+- [ ] Choose Two actions or Mode switch for the wand, discussion and edits, model controls and visible context
 - [ ] Apply selected editor and chat designs after review
 
 ## Using this release
@@ -28,3 +28,5 @@ This checklist tracks the January 2 review. Checked items have implementation an
 ## Pending design choice
 
 Compare rarity symbols, layout warnings, direct power/toughness controls, rule insertion and movement, artwork and visibility, actions and validation. Compare two ways to expose discussion, edits, models and the cards in focus. Choose editor and chat independently.
+
+The Inline prototype shows one-click stat pairs, a rarity menu and actions per rule. Inspector groups fields into tabs, uses stat steppers and keeps one action bar for the selected rule. Two actions gives discussion and editing separate send buttons. Mode switch sets the intent before sending. Prototype conversations are simulated.
