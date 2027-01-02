@@ -3,15 +3,18 @@ import { contentVersion } from '../storage';
 import { searchScryfall } from './scryfall';
 
 // Use a rolling window rather than pinning a specific rotation.
-export function recentPrints(now = new Date()) {
+function printWindow(now: Date) {
   const cutoff = new Date(now);
   cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 3);
-  return 'game:paper (st:expansion or st:core) date>=' + cutoff.toISOString().slice(0, 10)
-    + ' date<=' + now.toISOString().slice(0, 10);
+  return { start: cutoff.toISOString().slice(0, 10), end: now.toISOString().slice(0, 10) };
+}
+export function recentPrints(now = new Date()) {
+  const { start, end } = printWindow(now);
+  return 'game:paper (st:expansion or st:core) date>=' + start + ' date<=' + end;
 }
 
 export const balanceRequest = (prompt: string) => /^\/balance(?:\s|$)/i.test(prompt.trim());
-export const balanceInstructions = () => '\nRun a read-only balance review. Return no changes or symbol proposals. ' +
+export const balanceInstructions = () => '\nRun a concise read-only balance review in under 200 words. Return no changes or symbol proposals. ' +
   'The supplied recentComparisons already count as Scryfall searches. Cite two from them. Only search if missing. ' +
   'Restrict comparisons to ' + recentPrints() + '. Compare at least two distinct printed cards by exact [scryfall|Name] links, ' +
   'mana value, color requirements, stats, type, keyword, role, rarity and drawbacks. Consider both faces, ' +
@@ -53,11 +56,15 @@ export function balanceHash(card: SerializedCard) {
 
 export function canStamp(message: string, sources: ScryfallLookup[], input: SerializedCard) {
   const self = new Set(input.faces.map(face => face.name.toLowerCase()));
-  const allowed = new Set(comparisonQueries(input));
-  const cited = new Set(sources.filter(s => !s.error && allowed.has(s.query))
-    .flatMap(s => s.cards).filter(card => !self.has(card.name.toLowerCase()) && message.includes('[scryfall|' + card.name + ']'))
+  // A follow-up lookup can be more relevant than the initial sample. Check the
+  // actual printing for every citation independently of the model's query.
+  const { start, end } = printWindow(new Date());
+  const cited = new Set(sources.filter(s => !s.error).flatMap(s => s.cards)
+    .filter(card => card.paperSetDate && card.paperSetDate >= start && card.paperSetDate <= end)
+    .filter(card => !card.name.split(' // ').some(name => self.has(name.toLowerCase())))
+    .filter(card => message.includes('[scryfall|' + card.name + ']'))
     .map(card => card.name));
   const verdicts = message.split(/\r?\n/).map(line => line.replace(/[*#.!]/g, '').trim().toLowerCase())
     .filter(line => ['balanced', 'too weak', 'too strong', 'inconclusive'].includes(line));
-  return verdicts.length === 1 && verdicts[0] === 'balanced' && cited.size >= 2;
+  return verdicts.length > 0 && verdicts.every(v => v === 'balanced') && cited.size >= 2;
 }

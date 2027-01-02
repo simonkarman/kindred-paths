@@ -46,7 +46,7 @@ export const EditorAIResultSchema = z
 export type ScryfallLookup = {
   query: string;
   total: number;
-  cards: { name: string; url: string; oracle: string; rarity: string }[];
+  cards: { name: string; url: string; oracle: string; rarity: string; paperSetDate?: string }[];
   error?: string;
 };
 type Option = z.infer<typeof EditorAIResultSchema>['options'][number];

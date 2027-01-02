@@ -5,7 +5,10 @@ type Face = {
   name: string; mana_cost?: string; type_line?: string; oracle_text?: string;
   power?: string; toughness?: string; loyalty?: string;
 };
-type RecordCard = Face & { cmc?: number; released_at?: string; set_name?: string; scryfall_uri: string; rarity: string; card_faces?: Face[] };
+type RecordCard = Face & {
+  cmc?: number; released_at?: string; set_name?: string; set_type?: string; games?: string[];
+  scryfall_uri: string; rarity: string; card_faces?: Face[];
+};
 const oracle = (face: Face) => [
   face.name, face.mana_cost, face.type_line, face.oracle_text,
   face.power != null ? `${face.power}/${face.toughness}` : face.loyalty,
@@ -39,6 +42,8 @@ export async function searchScryfall(query: string, signal: AbortSignal): Promis
         throw new Error('Unexpected Scryfall URL');
       return {
         name: card.name, url: link.origin + link.pathname, rarity: card.rarity,
+        paperSetDate: card.games?.includes('paper') && ['expansion', 'core'].includes(card.set_type ?? '')
+          ? card.released_at : undefined,
         oracle: [(card.card_faces ?? [card]).map(oracle).join('\n//\n'),
           card.cmc == null ? '' : 'Mana value ' + card.cmc, card.set_name, card.released_at].filter(Boolean).join('\n'),
       };

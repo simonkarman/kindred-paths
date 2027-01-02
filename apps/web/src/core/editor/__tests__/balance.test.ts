@@ -13,6 +13,7 @@ test('balance uses recent public comparisons, checks citations and expires on ed
   t.mock.method(globalThis, 'fetch', async () => Response.json({
     total_cards: 2,
     data: ['Alpha', 'Beta'].map(name => ({
+      games: ['paper'], set_type: 'expansion', released_at: new Date().toISOString().slice(0, 10),
       name, rarity: 'common', cmc: 1, scryfall_uri: 'https://scryfall.com/card/test/' + name,
     })),
   }));
@@ -27,7 +28,10 @@ test('balance uses recent public comparisons, checks citations and expires on ed
   assert.ok(!canStamp('Balanced\n[scryfall|Alpha]', sources, card));
   assert.ok(!canStamp(message + '\nInconclusive', sources, card));
   assert.ok(!canStamp(message.replace('Balanced', 'Too strong'), sources, card));
-  assert.ok(!canStamp(message, sources.map(s => ({ ...s, query: s.query + ' or c:w' })), card));
+  assert.ok(canStamp(message, sources.map(s => ({ ...s, query: 't:creature' })), card));
+  assert.ok(!canStamp(message, sources.map(s => ({
+    ...s, cards: s.cards.map(c => ({ ...c, paperSetDate: '2000-01-01' })),
+  })), card));
   const stamped = updateDraft(createDraft(card), {
     type: 'set', patch: { property: 'tags', value: { ...card.tags, balanced: result.balanceHash } },
   });
